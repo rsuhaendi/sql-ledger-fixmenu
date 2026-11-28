@@ -34,7 +34,7 @@ UPDATE chart c
     ('2250', 'Hutang Rencana Pensiun'),
     ('2260', 'Hutang Asuransi Karyawan'),
     ('2280', 'Hutang Pajak Gaji'),
-    ('2310', 'PPn (10%)'),
+    ('2310', 'PPn (11%)'),
     ('2600', 'HUTANG JANGKA PANJANG'),
     ('2620', 'Hutang Bank'),
     ('2680', 'Hutang ke Pemegang Saham'),

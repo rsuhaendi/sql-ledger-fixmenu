@@ -172,6 +172,16 @@ INSERT INTO chart (accno, description, charttype, category, link)
 SELECT '2310', 'PPn (11%)', 'A', 'L', 'AR_tax:AP_tax:IC_taxpart:IC_taxservice'
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2310');
 
+-- Deskripsi dan tarif harus konsisten: PPn 11%.
+UPDATE chart SET description = 'PPn (11%)' WHERE accno = '2310';
+UPDATE tax SET rate = 0.11
+ WHERE chart_id = (SELECT id FROM chart WHERE accno = '2310');
+INSERT INTO tax (chart_id, rate)
+SELECT c.id, 0.11
+  FROM chart c
+ WHERE c.accno = '2310'
+   AND NOT EXISTS (SELECT 1 FROM tax t WHERE t.chart_id = c.id);
+
 INSERT INTO chart (accno, description, charttype, category, link, contra, closed)
 SELECT '3400', 'Prive', 'A', 'Q', '', true, false
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '3400');

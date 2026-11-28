@@ -2192,12 +2192,15 @@ sub ensure_custom_schema {
   my $key = $myconfig->{dbconnect} || '';
   return if $CUSTOM_SCHEMA_CHECKED{$key};
 
-  my $version = '20261128-1';
+  my $version = '20261129-1';
   my $file = 'sql/Pg-upgrade-all-custom.sql';
   return unless -f $file;
 
   my $ok = eval {
     local $dbh->{PrintError} = 0;
+    # DBD::Pg emits "already exists" NOTICEs for idempotent DDL. Send them to
+    # the server log instead of the browser via SQL-Ledger's __WARN__ handler.
+    local $SIG{__WARN__} = sub { print STDERR $_[0] };
 
     my ($current) = $dbh->selectrow_array(
       qq|SELECT fldvalue FROM defaults WHERE fldname = 'custom_schema_version'|);

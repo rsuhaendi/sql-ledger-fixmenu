@@ -493,7 +493,7 @@ sub im_sales_invoice {
 
   &import_file;
   
-  @column_index = qw(runningnumber ndx transdate invnumber name customernumber city invoicedescription total curr totalqty unit duedate employee);
+  @column_index = qw(runningnumber ndx transdate invnumber name customernumber city invoicedescription total curr totalqty unit duedate employee employeenumber);
   
   $form->{callback} = "$form->{script}?action=import";
   for (qw(type login path)) { $form->{callback} .= "&$_=$form->{$_}" }
@@ -525,6 +525,7 @@ sub im_sales_invoice {
   $column_data{unit} = $locale->text('Unit');
   $column_data{duedate} = $locale->text('Due Date');
   $column_data{employee} = $locale->text('Salesperson');
+  $column_data{employeenumber} = $locale->text('Salesperson Number');
 
   $column_data{ndx} = qq|<input name="allbox" type=checkbox class=checkbox value="1" checked onChange="CheckAll();">|;
   
@@ -1340,6 +1341,14 @@ sub xrefhdr {
       'long'               => 'longitude',
       'salesperson'        => 'employee',
       'sales_person'       => 'employee',
+      'employee_number'    => 'employeenumber',
+      'employeenumber'     => 'employeenumber',
+      'employee_no'        => 'employeenumber',
+      'salesperson_number' => 'employeenumber',
+      'sales_person_number'=> 'employeenumber',
+      'salesperson_no'     => 'employeenumber',
+      'kode_sales'         => 'employeenumber',
+      'no_salesman'        => 'employeenumber',
       'commission'          => 'commission_amount',
       'commission_amount'   => 'commission_amount',
       'komisi'              => 'commission_amount',
@@ -1775,9 +1784,14 @@ sub im_vc {
     $form->{$form->{type}}{site} ||= $site_xref;
   }
 
-  for my $alias (qw(Salesperson Sales_Person Salesperson_Name salesperson)) {
+  for my $alias (qw(Salesperson Sales_Person Salesperson_Name salesperson
+                    Employee_Number Employeenumber Employee_No
+                    Salesperson_Number Sales_Person_Number Salesperson_No
+                    Kode_Sales No_Salesman)) {
     if (my $employee_xref = delete $form->{$form->{type}}{$alias}) {
-      $form->{$form->{type}}{employee} ||= $employee_xref;
+      my $target = ($alias =~ /number|no$/i || $alias =~ /kode_sales|no_salesman/i)
+        ? 'employeenumber' : 'employee';
+      $form->{$form->{type}}{$target} ||= $employee_xref;
     }
   }
     
@@ -1809,6 +1823,7 @@ sub im_vc {
   $column_data{discount} = $locale->text('Discount');
   $column_data{creditlimit} = $locale->text('Credit Limit');
   $column_data{employee} = $locale->text('Salesperson');
+  $column_data{employeenumber} = $locale->text('Salesperson Number');
   $column_data{commission_amount} = $locale->text('Commission Amount');
   $column_data{commission_deduction} = $locale->text('Commission Deduction');
   $column_data{language_code} = $locale->text('Language');
@@ -3158,7 +3173,7 @@ sub export_customer_form {
   my @input = qw(dateformat delimiter decimalpoint);
 
   for (qw(customernumber name typeofcontact firstname lastname phone email
-          city taxincluded terms billing_type employee site bandwidth monthly_fee
+          city taxincluded terms billing_type employee employeenumber site bandwidth monthly_fee
           isp_status)) {
     $form->{"l_$_"} = "checked";
   }
@@ -3215,6 +3230,7 @@ sub export_customer_form {
   my @isp_fields = (
     [billing_type     => 'Jenis Pembayaran'],
     [employee         => 'Salesperson'],
+    [employeenumber   => 'Salesperson Number'],
     [commission_amount => 'Commission Amount'],
     [commission_deduction => 'Commission Deduction (%)'],
     [site             => 'Site'],

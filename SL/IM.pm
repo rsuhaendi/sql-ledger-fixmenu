@@ -14,6 +14,42 @@
 package IM;
 
 
+# Generate the next unused salesperson number inside the current transaction.
+# Keeps the sequence in defaults in sync with HR's employee form.
+sub next_employeenumber {
+  my ($dbh) = @_;
+
+  my ($configured) = $dbh->selectrow_array(
+    qq|SELECT fldvalue FROM defaults WHERE fldname = 'employeenumber'|);
+
+  my ($max) = $dbh->selectrow_array(
+    qq|SELECT COALESCE(max(employeenumber::int), 0)
+         FROM employee
+        WHERE employeenumber ~ '^[0-9]+\$'|);
+
+  my $n = 0;
+  $n = $1 if defined $configured && $configured =~ /^(\d+)$/;
+  $n = $max if defined $max && $max > $n;
+
+  my $taken;
+  do {
+    $n++;
+    ($taken) = $dbh->selectrow_array(
+      qq|SELECT 1 FROM employee WHERE btrim(employeenumber) = ?|,
+      undef, "$n");
+  } while ($taken);
+
+  if (defined $configured) {
+    $dbh->do(qq|UPDATE defaults SET fldvalue = ? WHERE fldname = 'employeenumber'|,
+             undef, "$n");
+  } else {
+    $dbh->do(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('employeenumber', ?)|,
+             undef, "$n");
+  }
+
+  return "$n";
+}
+
 
 sub sales_invoice_links {
   my ($self, $myconfig, $form) = @_;
@@ -1003,52 +1039,120 @@ sub import_vc {
         $newform->{_old_assigned_taxes} = \%old_tax;
       }
 
-      # "--"/"--0" are placeholders from older exports for an empty
-      # salesperson, not real employee names. Never create an employee from
-      # them. If the record already has a valid salesperson, keep it.
-      if (defined $newform->{employee}) {
-        my $salesperson = $newform->{employee};
-        $salesperson =~ s/^\s+|\s+$//g;
-        if ($salesperson eq '' || $salesperson eq '--' || $salesperson =~ /^--0+$/) {
-          delete $newform->{employee};
-          delete $imported{employee};
-          if ($newform->{id}) {
-            my ($eid) = $dbh->selectrow_array(qq|
-              SELECT employee_id FROM $newform->{db} WHERE id = ?|,
-              undef, $newform->{id});
-            $eid *= 1;
-            if ($eid) {
-              my ($ok) = $dbh->selectrow_array(qq|SELECT 1 FROM employee WHERE id = $eid|);
-              $newform->{employee} = "--$eid" if $ok;
-            }
-          }
-        } else {
-          $newform->{employee} = $salesperson;
-        }
+      # Resolve the salesperson by employeenumber when the CSV provides one.
+      # Older exports only carry the name, so keep that as a fallback.
+      my $employee_number = '';
+      if ($imported{employeenumber} && defined $newform->{employeenumber}) {
+        $employee_number = $newform->{employeenumber};
+        $employee_number =~ s/^\s+|\s+$//g;
+        $employee_number = ''
+          if $employee_number eq '--' || $employee_number =~ /^--0+$/;
       }
 
-      if ($newform->{employee} && $newform->{employee} =~ /^.*--\d+$/) {
-        # already resolved (from existing record), keep as-is
-      } elsif ($newform->{employee}) {
-        my $salesperson = $newform->{employee};
-        $salesperson =~ s/^\s+//;
-        $salesperson =~ s/\s+$//;
+      my $salesperson = defined $newform->{employee} ? $newform->{employee} : '';
+      $salesperson =~ s/^\s+|\s+$//g;
+
+      # "--"/"--0" are placeholders from older exports, never real names.
+      if ($salesperson eq '' || $salesperson eq '--' || $salesperson =~ /^--0+$/) {
+        delete $newform->{employee};
+        delete $imported{employee};
+        if ($newform->{id}) {
+          my ($eid) = $dbh->selectrow_array(qq|
+            SELECT employee_id FROM $newform->{db} WHERE id = ?|,
+            undef, $newform->{id});
+          $eid *= 1;
+          if ($eid) {
+            my ($ok) = $dbh->selectrow_array(qq|SELECT 1 FROM employee WHERE id = $eid|);
+            $newform->{employee} = "--$eid" if $ok;
+          }
+        }
+      } else {
         $newform->{employee} = $salesperson;
+      }
+
+      if ($employee_number ne '') {
+        $query = qq|SELECT id, name FROM employee
+                    WHERE btrim(employeenumber) = |
+                 . $dbh->quote($employee_number) . qq|
+                    ORDER BY id DESC LIMIT 1|;
+        my ($eid, $ename) = $dbh->selectrow_array($query);
+
+        if ($eid) {
+          $var = $eid;
+          # Replace a placeholder name created from a number-only import.
+          if ($salesperson ne '' && $salesperson !~ /--\d+$/
+              && (!defined $ename || $ename eq '' || $ename =~ /^Salesperson \d+$/)) {
+            $dbh->do(qq|UPDATE employee SET name = ? WHERE id = ?|,
+                     undef, $salesperson, $eid)
+              || $form->dberror('UPDATE employee name');
+          }
+          $newform->{employee} = "--$eid";
+          $newform->{employeename} ||= $ename if defined $ename;
+        } elsif ($salesperson ne '' && $salesperson !~ /--\d+$/) {
+          # Number is new: reuse a name match or create the salesperson with it.
+          $query = qq|SELECT id FROM employee
+                      WHERE lower(name) = lower(|.$dbh->quote($salesperson).qq|)
+                      ORDER BY id DESC LIMIT 1|;
+          ($var) = $dbh->selectrow_array($query);
+
+          if (! $var) {
+            $query = qq|INSERT INTO employee (name, sales, employeenumber)
+                        VALUES (|.$dbh->quote($salesperson).qq|, 't', |
+                        . $dbh->quote($employee_number).qq|)|;
+            $dbh->do($query) || $form->dberror($query);
+
+            $query = qq|SELECT id FROM employee
+                        WHERE btrim(employeenumber) = |
+                     . $dbh->quote($employee_number) . qq|
+                        ORDER BY id DESC LIMIT 1|;
+            ($var) = $dbh->selectrow_array($query);
+          } else {
+            my ($taken) = $dbh->selectrow_array(qq|
+              SELECT 1 FROM employee
+               WHERE btrim(employeenumber) = ? AND id <> ?|,
+              undef, $employee_number, $var);
+            if (! $taken) {
+              $dbh->do(qq|UPDATE employee SET employeenumber = ? WHERE id = ?|,
+                       undef, $employee_number, $var)
+                || $form->dberror('UPDATE employee employeenumber');
+            }
+          }
+          $newform->{employee} = "--$var" if $var;
+        }
+      } elsif ($newform->{employee} && $newform->{employee} =~ /^.*--\d+$/) {
+        # Already resolved from the existing record; remember id for commission.
+        ($var) = $newform->{employee} =~ /--(\d+)$/;
+      } elsif ($newform->{employee}) {
+        my $salesperson_name = $newform->{employee};
+        $salesperson_name =~ s/^\s+//;
+        $salesperson_name =~ s/\s+$//;
 
         $query = qq|SELECT id FROM employee
-                    WHERE lower(name) = lower(|.$dbh->quote($salesperson).qq|)
+                    WHERE lower(name) = lower(|.$dbh->quote($salesperson_name).qq|)
                     ORDER BY id DESC LIMIT 1|;
         ($var) = $dbh->selectrow_array($query);
 
         if (! $var) {
-          $query = qq|INSERT INTO employee (name, sales)
-                      VALUES (|.$dbh->quote($salesperson).qq|, 't')|;
+          my $newnumber = next_employeenumber($dbh);
+          $query = qq|INSERT INTO employee (name, sales, employeenumber)
+                      VALUES (|.$dbh->quote($salesperson_name).qq|, 't', |
+                      . $dbh->quote($newnumber).qq|)|;
           $dbh->do($query) || $form->dberror($query);
 
           $query = qq|SELECT id FROM employee
-                      WHERE name = |.$dbh->quote($salesperson).qq|
+                      WHERE btrim(employeenumber) = |
+                   . $dbh->quote($newnumber) . qq|
                       ORDER BY id DESC LIMIT 1|;
           ($var) = $dbh->selectrow_array($query);
+        } else {
+          my ($num) = $dbh->selectrow_array(
+            qq|SELECT employeenumber FROM employee WHERE id = ?|, undef, $var);
+          if (!defined $num || $num !~ /\S/) {
+            my $newnumber = next_employeenumber($dbh);
+            $dbh->do(qq|UPDATE employee SET employeenumber = ? WHERE id = ?|,
+                     undef, $newnumber, $var)
+              || $form->dberror('UPDATE employee employeenumber');
+          }
         }
 
         $newform->{employee} = "--$var";
@@ -2273,6 +2377,7 @@ sub customers_for_export {
 
   my $query = qq|SELECT c.*, b.description AS business,
                         e.name AS employee,
+                        e.employeenumber,
                         e.commission_amount, e.commission_deduction,
                         g.pricegroup,
                         l.description AS language,

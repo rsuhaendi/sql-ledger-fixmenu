@@ -69,8 +69,25 @@ SELECT DISTINCT btrim(c.site)
 -- ---------------------------------------------------------------------------
 -- Komisi salesperson: employee, ar, dan hutang komisi
 -- ---------------------------------------------------------------------------
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS employeenumber varchar(32);
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
+
+-- Salespersons imported from a name only had no employeenumber. Give every
+-- existing employee a stable, unique number before exporting them again.
+WITH empties AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rn
+    FROM employee
+   WHERE employeenumber IS NULL OR btrim(employeenumber) = ''
+), base AS (
+  SELECT COALESCE(max(employeenumber::int), 0) AS mx
+    FROM employee
+   WHERE employeenumber ~ '^[0-9]+$'
+)
+UPDATE employee e
+   SET employeenumber = (base.mx + empties.rn)::text
+  FROM empties, base
+ WHERE e.id = empties.id;
 
 ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
 ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;

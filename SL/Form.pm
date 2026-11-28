@@ -2183,7 +2183,7 @@ sub dbconnect {
 
 
 # Apply this fork's idempotent schema bootstrap automatically on first use.
-# A marker table keeps the check to one lightweight SELECT per request.
+# The marker is stored in defaults so no extra table/permissions are needed.
 sub ensure_custom_schema {
   my ($self, $dbh, $myconfig) = @_;
 
@@ -2197,10 +2197,10 @@ sub ensure_custom_schema {
   return unless -f $file;
 
   my $ok = eval {
-    $dbh->do(qq|CREATE TABLE IF NOT EXISTS sql_ledger_custom_schema (version text)|)
-      or die $dbh->errstr;
+    local $dbh->{PrintError} = 0;
 
-    my ($current) = $dbh->selectrow_array(qq|SELECT version FROM sql_ledger_custom_schema LIMIT 1|);
+    my ($current) = $dbh->selectrow_array(
+      qq|SELECT fldvalue FROM defaults WHERE fldname = 'custom_schema_version'|);
 
     if (!defined $current || $current ne $version) {
       open(my $fh, '<', $file) or die "$file: $!\n";
@@ -2221,15 +2221,16 @@ sub ensure_custom_schema {
 
       die "Unterminated SQL statement in $file\n" if $query =~ /\S/;
 
-      $dbh->do(qq|DELETE FROM sql_ledger_custom_schema|) or die $dbh->errstr;
-      $dbh->do(qq|INSERT INTO sql_ledger_custom_schema (version) VALUES ('$version')|)
+      $dbh->do(qq|DELETE FROM defaults WHERE fldname = 'custom_schema_version'|)
+        or die $dbh->errstr;
+      $dbh->do(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('custom_schema_version', '$version')|)
         or die $dbh->errstr;
     }
 
     1;
   };
 
-  warn "SQL-Ledger custom schema upgrade failed: $@\n" if !$ok;
+  print STDERR "SQL-Ledger custom schema upgrade failed: $@\n" if !$ok;
 
   $CUSTOM_SCHEMA_CHECKED{$key} = 1;
 

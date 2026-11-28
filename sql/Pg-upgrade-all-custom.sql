@@ -119,6 +119,35 @@ WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'commission_deduction')
 -- ---------------------------------------------------------------------------
 -- Akun-akun yang dipakai fitur fork
 -- ---------------------------------------------------------------------------
+-- Kas/bank: dipakai sebagai payment account di AR/AP. Aman dijalankan ulang.
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1010', 'Bank BCA', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1010');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1011', 'Bank Mandiri', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1011');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1012', 'a/c DANA', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1012');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1013', 'Kas Umar', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1013');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1014', 'Kas B''Opi', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1014');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1015', 'Kas Rupiah', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1015');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '4040', 'Jasa Layanan Koneksi Internet', 'A', 'I', 'AR_amount:IC_sale'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4040');
+
 INSERT INTO chart (accno, description, charttype, category, link)
 SELECT '5480', 'Biaya Komisi', 'E', 'E', ''
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '5480');

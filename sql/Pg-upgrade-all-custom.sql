@@ -144,9 +144,17 @@ INSERT INTO chart (accno, description, charttype, category, link)
 SELECT '1015', 'Kas Rupiah', 'A', 'A', 'AR_paid:AP_paid'
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1015');
 
+-- Akun jasa internet sengaja diberi nomor 4010 agar tampil paling atas.
+-- DB yang sudah terisi 4040 oleh versi sebelumnya ikut diganti nomornya.
+UPDATE chart
+   SET accno = '4010'
+ WHERE accno = '4040'
+   AND description = 'Jasa Layanan Koneksi Internet'
+   AND NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4010');
+
 INSERT INTO chart (accno, description, charttype, category, link)
-SELECT '4040', 'Jasa Layanan Koneksi Internet', 'A', 'I', 'AR_amount:IC_sale'
-WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4040');
+SELECT '4010', 'Jasa Layanan Koneksi Internet', 'A', 'I', 'AR_amount:IC_sale'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4010');
 
 INSERT INTO chart (accno, description, charttype, category, link)
 SELECT '5480', 'Biaya Komisi', 'E', 'E', ''

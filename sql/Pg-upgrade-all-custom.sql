@@ -1,0 +1,132 @@
+-- Bootstrap seluruh penyesuaian skema SQL-Ledger fork ini untuk database baru.
+-- Aman dijalankan berulang kali.
+--   psql -d db-vanaja -f sql/Pg-upgrade-all-custom.sql
+
+-- ---------------------------------------------------------------------------
+-- Customer: field jaringan / ISP, koordinat, status, PPN
+-- ---------------------------------------------------------------------------
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS site text;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS coordinate varchar(100);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS odp_location text;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pon varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS cable_length varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS signal_dbm varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS device_type varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS ip_address varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pppoe_username varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pppoe_password varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS bandwidth varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS registration_fee varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS monthly_fee varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
+
+UPDATE customer
+   SET latitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 1), '')::double precision,
+       longitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 2), '')::double precision
+ WHERE coordinate IS NOT NULL
+   AND coordinate LIKE '%,%'
+   AND latitude IS NULL
+   AND longitude IS NULL
+   AND split_part(replace(coordinate, ' ', ''), ',', 1) ~ '^-?[0-9]+(\.[0-9]+)?$'
+   AND split_part(replace(coordinate, ' ', ''), ',', 2) ~ '^-?[0-9]+(\.[0-9]+)?$';
+
+-- ---------------------------------------------------------------------------
+-- Contact: No. KTP terpisah dari Title
+-- ---------------------------------------------------------------------------
+ALTER TABLE contact ADD COLUMN IF NOT EXISTS ktp varchar(64);
+
+UPDATE contact
+   SET ktp = contacttitle
+ WHERE contacttitle ~ '^[0-9]{16}$'
+   AND (ktp IS NULL OR ktp = '')
+   AND trans_id IN (SELECT id FROM customer);
+
+UPDATE contact
+   SET contacttitle = NULL
+ WHERE contacttitle ~ '^[0-9]{16}$'
+   AND trans_id IN (SELECT id FROM customer);
+
+-- ---------------------------------------------------------------------------
+-- Daftar Site (Customers > Tampilkan Site)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site (
+  id int DEFAULT nextval('id'),
+  site text
+);
+CREATE INDEX IF NOT EXISTS site_id_key ON site (id);
+CREATE UNIQUE INDEX IF NOT EXISTS site_key ON site (site);
+
+INSERT INTO site (site)
+SELECT DISTINCT btrim(c.site)
+  FROM customer c
+ WHERE c.site IS NOT NULL
+   AND btrim(c.site) <> ''
+   AND NOT EXISTS (SELECT 1 FROM site s WHERE s.site = btrim(c.site));
+
+-- ---------------------------------------------------------------------------
+-- Komisi salesperson: employee, ar, dan hutang komisi
+-- ---------------------------------------------------------------------------
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
+
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_net numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_posted boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS commission_payable (
+  id             integer PRIMARY KEY DEFAULT nextval('id'),
+  ar_id          integer NOT NULL UNIQUE,
+  invnumber      text,
+  employee_id    integer NOT NULL,
+  gross          numeric(14,2) NOT NULL DEFAULT 0,
+  deduction      numeric(14,2) NOT NULL DEFAULT 0,
+  net            numeric(14,2) NOT NULL DEFAULT 0,
+  transdate      date NOT NULL,
+  accrual_posted boolean NOT NULL DEFAULT false,
+  paid           numeric(14,2) NOT NULL DEFAULT 0,
+  paid_date      date,
+  payment_accno  text,
+  payment_source text,
+  payment_id     integer,
+  gl_id          integer
+);
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sql-ledger') THEN
+    EXECUTE 'ALTER TABLE commission_payable OWNER TO "sql-ledger"';
+    EXECUTE 'GRANT ALL ON commission_payable TO "sql-ledger"';
+  END IF;
+END
+$$;
+
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'commission_deduction', '10'
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'commission_deduction');
+
+-- ---------------------------------------------------------------------------
+-- Akun-akun yang dipakai fitur fork
+-- ---------------------------------------------------------------------------
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '5480', 'Biaya Komisi', 'E', 'E', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '5480');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '2290', 'Hutang Komisi', 'L', 'L', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2290');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '4490', 'Pendapatan Potongan Komisi', 'I', 'I', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4490');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '2310', 'PPn (11%)', 'A', 'L', 'AR_tax:AP_tax:IC_taxpart:IC_taxservice'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2310');
+
+INSERT INTO chart (accno, description, charttype, category, link, contra, closed)
+SELECT '3400', 'Prive', 'A', 'Q', '', true, false
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '3400');

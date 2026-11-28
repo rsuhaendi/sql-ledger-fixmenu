@@ -9,6 +9,7 @@
 
 package Form;
 
+our %CUSTOM_SCHEMA_CHECKED;
 
 sub new {
   my ($type, $userspath) = @_;
@@ -2174,7 +2175,63 @@ sub dbconnect {
     $dbh->do($myconfig->{dboptions}) || $self->dberror($myconfig->{dboptions});
   }
 
+  $self->ensure_custom_schema($dbh, $myconfig) if $self->can('ensure_custom_schema');
+
   $dbh;
+
+}
+
+
+# Apply this fork's idempotent schema bootstrap automatically on first use.
+# A marker table keeps the check to one lightweight SELECT per request.
+sub ensure_custom_schema {
+  my ($self, $dbh, $myconfig) = @_;
+
+  return unless $dbh && $myconfig && $myconfig->{dbdriver} =~ /Pg/;
+
+  my $key = $myconfig->{dbconnect} || '';
+  return if $CUSTOM_SCHEMA_CHECKED{$key};
+
+  my $version = '20261128-1';
+  my $file = 'sql/Pg-upgrade-all-custom.sql';
+  return unless -f $file;
+
+  my $ok = eval {
+    $dbh->do(qq|CREATE TABLE IF NOT EXISTS sql_ledger_custom_schema (version text)|)
+      or die $dbh->errstr;
+
+    my ($current) = $dbh->selectrow_array(qq|SELECT version FROM sql_ledger_custom_schema LIMIT 1|);
+
+    if (!defined $current || $current ne $version) {
+      open(my $fh, '<', $file) or die "$file: $!\n";
+      my $query = '';
+
+      while (my $line = <$fh>) {
+        chomp $line;
+        next if $line =~ /^\s*(--|$)/;
+
+        $query .= $line . "\n";
+        next unless $line =~ /;\s*$/;
+
+        $query =~ s/;\s*$//;
+        $dbh->do($query) or die "$file: ".$dbh->errstr;
+        $query = '';
+      }
+      close $fh;
+
+      die "Unterminated SQL statement in $file\n" if $query =~ /\S/;
+
+      $dbh->do(qq|DELETE FROM sql_ledger_custom_schema|) or die $dbh->errstr;
+      $dbh->do(qq|INSERT INTO sql_ledger_custom_schema (version) VALUES ('$version')|)
+        or die $dbh->errstr;
+    }
+
+    1;
+  };
+
+  warn "SQL-Ledger custom schema upgrade failed: $@\n" if !$ok;
+
+  $CUSTOM_SCHEMA_CHECKED{$key} = 1;
 
 }
 
@@ -2189,6 +2246,8 @@ sub dbconnect_noauto {
   if ($myconfig->{dboptions}) {
     $dbh->do($myconfig->{dboptions});
   }
+
+  $self->ensure_custom_schema($dbh, $myconfig) if $self->can('ensure_custom_schema');
 
   $dbh;
 

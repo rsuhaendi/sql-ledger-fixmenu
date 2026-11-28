@@ -95,15 +95,6 @@ CREATE TABLE IF NOT EXISTS commission_payable (
   gl_id          integer
 );
 
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sql-ledger') THEN
-    EXECUTE 'ALTER TABLE commission_payable OWNER TO "sql-ledger"';
-    EXECUTE 'GRANT ALL ON commission_payable TO "sql-ledger"';
-  END IF;
-END
-$$;
-
 INSERT INTO defaults (fldname, fldvalue)
 SELECT 'commission_deduction', '10'
 WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'commission_deduction');
@@ -130,3 +121,24 @@ WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2310');
 INSERT INTO chart (accno, description, charttype, category, link, contra, closed)
 SELECT '3400', 'Prive', 'A', 'Q', '', true, false
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '3400');
+
+-- ---------------------------------------------------------------------------
+-- Perbaiki typo mata uang bawaan chart Bahasa Indonesia: IRD -> IDR
+-- ---------------------------------------------------------------------------
+UPDATE curr SET curr = 'IDR'
+ WHERE curr = 'IRD'
+   AND NOT EXISTS (SELECT 1 FROM curr WHERE curr = 'IDR');
+
+DELETE FROM curr
+ WHERE curr = 'IRD'
+   AND EXISTS (SELECT 1 FROM curr WHERE curr = 'IDR');
+
+UPDATE customer SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE vendor SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE ar SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE ap SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE gl SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE oe SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE partscustomer SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE partsvendor SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE exchangerate SET curr = 'IDR' WHERE curr = 'IRD';

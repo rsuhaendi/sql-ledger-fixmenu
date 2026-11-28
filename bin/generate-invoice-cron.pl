@@ -1,0 +1,209 @@
+#!/usr/bin/env perl
+#=====================================================================
+# Tagih otomatis paket internet SQL-Ledger (fork)
+#
+# Dipanggil dari cron setiap hari pukul 00:00 (= 24:00):
+#   0 0 * * * cd /sql-ledger && ./bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
+#
+# Opsi:
+#   --login=admin@db-new   login/config yang dipakai (default admin@db-new)
+#   --dry-run              hanya tampilkan yang akan ditagih
+#=====================================================================
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/..";
+
+use DBI;
+use SL::Form;
+use SL::User;
+use SL::IS;
+
+my $root = "$FindBin::Bin/..";
+chdir $root or die "Cannot chdir $root: $!\n";
+
+my $login = 'admin@db-new';
+my $dry_run = 0;
+for my $arg (@ARGV) {
+  if ($arg =~ /^--login=(.*)$/) { $login = $1 }
+  elsif ($arg eq '--dry-run') { $dry_run = 1 }
+  else { die "Unknown option: $arg\n" }
+}
+
+our %myconfig;
+my $conf = "$root/users/$login.conf";
+die "Config not found: $conf\n" unless -f $conf;
+require $conf;
+
+# Sama seperti login web: koneksi DB diambil dari members dan passwordnya
+# disandikan dengan uuencode di sana.
+my $user = new User "$root/users/members", $login;
+die "Login $login tidak ditemukan di users/members\n" unless $user && $user->{dbconnect};
+for my $key (qw(dbconnect dbdriver dbhost dbname dboptions dbport dbuser)) {
+  $myconfig{$key} = $user->{$key} if defined $user->{$key} && $user->{$key} ne '';
+}
+$myconfig{dbpasswd} = unpack 'u', $user->{dbpasswd} if $user->{dbpasswd};
+
+my $form = bless {
+  action        => '',
+  script        => 'is.pl',
+  path          => 'bin/mozilla',
+  login         => $login,
+  db            => $myconfig{dbname},
+  vc            => 'customer',
+  type          => 'invoice',
+  rowcount      => 1,
+  dateformat    => $myconfig{dateformat},
+  numberformat  => $myconfig{numberformat},
+  precision     => $myconfig{precision} || 2,
+  language_code => '',
+}, 'Form';
+
+# dbconnect (AutoCommit) menyimpan migrasi skema sebelum transaksi invoice
+# dimulai dengan AutoCommit=0.
+my $bootstrap = $form->dbconnect(\%myconfig);
+$bootstrap->disconnect;
+
+my $dbh = $form->dbconnect_noauto(\%myconfig);
+
+# Akun Piutang / Kas default untuk invoice otomatis.
+my ($ar_accno) = $dbh->selectrow_array(q|
+  SELECT accno FROM chart
+   WHERE link = 'AR' AND closed = '0'
+   ORDER BY accno LIMIT 1|);
+my ($paid_accno) = $dbh->selectrow_array(q|
+  SELECT accno FROM chart
+   WHERE link LIKE 'AR_paid%' AND closed = '0'
+   ORDER BY accno LIMIT 1|);
+die "Akun Piutang (AR) belum ada\n" unless $ar_accno;
+
+my $due_query = q{
+  WITH due AS (
+    SELECT c.id AS customer_id, c.name, c.curr, c.employee_id,
+           p.id AS part_id, p.description AS part_description, p.sellprice,
+           (c.startdate
+             + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
+                     THEN 0 ELSE 1 END || ' months')::interval)::date AS first_cycle,
+           c.enddate
+      FROM customer c
+      JOIN parts p ON (p.id = c.package_part_id)
+     WHERE c.startdate IS NOT NULL
+  ), cycles AS (
+    SELECT d.*,
+           (d.first_cycle + (g.n || ' months')::interval)::date AS cycle
+      FROM due d
+      CROSS JOIN LATERAL generate_series(
+        0,
+        GREATEST(0, (date_part('year',  age(current_date, d.first_cycle)) * 12
+                   + date_part('month', age(current_date, d.first_cycle)))::int)
+      ) AS g(n)
+  )
+  SELECT s.*, to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso
+    FROM cycles s
+    LEFT JOIN ar a
+           ON (a.customer_id = s.customer_id AND a.billing_cycle = s.cycle)
+   WHERE s.cycle <= current_date
+     AND (s.enddate IS NULL OR s.cycle <= s.enddate)
+     AND a.id IS NULL
+   ORDER BY s.customer_id, s.cycle};
+
+my $sth = $dbh->prepare($due_query) || die $dbh->errstr;
+$sth->execute || die $dbh->errstr;
+
+my $tax_sth = $dbh->prepare(q|
+  SELECT c.accno, t.rate, c.description
+    FROM partstax pt
+    JOIN chart c ON (c.id = pt.chart_id)
+    LEFT JOIN tax t ON (t.chart_id = c.id)
+   WHERE pt.parts_id = ?|) || die $dbh->errstr;
+
+my $created = 0;
+my $failed  = 0;
+
+while (my $row = $sth->fetchrow_hashref) {
+  my $cycle = $row->{cycle_iso};
+
+  if ($dry_run) {
+    print "DRY-RUN $row->{name} $cycle $row->{part_description}\n";
+    next;
+  }
+
+  my $one = bless { %$form }, 'Form';
+
+  # Data pelanggan dan paket
+  $one->{customer_id}   = $row->{customer_id};
+  $one->{customer}      = $row->{name};
+  $one->{transdate}     = $cycle;
+  $one->{duedate}       = $cycle;
+  $one->{billing_cycle} = $cycle;
+  $one->{currency}      = $row->{curr} || 'IDR';
+  $one->{exchangerate}  = 1;
+  $one->{taxincluded}   = 0;
+
+  $one->{AR}             = $ar_accno;
+  $one->{AR_paid_1}      = $paid_accno || '';
+  $one->{paidaccounts}   = 1;
+  $one->{paid_1}         = 0;
+  $one->{datepaid_1}     = '';
+  $one->{paymentmethod_1}= '';
+
+  # Salesperson pelanggan dipakai supaya komisi tetap teratribusi.
+  $one->{employee} = '';
+  if ($row->{employee_id}) {
+    $one->{employee} = "$row->{name}--$row->{employee_id}";
+  }
+  my ($sales_name) = $row->{employee_id}
+    ? $dbh->selectrow_array(q|SELECT name FROM employee WHERE id = | . $row->{employee_id} . q| LIMIT 1|)
+    : ();
+  if ($sales_name) {
+    $one->{employee} = "$sales_name--$row->{employee_id}";
+  } else {
+    # Jangan diam-diam memakai user login sebagai salesperson.
+    $one->{import_no_employee_default} = 1;
+  }
+
+  $one->{notes} = "Tagihan otomatis paket internet periode $cycle";
+  $one->{intnotes} = "Dibuat oleh generate-invoice-cron.pl";
+  $one->{description} = $row->{part_description};
+
+  # Satu baris: item paket dari Goods & Services.
+  $one->{id_1}          = $row->{part_id};
+  $one->{qty_1}         = 1;
+  $one->{sellprice_1}   = $row->{sellprice};
+  $one->{cost_1}        = 0;
+  $one->{discount_1}    = 0;
+  $one->{description_1} = $row->{part_description};
+  $one->{taxaccounts_1} = '';
+
+  # Pajak mengikuti item paket (partstax), bukan pajak customer.
+  $tax_sth->execute($row->{part_id});
+  my @taxes;
+  while (my $t = $tax_sth->fetchrow_hashref) {
+    push @taxes, $t->{accno};
+    $one->{ $t->{accno}.'_rate' }        = $t->{rate} || 0;
+    $one->{ $t->{accno}.'_description' } = $t->{description} || '';
+    $one->{ $t->{accno}.'_taxnumber' }   = '';
+  }
+  $tax_sth->finish;
+  $one->{taxaccounts} = join ' ', @taxes;
+
+  my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
+  if ($ok && !$@) {
+    $created++;
+    print "OK   $row->{name} $cycle $one->{invnumber}\n";
+  } else {
+    $failed++;
+    my $err = $@ || 'post_invoice gagal';
+    $err =~ s/\s+$//;
+    eval { $dbh->rollback };
+    print "FAIL $row->{name} $cycle: $err\n";
+  }
+}
+
+$sth->finish;
+$tax_sth->finish;
+$dbh->disconnect;
+
+print "Selesai: $created invoice dibuat, $failed gagal.\n";
+exit($failed ? 1 : 0);

@@ -108,6 +108,16 @@ sub create_links {
     for (@{ $form->{all_site} }) { $form->{selectsite} .= qq|$_->{site}\n| }
     $form->{selectsite} = $form->escape($form->{selectsite},1);
   }
+
+  if (@{ $form->{all_package} } && $form->{db} eq 'customer') {
+    $form->{selectpackage} = qq|\n|;
+    for (@{ $form->{all_package} }) {
+      my $label = $_->{description};
+      $label .= " ($_->{partnumber})" if $_->{partnumber};
+      $form->{selectpackage} .= qq|$_->{id}--$label\n|;
+    }
+    $form->{selectpackage} = $form->escape($form->{selectpackage},1);
+  }
   
   if (@{ $form->{all_language} }) {
     $form->{selectlanguage} = qq|\n|;
@@ -2320,6 +2330,12 @@ sub form_header {
 		<td><input name=pppoe_password size=35 value="$form->{pppoe_password}"></td>
 	      </tr>
 	      <tr>
+		<th align=right nowrap>|.$locale->text('Paket Internet').qq|</th>
+		<td><select name=package_part_id>|
+		.$form->select_option($form->{selectpackage}, $form->{package_part_id}, undef, 1)
+		.qq|</select></td>
+	      </tr>
+	      <tr>
 		<th align=right nowrap>|.$locale->text('Bandwidth (Mbps)').qq|</th>
 		<td><input name=bandwidth size=20 value="$form->{bandwidth}"></td>
 	      </tr>
@@ -2364,7 +2380,7 @@ sub form_header {
       <table>
 	<tr>
 	  $currency
-	  <th align=right$startdateclass>|.$locale->text('Startdate').qq|</th>
+	  <th align=right$startdateclass>|.$locale->text('Startdate').($form->{db} eq 'customer' ? ' <font color=red>*</font>' : '').qq|</th>
 	  <td nowrap><input name=startdate size=11 class=date title="$myconfig{dateformat}" value=$form->{startdate}>|.&js_calendar("main", "startdate").qq|</td>
 	</tr>
 	<tr>
@@ -2474,7 +2490,7 @@ sub form_header {
 
 
   $form->hide_form(map { "tax_${_}_description" } (split / /, $form->{taxaccounts})) if $form->{taxaccounts};
-  $form->hide_form(map { "select$_" } qw(currency arap discount payment business pricegroup site language employee paymentmethod));
+  $form->hide_form(map { "select$_" } qw(currency arap discount payment business pricegroup site package language employee paymentmethod));
   $form->hide_form(map { "shipto$_" } qw(name address1 address2 city state zipcode country contact phone fax email));
 
 }

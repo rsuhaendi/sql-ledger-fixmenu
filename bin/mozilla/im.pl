@@ -1367,6 +1367,13 @@ sub xrefhdr {
       'biaya_registrasi'   => 'registration_fee',
       'biaya_bulanan'      => 'monthly_fee',
       'bandwidth_(mbps)'   => 'bandwidth',
+      'paket internet'     => 'package_partnumber',
+      'paket_internet'     => 'package_partnumber',
+      'paket'              => 'package_partnumber',
+      'kode paket'         => 'package_partnumber',
+      'kode_paket'         => 'package_partnumber',
+      'package'            => 'package_partnumber',
+      'package_partnumber' => 'package_partnumber',
       'ip_address'         => 'ip_address',
       'pppoe_username'     => 'pppoe_username',
       'pppoe_password'     => 'pppoe_password',
@@ -1844,6 +1851,7 @@ sub im_vc {
   $column_data{ip_address} = $locale->text('IP address');
   $column_data{pppoe_username} = $locale->text('PPPoE username');
   $column_data{pppoe_password} = $locale->text('PPPoE password');
+  $column_data{package_partnumber} = $locale->text('Paket Internet');
   $column_data{bandwidth} = $locale->text('Bandwidth (Mbps)');
   $column_data{registration_fee} = $locale->text('Biaya Registrasi');
   $column_data{monthly_fee} = $locale->text('Biaya Bulanan');
@@ -3173,8 +3181,8 @@ sub export_customer_form {
   my @input = qw(dateformat delimiter decimalpoint);
 
   for (qw(customernumber name typeofcontact firstname lastname phone email
-          city taxincluded terms billing_type employee employeenumber site bandwidth monthly_fee
-          isp_status)) {
+          city taxincluded terms billing_type employee employeenumber site package_partnumber
+          startdate bandwidth monthly_fee isp_status)) {
     $form->{"l_$_"} = "checked";
   }
 
@@ -3245,6 +3253,7 @@ sub export_customer_form {
     [ip_address       => 'IP address'],
     [pppoe_username   => 'PPPoE username'],
     [pppoe_password   => 'PPPoE password'],
+    [package_partnumber => 'Paket Internet'],
     [bandwidth        => 'Bandwidth (Mbps)'],
     [registration_fee => 'Biaya Registrasi'],
     [monthly_fee      => 'Biaya Bulanan'],

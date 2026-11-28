@@ -388,7 +388,7 @@ sub order_links {
 	      LEFT JOIN chart c ON (c.id = pt.chart_id)
               WHERE partnumber = ?|;
   my $pth = $dbh->prepare($query) || $form->dberror($query);
-  
+
   # department
   $query = qq|SELECT id
               FROM department
@@ -926,6 +926,15 @@ sub import_vc {
               WHERE reportid = $reportid
 	      AND reportvariable ~ concat('_', CAST(? AS text), '\$')|;
   my $sth = $dbh->prepare($query) || $form->dberror($query);
+
+  # Paket internet dari export/import customer: nomor item -> parts.id.
+  my $package_group = CT::package_partsgroup_id($dbh);
+  $query = qq|SELECT p.id
+                FROM parts p
+               WHERE p.partnumber = ?
+               ORDER BY (p.partsgroup_id = $package_group) DESC, p.id
+               LIMIT 1|;
+  my $package_pth = $dbh->prepare($query) || $form->dberror($query);
   
   $query = qq|SELECT curr
               FROM curr
@@ -1209,6 +1218,16 @@ sub import_vc {
         } else {
           $newform->{$_} = "--0";
         }
+      }
+
+      # Paket internet: header CSV berisi nomor item dari Goods & Services.
+      if ($imported{package_partnumber} && defined $newform->{package_partnumber}
+          && $newform->{package_partnumber} ne '') {
+        my $partnumber = $newform->{package_partnumber};
+        $partnumber =~ s/^\s+|\s+$//g;
+        $package_pth->execute($partnumber);
+        ($newform->{package_part_id}) = $package_pth->fetchrow_array;
+        $package_pth->finish;
       }
 
       # Normalize dates from CSV (ISO, configured format, or common fallbacks)
@@ -2379,6 +2398,7 @@ sub customers_for_export {
                         e.name AS employee,
                         e.employeenumber,
                         e.commission_amount, e.commission_deduction,
+                        pkg.partnumber AS package_partnumber,
                         g.pricegroup,
                         l.description AS language,
                         pm.description AS paymentmethod,
@@ -2405,6 +2425,7 @@ sub customers_for_export {
                    ) ad ON (ad.trans_id = c.id)
                    LEFT JOIN business b ON (c.business_id = b.id)
                    LEFT JOIN employee e ON (c.employee_id = e.id)
+                   LEFT JOIN parts pkg ON (pkg.id = c.package_part_id)
                    LEFT JOIN pricegroup g ON (c.pricegroup_id = g.id)
                    LEFT JOIN language l ON (l.code = c.language_code)
                    LEFT JOIN paymentmethod pm ON (pm.id = c.paymentmethod_id)

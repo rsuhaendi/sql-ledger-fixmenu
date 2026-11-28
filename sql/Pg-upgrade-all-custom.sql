@@ -22,6 +22,7 @@ ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;
 
 UPDATE customer
    SET latitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 1), '')::double precision,
@@ -115,6 +116,32 @@ CREATE TABLE IF NOT EXISTS commission_payable (
 INSERT INTO defaults (fldname, fldvalue)
 SELECT 'commission_deduction', '10'
 WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'commission_deduction');
+
+-- ---------------------------------------------------------------------------
+-- Tagih otomatis paket internet (item pada Parts Group "Paket Internet")
+-- ---------------------------------------------------------------------------
+-- Pastikan penomoran invoice sudah ada agar post_invoice tidak commit di tengah
+-- transaksi saat nomor pertama kali dibuat.
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'sinumber', '1'
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'sinumber');
+
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'isp_package_partsgroup_id', ''
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'isp_package_partsgroup_id');
+
+UPDATE defaults
+   SET fldvalue = (SELECT id::text FROM partsgroup
+                    WHERE lower(partsgroup) = 'paket internet'
+                    ORDER BY id LIMIT 1)
+ WHERE fldname = 'isp_package_partsgroup_id'
+   AND (fldvalue IS NULL OR fldvalue = '')
+   AND EXISTS (SELECT 1 FROM partsgroup WHERE lower(partsgroup) = 'paket internet');
+
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS billing_cycle date;
+CREATE UNIQUE INDEX IF NOT EXISTS ar_billing_cycle_key
+    ON ar (customer_id, billing_cycle)
+ WHERE billing_cycle IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- Akun-akun yang dipakai fitur fork

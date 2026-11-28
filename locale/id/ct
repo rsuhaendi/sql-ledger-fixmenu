@@ -71,6 +71,7 @@ $self{texts} = {
   'IP address'                  => 'IP address',
   'PPPoE username'              => 'PPPoE username',
   'PPPoE password'              => 'PPPoE password',
+  'Paket Internet'              => 'Paket Internet',
   'Bandwidth (Mbps)'            => 'Bandwidth (Mbps)',
   'Biaya Registrasi'            => 'Biaya Registrasi',
   'Biaya Bulanan'               => 'Biaya Bulanan',

@@ -58,6 +58,7 @@ $self{texts} = {
   'Qty'                         => 'Banyak',
   'Reference'                   => 'Referensi',
   'Salesperson'                 => 'Salesman',
+  'Paket Internet'              => 'Paket Internet',
   'Salesperson Number'          => 'Nomor Salesman',
   'Employee Number'             => 'Nomor Salesman',
   'Site'                        => 'Site',

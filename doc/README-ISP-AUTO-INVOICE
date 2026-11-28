@@ -1,0 +1,48 @@
+TAGIH PAKET INTERNET OTOMATIS (SQL-Ledger fork)
+================================================
+
+1. Paket internet dibuat di Goods & Services:
+   - Buat Parts Group dengan nama "Paket Internet".
+   - Masukkan item paket ke group tersebut. Harga jual (sellprice) dan
+     deskripsi item yang dipakai sebagai tagihan.
+   - Item sebaiknya memakai akun pendapatan 4310 Jasa Layanan Koneksi Internet
+     dan pajak 2310 PPn (11%).
+
+2. Migrasi database otomatis terjadi saat halaman SQL-Ledger dibuka
+   (marker defaults.custom_schema_version = 20261129-8). Migration menambah:
+   - customer.package_part_id
+   - ar.billing_cycle + index unik (customer_id, billing_cycle)
+   - defaults.isp_package_partsgroup_id (diisi otomatis dari group
+     "Paket Internet")
+   - defaults.sinumber
+
+3. Customer (Add/Edit):
+   - Kolom "Paket Internet" memilih item dari group tersebut.
+   - Startdate wajib diisi (ditandai bintang merah). Customer tanpa startdate
+     ditolak saat disimpan maupun saat di-import.
+   - Kolom Paket Internet ikut export/import customer dengan header
+     "Paket Internet" berisi nomor item.
+
+4. Aturan tanggal tagih:
+   - Prabayar: invoice pertama tepat pada startdate.
+   - Pascabayar: invoice pertama startdate + 1 bulan.
+   - Berikutnya: setiap tanggal yang sama pada bulan berikutnya
+     (dihitung dari startdate, bukan dari invoice sebelumnya).
+   - Invoice tidak dibuat setelah enddate customer.
+
+5. Menjalankan otomatis:
+   Crontab sudah dipasang untuk user root:
+
+       0 0 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
+
+   (00:00 hari berikutnya = 24:00). Script juga bisa dijalankan manual:
+
+       cd /sql-ledger
+       ./bin/generate-invoice-cron.pl --dry-run     # hanya preview
+       ./bin/generate-invoice-cron.pl               # benar-benar membuat invoice
+
+   Anti-dobel: satu invoice per (customer, siklus bulan) dijamin oleh index
+   unik ar(customer_id, billing_cycle). Script boleh dijalankan berkali-kali.
+
+6. Biaya pendaftaran (registration_fee) tidak ikut ditagih otomatis; tetap
+   dicatat manual seperti sebelumnya.

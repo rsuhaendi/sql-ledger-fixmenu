@@ -1598,6 +1598,7 @@ sub post_invoice {
 	      ordnumber = |.$dbh->quote($form->{ordnumber}).qq|,
 	      quonumber = |.$dbh->quote($form->{quonumber}).qq|,
               transdate = '$form->{transdate}',
+              billing_cycle = |.$form->dbquote($form->{billing_cycle}, SQL_DATE).qq|,
               customer_id = $form->{customer_id},
               amount = $invamount,
               netamount = $invnetamount,

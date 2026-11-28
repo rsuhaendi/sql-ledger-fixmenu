@@ -13,6 +13,26 @@
 
 package CT;
 
+# Group item paket internet: diambil dari System Defaults, fallback ke nama
+# group "Paket Internet" untuk database yang dibuat sebelum pengaturan ini ada.
+sub package_partsgroup_id {
+  my ($dbh) = @_;
+
+  my ($id) = $dbh->selectrow_array(qq|
+    SELECT NULLIF(fldvalue, '')::int
+      FROM defaults
+     WHERE fldname = 'isp_package_partsgroup_id'|);
+
+  if (! $id) {
+    ($id) = $dbh->selectrow_array(qq|
+      SELECT id FROM partsgroup
+       WHERE lower(partsgroup) = 'paket internet'
+       ORDER BY id LIMIT 1|);
+  }
+
+  $id || 0;
+}
+
 
 sub create_links {
   my ($self, $myconfig, $form) = @_;
@@ -228,6 +248,24 @@ sub create_links {
     $sth->finish;
   }
 
+  # Paket internet: item-item dalam group paket (Goods & Services)
+  if ($form->{db} eq 'customer') {
+    my $package_group = package_partsgroup_id($dbh);
+    if ($package_group) {
+      $query = qq|SELECT id, partnumber, description, sellprice
+                    FROM parts
+                   WHERE partsgroup_id = $package_group
+                   ORDER BY partnumber, id|;
+      $sth = $dbh->prepare($query);
+      $sth->execute || $form->dberror($query);
+
+      while ($ref = $sth->fetchrow_hashref(NAME_lc)) {
+        push @{ $form->{all_package} }, $ref;
+      }
+      $sth->finish;
+    }
+  }
+
   # get paymentmethod
   $query = qq|SELECT *
               FROM paymentmethod
@@ -283,10 +321,17 @@ sub save {
 
   $form->{db} =~ s/;//g;
 
+  # Startdate adalah acuan siklus tagih otomatis, jadi wajib untuk customer.
+  # Saat import, error ini ditangkap per baris sehingga baris tersebut dilewati.
+  if ($form->{db} eq 'customer' && (! defined $form->{startdate} || $form->{startdate} !~ /\S/)) {
+    $form->error('Startdate wajib diisi untuk customer.');
+  }
+
   for (qw(id terms discountterms taxincluded addressid contactid remittancevoucher)) { $form->{$_} *= 1 }
   
   for (qw(creditlimit threshold)) { $form->{$_} = $form->parse_amount($myconfig, $form->{$_}) }
   for (qw(registration_fee monthly_fee)) { $form->{$_} = $form->parse_amount($myconfig, $form->{$_}) if $form->{db} eq 'customer' }
+  $form->{package_part_id} *= 1 if $form->{db} eq 'customer';
  
   my $bank_address_id;
   
@@ -526,9 +571,12 @@ sub save {
 
     for my $f (qw(site coordinate latitude longitude odp_location pon cable_length signal_dbm
                   device_type ip_address pppoe_username pppoe_password
-                  bandwidth registration_fee monthly_fee billing_type isp_status)) {
+                  bandwidth registration_fee monthly_fee billing_type isp_status
+                  package_part_id)) {
       my $val = $form->{$f};
-      if ($f eq 'latitude' || $f eq 'longitude') {
+      if ($f eq 'package_part_id') {
+        $network_fields .= "              $f = ".($val ? $val : 'NULL').qq|,\n|;
+      } elsif ($f eq 'latitude' || $f eq 'longitude') {
         $network_fields .= "              $f = ".(($val eq '') ? 'NULL' : $dbh->quote($val)).qq|,\n|;
       } else {
         $network_fields .= "              $f = ".$dbh->quote($val).qq|,\n|;

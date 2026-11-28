@@ -51,6 +51,21 @@ sub next_employeenumber {
 }
 
 
+# Excel/LibreOffice strip leading zeros from digit-only CSV cells. The export
+# wraps such phone values as ="0...", so undo that wrapper on import.
+sub unwrap_excel_text {
+  my ($v) = @_;
+  return $v unless defined $v;
+
+  if ($v =~ /^="(.*)"$/) {
+    $v = $1;
+  } elsif ($v =~ /^'(.*)$/) {
+    $v = $1;
+  }
+  return $v;
+}
+
+
 sub sales_invoice_links {
   my ($self, $myconfig, $form) = @_;
 
@@ -1973,6 +1988,9 @@ sub prepare_import_data {
       for (keys %{$form->{$form->{type}}}) {
       	if ($form->{$form->{type}}->{$_}{ndx} >= 0) {
 	        $form->{"${_}_$i"} = $dl[$form->{$form->{type}}->{$_}{ndx}];
+          if ($_ =~ /^(phone|fax|mobile)$/) {
+            $form->{"${_}_$i"} = unwrap_excel_text($form->{"${_}_$i"});
+          }
           if (defined $form->{"${_}_$i"} && $form->{"${_}_$i"} ne '') {
             $rth->execute("${_}_$i", $form->{"${_}_$i"});
             $rth->finish;

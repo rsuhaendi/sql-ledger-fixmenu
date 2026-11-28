@@ -3764,11 +3764,6 @@ sub export_customers {
       if ($form->{filetype} eq 'txt') {
         $form->{"${_}_$i"} = $form->pad($f, $form->{"f_$column_index{$_}"}, $form->{"a_$column_index{$_}"}, $form->{"w_$column_index{$_}"});
       } else {
-        # Keep leading zeros when the CSV is opened in Excel/LibreOffice.
-        if ($form->{filetype} eq 'csv' && $_ =~ /^(phone|fax|mobile)$/
-            && $f =~ /^0[\d\s\-()]+$/) {
-          $f = qq|="$f"|;
-        }
         $form->{"${_}_$i"} = $f;
       }
     }

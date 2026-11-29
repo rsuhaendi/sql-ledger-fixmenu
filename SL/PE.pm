@@ -1223,8 +1223,6 @@ sub save_site {
 sub delete_site {
   my ($self, $myconfig, $form) = @_;
 
-  my $dbh = $form->dbconnect_noauto($myconfig);
-
   my @ids;
   if ($form->{id}) {
     push @ids, $form->{id};
@@ -1237,6 +1235,9 @@ sub delete_site {
 
   my %seen;
   @ids = grep { $_ && !$seen{$_}++ } map { $_ * 1 } @ids;
+  $form->error('Nothing selected!') unless @ids;
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
 
   for my $id (@ids) {
     next unless $id;

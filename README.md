@@ -69,18 +69,25 @@ Pilih salah satu:
 5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
 6. Klik **Add User** untuk membuat user login dataset.
 
-### B. Migrasi penuh (restore backup repo)
+### B. Pakai database bawaan repo (migrasi penuh)
 
 Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledger).
 
-1. Restore database:
+1. Pastikan file backup ada (jika tidak ada, repo belum lengkap / belum pull terbaru):
 
 ```bash
+ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
+```
+
+2. Restore database (hapus DB `ledger` lama jika ada, lalu buat ulang):
+
+```bash
+sudo -u postgres dropdb --if-exists ledger
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
 
-2. Restore user SQL-Ledger:
+3. Restore user SQL-Ledger:
 
 ```bash
 sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
@@ -88,11 +95,17 @@ sudo chown www-data:www-data /sql-ledger/users/members
 sudo chmod 640 /sql-ledger/users/members
 ```
 
+4. Reload Apache:
+
+```bash
+sudo systemctl restart apache2
+```
+
 > Jangan pakai **Add Dataset** untuk database hasil restore. Jika hanya restore DB tanpa `ledger.members`, daftarkan user lewat `admin.pl` > **Add User**.
 
 ## 6. Kredensial
 
-### A. Fresh install
+### A. Fresh install (database baru)
 
 ```text
 admin.pl
@@ -111,7 +124,7 @@ PostgreSQL
   Password : bc02c45ea85fbfaed6e7b915
 ```
 
-### B. Migrasi penuh (restore backup repo)
+### B. Pakai database bawaan repo (migrasi penuh)
 
 ```text
 admin.pl

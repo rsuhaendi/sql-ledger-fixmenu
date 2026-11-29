@@ -188,6 +188,7 @@ Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (input) dan
 4. Untuk akun **bank**: isi saldo aktual (dari rekening koran/aplikasi).
 5. Klik **Simpan Rekonsiliasi** → sistem membandingkan dengan saldo GL dan menampilkan **OK** atau **SELISIH**.
 6. Dari halaman Detail, bisa:
+   - **Print** — halaman cetak/rekonsiliasi rapi (template `templates/ledger/reconciliation.html`)
    - **Lacak Selisih** — lihat jurnal GL per transaksi periode berjalan
    - **Lacak Kelebihan Pembayaran** — invoice yang sudah dibayar lebih
    - **Lacak Kekurangan Bayar** — invoice yang belum/kurang dibayar

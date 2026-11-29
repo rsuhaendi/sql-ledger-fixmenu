@@ -11,6 +11,7 @@
 #   save     - simpan rekonsiliasi ke database
 #   history  - daftar riwayat rekonsiliasi
 #   view     - detail satu rekonsiliasi
+#   print    - versi cetak detail rekonsiliasi (template reconciliation.html)
 #   trace    - lacak selisih per jurnal GL akun
 #   overpay  - daftar invoice terbayar lebih (paid > amount, AR/AP)
 #   underpay - daftar invoice terbayar kurang / belum bayar
@@ -772,6 +773,7 @@ $denom_rows
 <p>
 <a href="$form->{script}?action=display&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Edit Rekonsiliasi"></a>
 <a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Selisih"></a>
+<a href="$form->{script}?action=print&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Print"></a>
 <a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type="button" value="Riwayat"></a>
 <a href="$form->{script}?action=overpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kelebihan Pembayaran"></a>
 <a href="$form->{script}?action=underpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kekurangan Bayar"></a>
@@ -909,6 +911,181 @@ sub trace {
 |;
 }
 
+
+sub print {
+
+  $form->{title} = 'CashFlow - Print';
+
+  my $id = int($form->{id} || 0);
+  $form->error('ID tidak valid!') unless $id;
+
+  my $dbh = $form->dbconnect(\%myconfig);
+  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
+  $dbh->disconnect;
+  $form->error('Data tidak ditemukan!') unless $r;
+
+  # Saldo pembukuan dihitung hidup dari jurnal GL sampai akhir siklus berjalan.
+  $dbh = $form->dbconnect(\%myconfig);
+  my $book_live = book_balance_cycle($dbh, $r->{accno}, $r->{rdnum});
+  $dbh->disconnect;
+
+  my $diff_live = $r->{actual_total} - $book_live;
+  my $status_live = (abs($diff_live) < 0.005) ? 'OK' : 'SELISIH';
+  my $status_color = ($status_live eq 'OK') ? '#0a7d12' : '#c00';
+  my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
+
+  my $period_start = fmt_ymd(period_start($r->{rdnum}));
+  my $period_end   = fmt_ymd(period_end($r->{rdnum}));
+  my $period_text  = "Periode $period_start s.d. $period_end";
+
+  # Sama dengan kotak Saldo Aktual (GL) di halaman Detail.
+  my @PRINT_ACCOUNTS = (
+    { accno => '1010', label => 'Bank BCA' },
+    { accno => '1011', label => 'Bank Mandiri' },
+    { accno => '1012', label => 'a/c DANA' },
+    { accno => '1015', label => 'Kas Rupiah' },
+    { accno => '1014', label => "Kas B'Opi" },
+    { accno => '1013', label => 'Kas Umar' },
+  );
+  my @bal_rows;
+  $dbh = $form->dbconnect(\%myconfig);
+  for my $a (@PRINT_ACCOUNTS) {
+    my $b = period_balance($dbh, $a->{accno}, $r->{rdnum}) || {};
+    my $awal = $b->{saldo_awal} || 0;
+    my $masuk = $b->{pemasukan} || 0;
+    my $keluar = $b->{pengeluaran} || 0;
+    push @bal_rows, { label => $a->{label}, awal => $awal, masuk => $masuk, keluar => $keluar, akhir => $awal + $masuk - $keluar };
+  }
+
+  my ($tot_awal, $tot_masuk, $tot_keluar, $tot_akhir) = (0, 0, 0, 0);
+  for (@bal_rows) {
+    $tot_awal += $_->{awal}; $tot_masuk += $_->{masuk};
+    $tot_keluar += $_->{keluar}; $tot_akhir += $_->{akhir};
+  }
+
+  # Outstanding AR & AP; pelanggan Suspend tidak ikut dihitung.
+  my ($outstanding_ar, $ar_total, $ar_paid) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount - a.paid), 0), COALESCE(SUM(a.amount), 0), COALESCE(SUM(a.paid), 0)
+    FROM ar a JOIN customer c ON (c.id = a.customer_id)
+    WHERE a.approved = '1' AND a.paid != a.amount
+      AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|);
+  my $outstanding_ap = $dbh->selectrow_array(qq|SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|);
+  my $over_ar = $dbh->selectrow_array(qq|SELECT COALESCE(SUM(paid - amount), 0) FROM ar WHERE approved = '1' AND amount > 0 AND paid > amount|);
+  my $over_ap = $dbh->selectrow_array(qq|SELECT COALESCE(SUM(paid - amount), 0) FROM ap WHERE approved = '1' AND amount > 0 AND paid > amount|);
+  my $start_sql = sql_date(period_start($r->{rdnum}));
+  my $end_sql   = sql_date(period_end($r->{rdnum}));
+  my $ar_omset = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(amount), 0) FROM ar WHERE approved = '1'
+    AND transdate >= date '$start_sql' AND transdate <= date '$end_sql'|);
+  my $cs_total  = $dbh->selectrow_array(qq|SELECT COUNT(*) FROM customer|) || 0;
+  my $cs_susp   = $dbh->selectrow_array(qq|SELECT COUNT(*) FROM customer WHERE isp_status = 'Suspend'|) || 0;
+  my $cs_active = $cs_total - $cs_susp;
+
+  my %defaults = $form->get_defaults($dbh, [qw(company address tel fax companyemail companywebsite businessnumber)]);
+  $dbh->disconnect;
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+
+  my $balancing = $tot_akhir - $outstanding_ap;
+  my $ar_progress = ($ar_total > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_total) * 100) : "0.00%";
+  my $ar_omset_label = "Omset $period_start s.d. $period_end";
+
+  # Hitungan pecahan uang (kas) atau saldo rekening (bank).
+  my $is_cash = exists $CASH_ACCOUNTS{$r->{accno}};
+  my ($sub_koin, $sub_kertas) = (0, 0);
+  my $fmt0 = sub { $form->format_amount(\%myconfig, $_[0], 0) };
+  my $denom_title = '';
+  my $denom_table = '';
+
+  if ($is_cash) {
+    my $dbh2 = $form->dbconnect(\%myconfig);
+    my $sth = $dbh2->prepare(qq|SELECT label, denomination, qty, amount FROM cash_recon_denom WHERE recon_id = $id|);
+    $sth->execute || $form->dberror('SELECT cash_recon_denom');
+    my %by_label = ();
+    while (my $d = $sth->fetchrow_hashref) { $by_label{$d->{label}} = $d }
+    $sth->finish;
+    $dbh2->disconnect;
+
+    my ($koin_rows, $kertas_rows) = ('', '');
+    for my $d0 (@DENOMS) {
+      my ($label, $denom) = @$d0;
+      my $d = $by_label{$label} or next;
+      my $is_koin = ($label =~ /^Koin/);
+      my $row = qq|<tr><td align=right>|.&{$fmt0}($d->{denomination}).qq|</td><td align=right>|.$d->{qty}.qq|</td><td align=right>|.&{$fmt}($d->{amount}).qq|</td></tr>|;
+      if ($is_koin) { $sub_koin += $d->{amount} || 0; $koin_rows .= $row }
+      else { $sub_kertas += $d->{amount} || 0; $kertas_rows .= $row }
+    }
+
+    $denom_title = "Hitungan Fisik Uang - $r->{accno} $r->{account_desc}";
+    $denom_table = qq|<table width=100% border=1 bordercolor=#000 cellpadding=2 cellspacing=0 style="border-collapse:collapse; font-size:8pt">
+  <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Subtotal</th></tr>
+  $koin_rows
+  <tr><th colspan=2 align=right>Subtotal Uang Koin</th><td align=right><b>|.&{$fmt}($sub_koin).qq|</b></td></tr>
+  $kertas_rows
+  <tr><th colspan=2 align=right>Subtotal Uang Kertas</th><td align=right><b>|.&{$fmt}($sub_kertas).qq|</b></td></tr>
+  <tr><th colspan=2 align=right>TOTAL</th><td align=right><b>|.&{$fmt}($r->{actual_total}).qq|</b></td></tr>
+</table>|;
+  } else {
+    $denom_title = "Saldo Aktual Rekening - $r->{accno} $r->{account_desc}";
+    $denom_table = qq|<table width=100% border=1 bordercolor=#000 cellpadding=2 cellspacing=0 style="border-collapse:collapse; font-size:8pt">
+  <colgroup><col style="width:90%"><col style="width:10%"></colgroup>
+  <tr><th align=right>Saldo Aktual (rekening koran / fisik)</th><td align=right><b>|.&{$fmt}($r->{actual_total}).qq|</b></td></tr>
+</table>|;
+  }
+
+  $form->{cs_total}      = $cs_total;
+  $form->{cs_active}     = $cs_active;
+  $form->{cs_susp}       = $cs_susp;
+  $form->{status_color}  = $status_color;
+  $form->{period_text}   = $period_text;
+  $form->{recon_id}      = $r->{id};
+  $form->{accno}         = $r->{accno};
+  $form->{account_desc}  = $r->{account_desc};
+  $form->{recon_date}    = fmt_ymd($r->{rdnum});
+  $form->{book_balance}  = &$fmt($book_live);
+  $form->{actual_total}  = &$fmt($r->{actual_total});
+  $form->{sub_koin}      = &$fmt($sub_koin);
+  $form->{sub_kertas}    = &$fmt($sub_kertas);
+  $form->{diff_live}     = &$fmt($diff_live);
+  $form->{status_live}   = $status_live;
+  $form->{note}          = $r->{note};
+  $form->{entered_by}    = $r->{entered_by};
+  $form->{created_at}    = $r->{created_at};
+
+  @{ $form->{gl_name} }   = map { $_->{label} } @bal_rows;
+  @{ $form->{gl_awal} }   = map { &$fmt($_->{awal}) } @bal_rows;
+  @{ $form->{gl_masuk} }  = map { &$fmt($_->{masuk}) } @bal_rows;
+  @{ $form->{gl_keluar} } = map { &$fmt($_->{keluar}) } @bal_rows;
+  @{ $form->{gl_akhir} }  = map { &$fmt($_->{akhir}) } @bal_rows;
+  $form->{gl_tot_awal}    = &$fmt($tot_awal);
+  $form->{gl_tot_masuk}   = &$fmt($tot_masuk);
+  $form->{gl_tot_keluar}  = &$fmt($tot_keluar);
+  $form->{gl_tot_akhir}   = &$fmt($tot_akhir);
+
+  $form->{difference_ar}   = &$fmt($over_ar);
+  $form->{difference_ap}   = &$fmt($over_ap);
+  $form->{outstanding_ar}  = &$fmt($outstanding_ar);
+  $form->{ar_paid}         = &$fmt($ar_paid);
+  $form->{ar_omset}        = &$fmt($ar_omset);
+  $form->{ar_omset_label}  = $ar_omset_label;
+  $form->{ar_progress}     = $ar_progress;
+  $form->{outstanding_ap}  = &$fmt($outstanding_ap);
+  $form->{balancing}       = &$fmt($balancing);
+
+  $form->{denom_title}    = $denom_title;
+  $form->{denom_table}    = $denom_table;
+  $form->{now}            = scalar localtime;
+
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{IN}        = 'reconciliation.html';
+  $form->{format}    = 'html';
+  $form->{media}     = 'screen';
+  $form->{formname}  = 'reconciliation';
+  $form->{OUT}       = '';
+  $form->{copies}    = 1;
+
+  $form->format_string(qw(company address tel fax companyemail companywebsite businessnumber accno account_desc recon_date note entered_by created_at status_live denom_title));
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+}
 
 sub _overpay_underpay_section {
   my ($dbh, $type, $mode) = @_;  # mode: 'over' or 'under'

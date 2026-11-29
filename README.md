@@ -35,16 +35,10 @@ Cek: `http://SERVER/sql-ledger/admin.pl` harus bisa dibuka.
 
 ## 4. Siapkan PostgreSQL
 
-Buat role database untuk SQL-Ledger. Role ini harus punya hak **CREATEDB** agar bisa membuat dataset dari `admin.pl`:
+Jalankan sekali (agar `admin.pl` bisa membuat dataset):
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
-```
-
-Jika role sudah ada:
-
-```bash
-sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
+sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';" || sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 ```
 
 ## 5. Buat dataset lewat admin.pl (fresh install)

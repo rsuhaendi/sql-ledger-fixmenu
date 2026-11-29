@@ -18,7 +18,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
-| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (khusus 1015) atau input saldo aktual (akun lain); simpan riwayat dan lacak selisih ke GL |
+| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (**Kas Aktual**, dibandingkan ke GL 1015) atau input saldo aktual bank; simpan riwayat dan lacak selisih ke GL |
 
 ---
 
@@ -169,25 +169,28 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (halaman Detail) dan **Cash → Reports → CashFlow** (riwayat).
 
-Klik **Cash → CashFlow** langsung membuka **halaman Detail**: rekonsiliasi terakhir yang tersimpan, atau tampilan live akun **1015** untuk hari ini bila belum ada data. Dari situ klik **Input Baru** untuk mengisi.
+Klik **Cash → CashFlow** langsung membuka **halaman Detail**: rekonsiliasi terakhir yang tersimpan, atau tampilan live **Kas Aktual vs 1015** untuk hari ini bila belum ada data.
 
-### Akun yang didukung
+### Konsep: Kas Aktual bukan akun GL
 
-| Akun | Nama | Tipe |
+Akun **1010–1015** adalah akun **pembukuan GL**. CashFlow menambahkan entitas tersendiri bernama **Kas Aktual (hitung fisik)** yang **bukan bagian dari chart of accounts**. Entitas ini berisi hitungan uang fisik per pecahan, lalu dibandingkan dengan saldo GL **1015 Kas Rupiah** untuk menentukan **OK** atau **SELISIH**. Jadi nilai aktual dan nilai pembukuan adalah dua hal yang terpisah.
+
+| Entitas / Akun | Nama | Peran di CashFlow |
 |---|---|---|
-| 1010 | Bank BCA | Bank (input saldo manual) |
-| 1011 | Bank Mandiri | Bank (input saldo manual) |
-| 1012 | a/c DANA | Bank (input saldo manual) |
-| 1013 | Kas Umar | Kas (input saldo manual) |
-| 1014 | Kas B'Opi | Kas (input saldo manual) |
-| 1015 | Kas Rupiah | **Satu-satunya akun yang dibandingkan dengan uang fisik** (hitung per pecahan) |
+| *(bukan akun)* | **Kas Aktual (hitung fisik)** | Input uang fisik per pecahan; dibandingkan ke GL 1015 |
+| 1015 | Kas Rupiah | **Pembanding GL** (saldo pembukuan), bukan form input kas fisik |
+| 1010 | Bank BCA | Input saldo aktual manual |
+| 1011 | Bank Mandiri | Input saldo aktual manual |
+| 1012 | a/c DANA | Input saldo aktual manual |
+| 1013 | Kas Umar | Akun GL — **tidak dipakai** di CashFlow |
+| 1014 | Kas B'Opi | Akun GL — **tidak dipakai** di CashFlow |
 
 ### Cara pakai
 
 1. Klik **Cash → CashFlow** di menu → langsung masuk halaman Detail.
-2. Klik **Input Baru**, pilih akun dan tanggal, lalu **Tampilkan**.
-3. Untuk akun **1015 Kas Rupiah**: isi jumlah per pecahan uang → sistem menghitung total otomatis dan membandingkannya dengan GL 1015.
-4. Untuk akun **lainnya (1010–1014)**: isi saldo aktual secara manual (rekening koran/aplikasi atau saldo kas yang sudah diketahui).
+2. Klik **Input Baru** → form langsung menuju hitungan **Kas Aktual (hitung fisik)**; isi tanggal dan jumlah per pecahan uang.
+3. Sistem menghitung total uang fisik otomatis dan membandingkannya dengan **1015 Kas Rupiah (saldo GL)**.
+4. Untuk bank, klik **Input Bank (1010–1012)** di halaman Detail, lalu isi saldo aktual manual (rekening koran/aplikasi).
 5. Klik **Simpan Rekonsiliasi** → sistem menampilkan **OK** atau **SELISIH**, lalu kembali ke halaman Detail.
 6. Dari halaman Detail, bisa:
    - **Print** — halaman cetak/rekonsiliasi rapi (template `templates/ledger/reconciliation.html`)

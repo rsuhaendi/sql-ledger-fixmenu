@@ -237,6 +237,8 @@ UPDATE exchangerate SET curr = 'IDR' WHERE curr = 'IRD';
 
 -- ---------------------------------------------------------------------------
 -- CashFlow: tabel rekonsiliasi kas harian
+-- Kas Aktual = entitas uang fisik di luar chart of accounts (accno 'KAS_AKTUAL'),
+-- dibandingkan dengan saldo GL 1015 Kas Rupiah (chart_id). Bank: accno 1010-1012.
 -- ---------------------------------------------------------------------------
 CREATE SEQUENCE IF NOT EXISTS cash_recon_id_seq
     AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;

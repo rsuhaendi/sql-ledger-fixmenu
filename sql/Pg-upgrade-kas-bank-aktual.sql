@@ -1,5 +1,9 @@
 -- CashFlow: tabel rekonsiliasi kas harian.
 -- Aman dijalankan berulang kali (IF NOT EXISTS).
+--
+-- Catatan: "Kas Aktual" adalah entitas hitungan uang fisik di luar chart of
+-- accounts. Baris kas fisik memakai accno = 'KAS_AKTUAL' dan chart_id dari
+-- akun GL 1015 (Kas Rupiah) sebagai pembanding. Akun bank memakai accno 1010-1012.
 
 CREATE SEQUENCE IF NOT EXISTS cash_recon_id_seq
     AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;

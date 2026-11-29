@@ -19,21 +19,33 @@
 
 require "$form->{path}/js.pl";
 
-# Uang fisik (hitungan per pecahan) HANYA dibandingkan dengan 1015 Kas Rupiah.
-# Akun kas/bank lainnya memakai input saldo aktual manual.
-# Sesuaikan dengan akun yang ada di Chart of Accounts repo ini.
-my %CASH_ACCOUNTS = (
-  '1015' => 'Kas Rupiah',
-);
+# 1010-1015 adalah akun PEMBUKUAN GL. "Kas Aktual" adalah entitas hitungan
+# uang fisik yang TIDAK termasuk chart of accounts. Hasil hitungannya
+# dibandingkan dengan saldo GL 1015 Kas Rupiah untuk melihat selisih.
+my $FISIK_ACCNO   = 'KAS_AKTUAL';
+my $FISIK_DESC    = 'Kas Aktual (hitung fisik)';
+my $COMPARE_ACCNO = '1015';
+my $COMPARE_DESC  = '1015 Kas Rupiah (saldo GL)';
+
+# Akun bank yang masih bisa input saldo aktual manual.
+# 1013 Kas Umar / 1014 Kas B'Opi sengaja tidak dipakai di CashFlow.
 my %INPUT_ACCOUNTS = (
   '1010' => 'Bank BCA',
   '1011' => 'Bank Mandiri',
   '1012' => 'a/c DANA',
-  '1013' => 'Kas Umar',
-  '1014' => "Kas B'Opi",
 );
-my @ALL_ACCOUNTS = (sort keys %CASH_ACCOUNTS);
-push @ALL_ACCOUNTS, sort keys %INPUT_ACCOUNTS;
+my @ALL_ACCOUNTS = ($FISIK_ACCNO, sort keys %INPUT_ACCOUNTS);
+
+sub is_fisik {
+  my ($accno) = @_;
+  return defined($accno) && $accno eq $FISIK_ACCNO;
+}
+
+# Akun GL yang dipakai sebagai pembanding (Kas Aktual -> 1015).
+sub compare_accno {
+  my ($accno) = @_;
+  return is_fisik($accno) ? $COMPARE_ACCNO : $accno;
+}
 
 # Pecahan uang Rupiah yang bisa dihitung fisik
 my @DENOMS = (
@@ -156,10 +168,10 @@ sub account_dropdown {
   my ($selected) = @_;
   my $out = "\n";
   for my $accno (@ALL_ACCOUNTS) {
-    my $is_cash = exists $CASH_ACCOUNTS{$accno};
-    my $desc = $is_cash ? $CASH_ACCOUNTS{$accno} : $INPUT_ACCOUNTS{$accno};
+    my $desc  = is_fisik($accno) ? $FISIK_DESC : $INPUT_ACCOUNTS{$accno};
+    my $label = is_fisik($accno) ? $FISIK_DESC : "$accno - $desc";
     my $sel = ($selected && $selected eq $accno) ? ' selected' : '';
-    $out .= qq|<option value="$accno"$sel>$accno - $desc</option>\n|;
+    $out .= qq|<option value="$accno"$sel>$label</option>\n|;
   }
   return $out;
 }
@@ -261,16 +273,17 @@ sub display {
 
   # langkah 2: form hitung
   my $accno = $form->{accno};
-  my $is_cash = exists $CASH_ACCOUNTS{$accno};
-  my $desc = $is_cash ? $CASH_ACCOUNTS{$accno} : $INPUT_ACCOUNTS{$accno};
+  my $is_cash = is_fisik($accno);
+  my $desc = $is_cash ? $FISIK_DESC : ($INPUT_ACCOUNTS{$accno} || '');
   if (!$desc) {
     $dbh->disconnect;
     $form->error('Akun tidak valid: '.htmlescape($accno));
   }
 
-  my $book = book_balance($dbh, $accno, $date_sql);
+  my $cmp = compare_accno($accno);
+  my $book = book_balance($dbh, $cmp, $date_sql);
   my $chart_id = $dbh->selectrow_array(
-    qq|SELECT id FROM chart WHERE accno = '|.sqlesc($accno).qq|'|);
+    qq|SELECT id FROM chart WHERE accno = '|.sqlesc($cmp).qq|'|);
   $dbh->disconnect;
 
   my $book_fmt = $form->format_amount(\%myconfig, $book, 2, "0");
@@ -310,7 +323,8 @@ sub display {
     $count_rows = qq|
       <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
         <colgroup><col style="width:60%"><col style="width:13%"><col style="width:13%"><col style="width:14%"></colgroup>
-        <tr><th class=listtop colspan=4 align=left>Hitungan Fisik Uang - |.htmlescape("$accno - $desc").qq|</th></tr>
+        <tr><th class=listtop colspan=4 align=left>Hitungan Fisik Uang - |.htmlescape($FISIK_DESC).qq|</th></tr>
+         <tr class=listrow0><td colspan=4 align=left>Dibandingkan dengan |.htmlescape($COMPARE_DESC).qq|</td></tr>
         <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
         $count_rows
       </table>|;
@@ -390,9 +404,10 @@ sub save {
   $form->{title} = 'CashFlow - Hasil';
 
   my $accno = $form->{accno};
-  my $is_cash = exists $CASH_ACCOUNTS{$accno};
-  my $desc = $is_cash ? $CASH_ACCOUNTS{$accno} : ($INPUT_ACCOUNTS{$accno} || '');
+  my $is_cash = is_fisik($accno);
+  my $desc = $is_cash ? $FISIK_DESC : ($INPUT_ACCOUNTS{$accno} || '');
   $form->error('Akun tidak valid!') unless $desc;
+  my $cmp = compare_accno($accno);
 
   my $date_num = $form->datetonum(\%myconfig, $form->{recondate});
   $form->isblank('recondate', $locale->text('Tanggal wajib diisi!')) unless $date_num;
@@ -419,8 +434,8 @@ sub save {
       $actual = $form->parse_amount(\%myconfig, $form->{actual_manual}) || 0;
     }
 
-    my $book = book_balance($dbh, $accno, $date_sql);
-    my $chart_id = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '|.sqlesc($accno).qq|'|);
+    my $book = book_balance($dbh, $cmp, $date_sql);
+    my $chart_id = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '|.sqlesc($cmp).qq|'|);
     my $diff = $actual - $book;
     my $status = (abs($diff) < 0.005) ? 'OK' : 'SELISIH';
 
@@ -462,8 +477,8 @@ sub save {
     $actual = $form->parse_amount(\%myconfig, $form->{actual_manual}) || 0;
   }
 
-  my $book = book_balance($dbh, $accno, $date_sql);
-  my $chart_id = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '|.sqlesc($accno).qq|'|);
+  my $book = book_balance($dbh, $cmp, $date_sql);
+  my $chart_id = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '|.sqlesc($cmp).qq|'|);
   my $diff = $actual - $book;
   my $status = (abs($diff) < 0.005) ? 'OK' : 'SELISIH';
 
@@ -496,7 +511,7 @@ sub save {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>Rekonsiliasi Tersimpan - $accno $desc - |.htmlescape($form->{recondate}).qq|</th></tr>
+  <tr><th class=listtop>Rekonsiliasi Tersimpan - |.htmlescape($desc).qq| - |.htmlescape($form->{recondate}).qq|</th></tr>
   <tr height="5"></tr>
   <tr><td>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
@@ -544,10 +559,13 @@ sub history {
     $i++; $i %= 2;
     my $status_color = ($r->{status} eq 'OK') ? '#0a7d12' : '#c00';
     my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
+    my $acc_label = is_fisik($r->{accno})
+      ? $FISIK_DESC
+      : "$r->{accno} $r->{account_desc}";
     $rows .= qq|
       <tr class=listrow$i>
         <td>|.htmlescape($r->{tgl}).qq| |.htmlescape($r->{jam}).qq|</td>
-        <td>|.htmlescape($r->{accno}).qq| |.htmlescape($r->{account_desc}).qq|</td>
+        <td>|.htmlescape($acc_label).qq|</td>
         <td align=right>|.&{$fmt}($r->{book_balance}).qq|</td>
         <td align=right>|.&{$fmt}($r->{actual_total}).qq|</td>
         <td align=right>|.&{$fmt}($r->{selisih}).qq|</td>
@@ -609,13 +627,13 @@ sub view {
     $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
     $form->error('Data tidak ditemukan!') unless $r;
   } else {
-    # Belum ada rekonsiliasi: tetap tampilkan detail live 1015 hari ini.
+    # Belum ada rekonsiliasi: tampilkan detail live Kas Aktual vs 1015.
     my @now = localtime;
     my $today = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
     $r = {
       id => 0,
-      accno => '1015',
-      account_desc => $CASH_ACCOUNTS{'1015'},
+      accno => $FISIK_ACCNO,
+      account_desc => $FISIK_DESC,
       recon_date => sql_date($today),
       rdnum => $today,
       actual_total => 0,
@@ -627,7 +645,8 @@ sub view {
   $dbh->disconnect;
 
   $dbh = $form->dbconnect(\%myconfig);
-  my $book_live  = book_balance_cycle($dbh, $r->{accno}, $r->{rdnum});
+  my $cmp = compare_accno($r->{accno});
+  my $book_live  = book_balance_cycle($dbh, $cmp, $r->{rdnum});
   my $diff_live  = $r->{actual_total} - $book_live;
   my $status_live = $r->{id}
     ? ((abs($diff_live) < 0.005) ? 'OK' : 'SELISIH')
@@ -641,6 +660,15 @@ sub view {
   my $period_start = fmt_ymd(period_start($r->{rdnum}));
   my $period_end   = fmt_ymd(period_end($r->{rdnum}));
   my $period_text  = "Periode $period_start s.d. $period_end";
+
+  my $is_fisik_row = is_fisik($r->{accno});
+  my $book_label = $is_fisik_row
+    ? "$COMPARE_DESC s.d. $period_end"
+    : "$r->{accno} $r->{account_desc} (GL) s.d. $period_end";
+  my $actual_label = $is_fisik_row
+    ? $FISIK_DESC
+    : "Saldo Aktual $r->{accno} $r->{account_desc}";
+  my $header_subject = $is_fisik_row ? $FISIK_DESC : "$r->{accno} $r->{account_desc}";
 
   # Saldo aktual GL semua akun kas/bank untuk periode berjalan
   my @VIEW_ACCOUNTS = (
@@ -704,7 +732,7 @@ sub view {
   # Pecahan uang (kas fisik)
   my $denom_rows = '';
   my ($sub_koin, $sub_kertas) = (0, 0);
-  if (exists $CASH_ACCOUNTS{$r->{accno}}) {
+  if (is_fisik($r->{accno})) {
     $dbh = $form->dbconnect(\%myconfig);
     my $sth = $dbh->prepare(qq|SELECT label, denomination, qty, amount FROM cash_recon_denom WHERE recon_id = $id|);
     $sth->execute;
@@ -728,7 +756,8 @@ sub view {
     $denom_rows = qq|
       <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
         <colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup>
-        <tr><th class=listtop colspan=3 align=left>Hitungan Fisik Uang - |.htmlescape($r->{accno}).qq| |.htmlescape($r->{account_desc}).qq|</th></tr>
+        <tr><th class=listtop colspan=3 align=left>Hitungan Fisik Uang - |.htmlescape($FISIK_DESC).qq|</th></tr>
+        <tr class=listrow0><td colspan=3 align=left>Dibandingkan dengan |.htmlescape($COMPARE_DESC).qq|</td></tr>
         <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Subtotal</th></tr>
         <tr class=listrow1 style="color:#336666"><th colspan=3 align=left style="color:#336666">Uang Koin</th></tr>
         $koin_rows
@@ -754,9 +783,10 @@ sub view {
   my $edit_btn = $r->{id}
     ? qq|<a href="$form->{script}?action=display&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Edit Rekonsiliasi"></a>|
     : '';
+  my $input_accno = is_fisik($r->{accno}) ? $FISIK_ACCNO : $r->{accno};
   my $new_btn = $r->{id}
-    ? qq|<a href="$form->{script}?action=display&input=1&id=$id&clone=1&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|
-    : qq|<a href="$form->{script}?action=display&input=1&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|;
+    ? qq|<a href="$form->{script}?action=display&input=1&id=$id&clone=1&accno=$input_accno&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|
+    : qq|<a href="$form->{script}?action=display&input=1&accno=$FISIK_ACCNO&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|;
   my $trace_btn = $r->{id}
     ? qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Selisih"></a>|
     : '';
@@ -774,7 +804,7 @@ sub view {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>|.($r->{id} ? "Rekonsiliasi #" . $r->{id} : 'CashFlow - Detail (belum disimpan)').qq| - |.htmlescape($r->{accno}).qq| |.htmlescape($r->{account_desc}).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
+  <tr><th class=listtop>|.($r->{id} ? "Rekonsiliasi #" . $r->{id} : 'CashFlow - Detail (belum disimpan)').qq| - |.htmlescape($header_subject).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
 </table>
 
@@ -812,8 +842,8 @@ sub view {
 </table>
 
 <table>
-  <tr><th align=right>Saldo Pembukuan (GL, s.d. $period_end)</th><td align=left>|.&{$fmt}($book_live).qq|</td></tr>
-  <tr><th align=right>Saldo Aktual |.htmlescape($r->{account_desc}).qq|</th><td align=left>|.&{$fmt}($r->{actual_total}).qq|</td></tr>
+  <tr><th align=right>|.htmlescape($book_label).qq|</th><td align=left>|.&{$fmt}($book_live).qq|</td></tr>
+  <tr><th align=right>|.htmlescape($actual_label).qq|</th><td align=left>|.&{$fmt}($r->{actual_total}).qq|</td></tr>
   <tr><th align=right>Subtotal Uang Koin</th><td align=left>|.&{$fmt}($sub_koin).qq|</td></tr>
   <tr><th align=right>Subtotal Uang Kertas</th><td align=left>|.&{$fmt}($sub_kertas).qq|</td></tr>
   <tr><th align=right>Status</th><td><b style="color:$status_color">|.htmlescape($status_live).qq|</b></td></tr>
@@ -826,6 +856,7 @@ $denom_rows
 <p>
 $edit_btn
 $new_btn
+<a href="$form->{script}?action=display&input=1&path=$p&login=$lg"><input class=submit type="button" value="Input Bank (1010-1012)"></a>
 $trace_btn
 $print_btn
 <a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type="button" value="Riwayat"></a>
@@ -850,7 +881,10 @@ sub trace {
   my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
   $form->error('Data tidak ditemukan!') unless $r;
 
-  my $accno    = $r->{accno};
+  my $accno    = compare_accno($r->{accno});
+  my $trace_subject = is_fisik($r->{accno})
+    ? "$COMPARE_DESC vs $FISIK_DESC"
+    : "$accno $r->{account_desc}";
   my $start    = period_start($r->{rdnum});
   my $start_sql = sql_date($start);
   my $end_sql  = sql_date(period_end($r->{rdnum}));
@@ -939,10 +973,10 @@ sub trace {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>Lacak Selisih - $accno $r->{account_desc} - Rekonsiliasi #$id</th></tr>
+  <tr><th class=listtop>Lacak Selisih - |.htmlescape($trace_subject).qq| - Rekonsiliasi #$id</th></tr>
   <tr height="5"></tr>
 </table>
-<p style="margin:4pt 0">Jurnal GL akun <b>$accno $r->{account_desc}</b> periode <b>$start_disp s.d. $end_disp</b>. Klik nomor transaksi untuk membuka voucher.</p>
+<p style="margin:4pt 0">Jurnal GL <b>|.htmlescape($trace_subject).qq|</b> periode <b>$start_disp s.d. $end_disp</b>. Klik nomor transaksi untuk membuka voucher.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup><col style="width:11%"><col style="width:9%"><col style="width:40%"><col style="width:12%"><col style="width:12%"><col style="width:16%"></colgroup>
@@ -980,7 +1014,8 @@ sub print {
 
   # Saldo pembukuan dihitung hidup dari jurnal GL sampai akhir siklus berjalan.
   $dbh = $form->dbconnect(\%myconfig);
-  my $book_live = book_balance_cycle($dbh, $r->{accno}, $r->{rdnum});
+  my $cmp = compare_accno($r->{accno});
+  my $book_live = book_balance_cycle($dbh, $cmp, $r->{rdnum});
   $dbh->disconnect;
 
   my $diff_live = $r->{actual_total} - $book_live;
@@ -1044,7 +1079,7 @@ sub print {
   my $ar_omset_label = "Omset $period_start s.d. $period_end";
 
   # Hitungan pecahan uang (kas) atau saldo rekening (bank).
-  my $is_cash = exists $CASH_ACCOUNTS{$r->{accno}};
+  my $is_cash = is_fisik($r->{accno});
   my ($sub_koin, $sub_kertas) = (0, 0);
   my $fmt0 = sub { $form->format_amount(\%myconfig, $_[0], 0) };
   my $denom_title = '';
@@ -1069,7 +1104,7 @@ sub print {
       else { $sub_kertas += $d->{amount} || 0; $kertas_rows .= $row }
     }
 
-    $denom_title = "Hitungan Fisik Uang - $r->{accno} $r->{account_desc}";
+    $denom_title = "Hitungan Fisik Uang - $FISIK_DESC (vs $COMPARE_DESC)";
     $denom_table = qq|<table width=100% border=1 bordercolor=#000 cellpadding=2 cellspacing=0 style="border-collapse:collapse; font-size:8pt">
   <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Subtotal</th></tr>
   $koin_rows
@@ -1086,6 +1121,11 @@ sub print {
 </table>|;
   }
 
+  my $book_label = $is_cash
+    ? "$COMPARE_DESC s.d. $period_end"
+    : "$r->{accno} $r->{account_desc} (GL) s.d. $period_end";
+  my $actual_label = $is_cash ? $FISIK_DESC : "Saldo Aktual $r->{accno} $r->{account_desc}";
+
   $form->{cs_total}      = $cs_total;
   $form->{cs_active}     = $cs_active;
   $form->{cs_susp}       = $cs_susp;
@@ -1094,6 +1134,8 @@ sub print {
   $form->{recon_id}      = $r->{id};
   $form->{accno}         = $r->{accno};
   $form->{account_desc}  = $r->{account_desc};
+  $form->{book_label}    = $book_label;
+  $form->{actual_label}  = $actual_label;
   $form->{recon_date}    = fmt_ymd($r->{rdnum});
   $form->{book_balance}  = &$fmt($book_live);
   $form->{actual_total}  = &$fmt($r->{actual_total});
@@ -1137,7 +1179,7 @@ sub print {
   $form->{OUT}       = '';
   $form->{copies}    = 1;
 
-  $form->format_string(qw(company address tel fax companyemail companywebsite businessnumber accno account_desc recon_date note entered_by created_at status_live denom_title));
+  $form->format_string(qw(company address tel fax companyemail companywebsite businessnumber accno account_desc book_label actual_label recon_date note entered_by created_at status_live denom_title));
   $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
 }
 

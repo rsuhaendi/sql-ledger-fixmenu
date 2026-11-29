@@ -1928,6 +1928,56 @@ sub list_history {
 
 sub form_header {
 
+  # Pastikan data paket tersedia saat form di-render ulang (mis. tombol Update).
+  if ($form->{db} eq 'customer') {
+    $form->{package_part_id} =~ s/--.*// if $form->{package_part_id};
+    $form->{package_part_id} *= 1 if $form->{package_part_id};
+    if ($form->{package_part_id}) {
+      my $dbh = $form->dbconnect(\%myconfig);
+      my ($pkg_price, $pkg_desc, $pkg_partnumber) = $dbh->selectrow_array(
+        qq|SELECT sellprice, description, partnumber FROM parts WHERE id = ?|,
+        undef, $form->{package_part_id});
+      my $price = defined $pkg_price ? $form->format_amount(\%myconfig, $pkg_price, 2) : '';
+      my $bw = '';
+      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)/) {
+        $bw = $1; $bw =~ s/,/./g;
+      }
+      $form->{monthly_fee} = $price;
+      $form->{bandwidth} = $bw;
+      $form->{package_data} = qq|<input type="hidden" id="pkgprice_$form->{package_part_id}" value="|.$form->quote($price).qq|">\n|;
+      $form->{package_data} .= qq|<input type="hidden" id="pkgbw_$form->{package_part_id}" value="|.$form->quote($bw).qq|">\n|;
+      $form->{package_part_id_selected} = $form->{package_part_id};
+      # Jika selectpackage tidak ada atau belum memuat paket terpilih, isi minimal.
+      my $sel = $form->unescape($form->{selectpackage} || '');
+      if ($sel !~ /\b$form->{package_part_id}--/) {
+        my $label = $pkg_desc || '';
+        $label .= " ($pkg_partnumber)" if $pkg_partnumber;
+        $label .= " - $price" if $price ne '';
+        $form->{selectpackage} = $form->escape("\n$form->{package_part_id}--$label\n", 1);
+      }
+      # Jika all_package ada, rebuild data penuh agar semua opsi punya hidden price/bw.
+      if (@{ $form->{all_package} || [] }) {
+        $form->{selectpackage} = qq|\n|;
+        $form->{package_data} = '';
+        for (@{ $form->{all_package} }) {
+          my $label = $_->{description};
+          $label .= " ($_->{partnumber})" if $_->{partnumber};
+          my $p = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
+          $label .= " - $p";
+          $form->{selectpackage} .= qq|$_->{id}--$label\n|;
+          my $pbw = '';
+          if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)/) { $pbw = $1; $pbw =~ s/,/./g; }
+          $form->{package_data} .= qq|<input type="hidden" id="pkgprice_$_->{id}" value="|.$form->quote($p).qq|">\n|;
+          $form->{package_data} .= qq|<input type="hidden" id="pkgbw_$_->{id}" value="|.$form->quote($pbw).qq|">\n|;
+        }
+        $form->{selectpackage} = $form->escape($form->{selectpackage},1);
+      }
+    } else {
+      $form->{bandwidth} = '' if !$form->{bandwidth} && !$form->{package_part_id};
+      $form->{monthly_fee} = '' if !$form->{monthly_fee} && !$form->{package_part_id};
+    }
+  }
+
   for (qw(creditlimit threshold registration_fee monthly_fee)) { $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}, $form->{precision}) }
   for (qw(discount cashdiscount)) { $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}) }
  

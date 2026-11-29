@@ -38,8 +38,11 @@ Cek: `http://SERVER/sql-ledger/admin.pl` harus bisa dibuka.
 Jalankan sekali (agar `admin.pl` bisa membuat dataset):
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';" || sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
+sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';" || \
+sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 ```
+
+> Jika muncul `could not change directory ... Permission denied`, abaikan selama output menampilkan `CREATE ROLE` atau `ALTER ROLE`.
 
 ## 5. Buat dataset lewat admin.pl (fresh install)
 
@@ -118,22 +121,4 @@ sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 sudo systemctl restart apache2
 ```
 
-## 10. Masalah umum
-
-- **`login.pl`: `users/...conf : Permission denied`**  
-  Permission file user salah. Jalankan:
-  ```bash
-  sudo chown -R www-data:www-data /sql-ledger
-  sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
-  sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
-  sudo systemctl restart apache2
-  ```
-
-- **Add Dataset di `admin.pl` gagal: `permission denied to create database ... SL/User.pm`**  
-  Role PostgreSQL belum punya hak `CREATEDB`. Jalankan langkah 4, lalu coba lagi.
-
-- **`sudo -u postgres psql ...` menampilkan `could not change directory ... Permission denied`**  
-  Pesan ini biasa, bukan error. Perintah SQL tetap berhasil jika ada output `CREATE ROLE`/`ALTER ROLE`.
-
-- **Tampilan tidak berubah setelah update file UI/template/script**  
-  Tekan **Ctrl+F5** di browser.
+Setelah update file UI/template/script, tekan **Ctrl+F5** di browser.

@@ -68,14 +68,14 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
    - **Encoding**: `UTF8` / `UNICODE`
 5. Simpan, lalu klik **Add User** untuk membuat user login dataset.
 
-### B. Pakai database bawaan repo (migrasi penuh)
+### B. Pakai database bawaan repo
 
-Bisa restore ke DB baru, atau ke nama berbeda agar DB lama tidak hilang.
+Backup repo: `db/ledger.dump` (backup PostgreSQL, berisi data/schema; user login SQL-Ledger tidak termasuk).
 
 1. Pastikan file backup ada:
 
 ```bash
-ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
+ls /sql-ledger/db/ledger.dump
 ```
 
 > Jika file tidak ada, update repo lalu cek ulang:
@@ -89,34 +89,18 @@ ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 > sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 > ```
 
-2. Restore database:
+2. Restore database ke nama DB yang belum dipakai (agar DB lama aman):
 
 ```bash
-# Jika DB "ledger" sudah ada dan ingin disimpan, rename dulu:
-# sudo -u postgres psql -c 'ALTER DATABASE "ledger" RENAME TO "ledger_lama";'
-
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
-sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
+sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
 
-> Jika `createdb` error `database "ledger" already exists`, jangan pakai `dropdb` kalau DB lama masih dibutuhkan. Rename DB lama, atau restore ke nama DB lain (mis. `ledger_repo`) lalu daftarkan lewat `admin.pl` > **Add User**.
+> Ganti `ledger_repo` dengan nama DB yang Anda inginkan.
 
-3. Restore user SQL-Ledger:
+3. Buka `admin.pl` > **Add User**, lalu daftarkan user login ke database hasil restore (database sesuai nama di langkah 2, host `localhost`, port `5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`).
 
-```bash
-sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
-sudo chown -R www-data:www-data /sql-ledger/users
-sudo chmod 711 /sql-ledger/users
-sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
-```
-
-4. Restart Apache:
-
-```bash
-sudo systemctl restart apache2
-```
-
-> Untuk restore DB saja (tanpa `ledger.members`), lewati langkah 3 dan daftarkan user lewat `admin.pl` > **Add User**. Jangan pakai **Add Dataset** untuk database hasil restore.
+> Jangan pakai **Add Dataset** untuk database hasil restore.
 
 ## 6. Kredensial
 
@@ -139,7 +123,7 @@ PostgreSQL
   Password : bc02c45ea85fbfaed6e7b915
 ```
 
-### B. Pakai database bawaan repo (migrasi penuh)
+### B. Pakai database bawaan repo
 
 ```text
 admin.pl
@@ -148,13 +132,13 @@ admin.pl
 
 login.pl
   URL      : http://SERVER/sql-ledger/login.pl
-  User     : admin@ledger
-  Password : 0635cb5b5bcbd4abd3ec5de3
+  User     : (dibuat di langkah 5B - Add User)
+  Password : (dibuat di langkah 5B - Add User)
 
 PostgreSQL
   Host     : localhost
   Port     : 5432
-  Database : ledger
+  Database : (nama DB restore, mis. ledger_repo)
   User     : sql-ledger
   Password : bc02c45ea85fbfaed6e7b915
 ```

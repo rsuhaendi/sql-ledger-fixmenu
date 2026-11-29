@@ -1316,6 +1316,45 @@ sub delete {
       $form->redirect($locale->text('Pricegroup deleted!'));
     }
     if ($form->{type} eq 'site') {
+      my @ids;
+      if (ref $form->{delete_id} eq 'ARRAY') {
+        push @ids, @{ $form->{delete_id} };
+      } elsif ($form->{delete_id}) {
+        push @ids, $form->{delete_id};
+      }
+      my %seen;
+      @ids = grep { $_ && !$seen{$_}++ } map { $_ * 1 } @ids;
+      $form->error($locale->text('Nothing selected!')) unless @ids;
+
+      if (!$form->{delete_confirmed}) {
+        $form->{title} = $locale->text('Confirm!');
+        $form->header;
+        print qq|
+<body>
+<form method=post action=$form->{script}>
+<h2 class=confirm>$form->{title}</h2>
+<h4>|.$locale->text('Are you sure you want to delete?').qq|</h4>
+|;
+        for my $id (@ids) {
+          my $qid = $form->quote($id);
+          print qq|<input type=hidden name="delete_id" value="$qid">\n|;
+        }
+        $form->hide_form(qw(delete_id path login js type callback action delete_confirmed));
+        print qq|
+<input type=hidden name=path value="$form->{path}">
+<input type=hidden name=login value="$form->{login}">
+<input type=hidden name=js value="$form->{js}">
+<input type=hidden name=type value="site">
+<input type=hidden name=delete_confirmed value="1">
+<input type=hidden name=callback value="$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}">
+<input name=action class=submit type=submit value="|.$locale->text('Delete').qq|">
+</form>
+</body>
+</html>
+|;
+        return;
+      }
+
       PE->delete_site(\%myconfig, \%$form);
       $form->{callback} = "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
       $form->redirect($locale->text('Site deleted!'));

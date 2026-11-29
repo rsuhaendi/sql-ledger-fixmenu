@@ -407,7 +407,11 @@ sub view {
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty = '';
-    my $amount_init = '';
+    # Jumlah dan Hasil sengaja kosong; kolom Subtotal tetap menampilkan
+    # nilai pecahan yang tersimpan agar hasil hitungan lama tidak hilang.
+    my $amount_init = defined($stored_amt{$label})
+      ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
+      : '';
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);

@@ -404,14 +404,12 @@ sub view {
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty;
-    if ($form->{reset_qty})                        { $qty = 0 }
+    if ($form->{reset_qty})                        { $qty = '' }
     elsif (defined $form->{"qty_$i"})              { $qty = int($form->{"qty_$i"} || 0) }
     elsif (defined $stored_qty{$label})            { $qty = int($stored_qty{$label}) }
     else                                           { $qty = 0 }
-    $qty = 0 if $qty < 0;
-    my $amount_init = $form->{reset_qty}
-      ? $form->format_amount(\%myconfig, $stored_amt{$label} || 0, 2, "0")
-      : '0';
+    $qty = 0 if $qty ne '' && $qty < 0;
+    my $amount_init = $form->{reset_qty} ? '' : '0';
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
@@ -460,7 +458,6 @@ sub view {
   my $body_onload = $form->{reset_qty} ? '' : ' onLoad="hitung()"';
 
 
-  my $btn_edit   = qq|<input class=submit type=button value="Edit Uang Fisik" onClick="document.main.qty_0.focus()">|;
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
@@ -540,7 +537,7 @@ sub view {
 </table>
 <p>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_edit $btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
+  <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
   <td align=right><input class=submit type=submit value="Simpan"></td>
 </tr></table>
 </form>

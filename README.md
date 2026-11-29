@@ -6,11 +6,19 @@
 
 ```bash
 sudo apt-get update
+```
+
+```bash
 sudo apt-get install -y apache2 postgresql postgresql-contrib \
   perl libdbi-perl libdbd-pg-perl git \
   texlive-latex-base texlive-latex-extra texlive-fonts-recommended
+```
 
+```bash
 sudo a2enmod cgi
+```
+
+```bash
 sudo systemctl enable --now apache2 postgresql
 ```
 
@@ -18,8 +26,17 @@ sudo systemctl enable --now apache2 postgresql
 
 ```bash
 sudo git clone --branch fixmenu https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
+```
+
+```bash
 sudo chown -R www-data:www-data /sql-ledger
+```
+
+```bash
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+```
+
+```bash
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
@@ -27,7 +44,13 @@ sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 
 ```bash
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
+```
+
+```bash
 sudo a2enconf sql-ledger
+```
+
+```bash
 sudo systemctl restart apache2
 ```
 
@@ -71,6 +94,9 @@ Repo ini menyertakan backup database di `db/db-new.dump` (data saja, terpisah da
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
+```
+
+```bash
 sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /sql-ledger/db/db-new.dump
 ```
 
@@ -117,10 +143,25 @@ Crontab harian jam 00:00:
 
 ```bash
 cd /sql-ledger
+```
+
+```bash
 sudo git pull origin fixmenu
+```
+
+```bash
 sudo chown -R www-data:www-data /sql-ledger
+```
+
+```bash
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+```
+
+```bash
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+```
+
+```bash
 sudo systemctl restart apache2
 ```
 

@@ -98,34 +98,27 @@ sudo chmod 640 /sql-ledger/users/members
 ## 6. Login
 
 ```text
-APLIKASI
-  URL login      : http://SERVER/sql-ledger/login.pl
-  URL admin      : http://SERVER/sql-ledger/admin.pl
-  Path instalasi : /sql-ledger
+URL APLIKASI
+  Login          : http://SERVER/sql-ledger/login.pl
+  Admin          : http://SERVER/sql-ledger/admin.pl
 
-LOGIN ADMINISTRASI
-  URL            : http://SERVER/sql-ledger/admin.pl
+LOGIN ADMINISTRASI (admin.pl)
   Password       : 0d619b2a02ba76733b
 
 POSTGRESQL ROLE
   Host           : localhost
   Port           : 5432
-  Role / user    : sql-ledger
+  User           : sql-ledger
   Password       : bc02c45ea85fbfaed6e7b915
 ```
 
-- **Fresh install**: setelah membuat dataset/user di langkah 5, gunakan kredensial user yang Anda buat.
-- **Restore backup `db/ledger.dump` + `db/ledger.members`**: kredensial mengikuti `/root/sql.txt` / backup repo:
+**Kredensial login aplikasi (`login.pl`):**
 
-```text
-LOGIN APLIKASI (dataset: ledger)
-  Username       : admin@ledger
-  Password       : 0635cb5b5bcbd4abd3ec5de3
+- **Langkah 5A - Fresh install**: gunakan user dataset yang dibuat lewat **Add User**.
+- **Langkah 5B - Restore DB + salin `db/ledger.members`**: `admin@ledger` / `0635cb5b5bcbd4abd3ec5de3`.
+- **Langkah 5B - Restore DB saja + Add User**: gunakan user yang didaftarkan lewat **Add User**.
 
-LOGIN ADMINISTRASI SQL-LEDGER
-  URL            : http://SERVER/sql-ledger/admin.pl
-  Password       : 0d619b2a02ba76733b
-```
+> User login SQL-Ledger disimpan di `users/members`, bukan di dalam dump PostgreSQL. Jadi restore `db/ledger.dump` saja belum membuat user login; Anda perlu **Add User** atau menyalin `db/ledger.members`.
 
 ## 7. Cron tagih otomatis ISP (opsional)
 

@@ -70,6 +70,8 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 
 ### B. Pakai database bawaan repo (migrasi penuh)
 
+Bisa restore ke DB baru, atau ke nama berbeda agar DB lama tidak hilang.
+
 1. Pastikan file backup ada:
 
 ```bash
@@ -90,10 +92,14 @@ ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 2. Restore database:
 
 ```bash
-sudo -u postgres dropdb --if-exists ledger
+# Jika DB "ledger" sudah ada dan ingin disimpan, rename dulu:
+# sudo -u postgres psql -c 'ALTER DATABASE "ledger" RENAME TO "ledger_lama";'
+
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
+
+> Jika `createdb` error `database "ledger" already exists`, jangan pakai `dropdb` kalau DB lama masih dibutuhkan. Rename DB lama, atau restore ke nama DB lain (mis. `ledger_repo`) lalu daftarkan lewat `admin.pl` > **Add User**.
 
 3. Restore user SQL-Ledger:
 

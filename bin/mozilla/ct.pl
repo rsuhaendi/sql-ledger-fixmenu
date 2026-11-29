@@ -121,6 +121,16 @@ sub create_links {
       $form->{package_data} .= qq|<input type="hidden" id="pkgprice_$_->{id}" value="|.$form->quote($price).qq|">\n|;
     }
     $form->{selectpackage} = $form->escape($form->{selectpackage},1);
+
+    # Jika paket sudah dipilih, isi Biaya Bulanan dari harga paket saat ini.
+    if ($form->{package_part_id}) {
+      for (@{ $form->{all_package} }) {
+        if ($_->{id} == $form->{package_part_id}) {
+          $form->{monthly_fee} = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
+          last;
+        }
+      }
+    }
   }
   
   if (@{ $form->{all_language} }) {
@@ -2350,7 +2360,7 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Biaya Bulanan').qq|</th>
-		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}"></td>
+		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}" readonly style="background-color:#eee"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Status').qq|</th>
@@ -2360,8 +2370,14 @@ sub form_header {
 	      function setPackagePrice(sel){
 		var p=document.getElementById('pkgprice_'+sel.value);
 		var m=document.getElementById('monthly_fee');
-		if(p&&m){m.value=p.value;}
+		if(p&&m){
+		  m.value=p.value;
+		  m.readOnly=true; m.style.backgroundColor='#eee';
+		} else if(m){
+		  m.value=''; m.readOnly=false; m.style.backgroundColor='';
+		}
 	      }
+	      setPackagePrice(document.getElementsByName('package_part_id')[0]);
 	      </script>
 	    </table>
 	  </td>

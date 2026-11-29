@@ -87,6 +87,13 @@ sub create_links {
     
     for (keys %$ref) { $form->{$_} = $ref->{$_} }
     $sth->finish;
+
+    # Jika paket dipilih, Biaya Bulanan ditampilkan dari harga paket saat ini.
+    if ($form->{db} eq 'customer' && $form->{package_part_id}) {
+      my ($pkg_price) = $dbh->selectrow_array(
+        qq|SELECT sellprice FROM parts WHERE id = ?|, undef, $form->{package_part_id});
+      $form->{monthly_fee} = $pkg_price if defined $pkg_price;
+    }
     
     $query = qq|SELECT * FROM contact
                 WHERE trans_id = $form->{id}
@@ -567,6 +574,14 @@ sub save {
         $form->{latitude} = $parts[0] if $form->{latitude} eq '';
         $form->{longitude} = $parts[1] if $form->{longitude} eq '';
       }
+    }
+
+    # Jika paket dipilih, Biaya Bulanan selalu mengikuti harga paket.
+    # Jika paket kosong, biarkan field lain normal seperti SQL-Ledger bawaan.
+    if ($form->{package_part_id}) {
+      my ($pkg_price) = $dbh->selectrow_array(
+        qq|SELECT sellprice FROM parts WHERE id = ?|, undef, $form->{package_part_id});
+      $form->{monthly_fee} = $pkg_price if defined $pkg_price;
     }
 
     for my $f (qw(site coordinate latitude longitude odp_location pon cable_length signal_dbm

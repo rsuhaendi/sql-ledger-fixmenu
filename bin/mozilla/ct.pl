@@ -118,15 +118,27 @@ sub create_links {
       my $price = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
       $label .= " - $price";
       $form->{selectpackage} .= qq|$_->{id}--$label\n|;
+      my $bw = '';
+      if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
+        my $n = $1; my $u = lc($2);
+        $u = 'Mbps' if $u eq 'mbps'; $u = 'Gbps' if $u eq 'gbps'; $u = 'Kbps' if $u eq 'kbps';
+        $bw = "$n$u";
+      }
       $form->{package_data} .= qq|<input type="hidden" id="pkgprice_$_->{id}" value="|.$form->quote($price).qq|">\n|;
+      $form->{package_data} .= qq|<input type="hidden" id="pkgbw_$_->{id}" value="|.$form->quote($bw).qq|">\n|;
     }
     $form->{selectpackage} = $form->escape($form->{selectpackage},1);
 
-    # Jika paket sudah dipilih, isi Biaya Bulanan dari harga paket saat ini.
+    # Jika paket sudah dipilih, isi Biaya Bulanan & Bandwidth dari paket saat ini.
     if ($form->{package_part_id}) {
       for (@{ $form->{all_package} }) {
         if ($_->{id} == $form->{package_part_id}) {
           $form->{monthly_fee} = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
+          if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
+            my $n = $1; my $u = lc($2);
+            $u = 'Mbps' if $u eq 'mbps'; $u = 'Gbps' if $u eq 'gbps'; $u = 'Kbps' if $u eq 'kbps';
+            $form->{bandwidth} = "$n$u";
+          }
           last;
         }
       }
@@ -2352,7 +2364,7 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Bandwidth (Mbps)').qq|</th>
-		<td><input name=bandwidth size=20 value="$form->{bandwidth}"></td>
+		<td><input name=bandwidth id=bandwidth size=20 value="$form->{bandwidth}" readonly style="background-color:#eee"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Biaya Registrasi').qq|</th>
@@ -2369,12 +2381,16 @@ sub form_header {
 	      <script>
 	      function setPackagePrice(sel){
 		var p=document.getElementById('pkgprice_'+sel.value);
+		var b=document.getElementById('pkgbw_'+sel.value);
 		var m=document.getElementById('monthly_fee');
+		var bw=document.getElementById('bandwidth');
 		if(p&&m){
 		  m.value=p.value;
 		  m.readOnly=true; m.style.backgroundColor='#eee';
-		} else if(m){
-		  m.value=''; m.readOnly=false; m.style.backgroundColor='';
+		  if(bw){bw.value=b?b.value:''; bw.readOnly=true; bw.style.backgroundColor='#eee';}
+		} else {
+		  if(m){m.value=''; m.readOnly=false; m.style.backgroundColor='';}
+		  if(bw){bw.value=''; bw.readOnly=false; bw.style.backgroundColor='';}
 		}
 	      }
 	      setPackagePrice(document.getElementsByName('package_part_id')[0]);

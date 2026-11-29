@@ -88,11 +88,19 @@ sub create_links {
     for (keys %$ref) { $form->{$_} = $ref->{$_} }
     $sth->finish;
 
-    # Jika paket dipilih, Biaya Bulanan ditampilkan dari harga paket saat ini.
+    # Jika paket dipilih, Biaya Bulanan & Bandwidth mengikuti paket.
     if ($form->{db} eq 'customer' && $form->{package_part_id}) {
-      my ($pkg_price) = $dbh->selectrow_array(
-        qq|SELECT sellprice FROM parts WHERE id = ?|, undef, $form->{package_part_id});
+      my ($pkg_price, $pkg_desc) = $dbh->selectrow_array(
+        qq|SELECT sellprice, description FROM parts WHERE id = ?|,
+        undef, $form->{package_part_id});
       $form->{monthly_fee} = $pkg_price if defined $pkg_price;
+      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
+        my $n = $1; my $u = $2;
+        $u = 'Mbps' if lc($u) eq 'mbps';
+        $u = 'Gbps' if lc($u) eq 'gbps';
+        $u = 'Kbps' if lc($u) eq 'kbps';
+        $form->{bandwidth} = "$n$u";
+      }
     }
     
     $query = qq|SELECT * FROM contact
@@ -576,12 +584,20 @@ sub save {
       }
     }
 
-    # Jika paket dipilih, Biaya Bulanan selalu mengikuti harga paket.
+    # Jika paket dipilih, Biaya Bulanan & Bandwidth selalu mengikuti paket.
     # Jika paket kosong, biarkan field lain normal seperti SQL-Ledger bawaan.
     if ($form->{package_part_id}) {
-      my ($pkg_price) = $dbh->selectrow_array(
-        qq|SELECT sellprice FROM parts WHERE id = ?|, undef, $form->{package_part_id});
+      my ($pkg_price, $pkg_desc) = $dbh->selectrow_array(
+        qq|SELECT sellprice, description FROM parts WHERE id = ?|,
+        undef, $form->{package_part_id});
       $form->{monthly_fee} = $pkg_price if defined $pkg_price;
+      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
+        my $n = $1; my $u = $2;
+        $u = 'Mbps' if lc($u) eq 'mbps';
+        $u = 'Gbps' if lc($u) eq 'gbps';
+        $u = 'Kbps' if lc($u) eq 'kbps';
+        $form->{bandwidth} = "$n$u";
+      }
     }
 
     for my $f (qw(site coordinate latitude longitude odp_location pon cable_length signal_dbm

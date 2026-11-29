@@ -50,19 +50,42 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
 
 ## 5. Siapkan dataset
 
+Pilih salah satu:
+
 ### A. Fresh install (database baru)
 
-1. Buka `http://SERVER/sql-ledger/admin.pl` (password `0d619b2a02ba76733b`).
-2. Klik **Add Dataset**, isi koneksi DB (`localhost:5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`), pilih template/chart/encoding `UTF8`, lalu simpan.
-3. Klik **Add User** untuk membuat user login dataset.
+1. Buka: `http://SERVER/sql-ledger/admin.pl`
+2. Password admin: `0d619b2a02ba76733b`
+3. Klik **Add Dataset**.
+4. Isi:
+   - **Database**: nama dataset, mis. `ledger`
+   - **Host**: `localhost`
+   - **Port**: `5432`
+   - **User**: `sql-ledger`
+   - **Password**: `bc02c45ea85fbfaed6e7b915`
+   - **Templates**: pilih template
+   - **Chart of Accounts**: pilih chart yang sesuai
+   - **Encoding**: `UTF8` / `UNICODE`
+5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
+6. Klik **Add User** untuk membuat user login dataset.
 
 ### B. Migrasi penuh (restore backup repo)
 
 Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledger).
 
+1. Restore database:
+
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
+```
+
+```bash
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
+```
+
+2. Restore user SQL-Ledger:
+
+```bash
 sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
 sudo chown www-data:www-data /sql-ledger/users/members
 sudo chmod 640 /sql-ledger/users/members

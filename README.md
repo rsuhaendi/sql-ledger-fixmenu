@@ -1,8 +1,6 @@
-# SQL-Ledger (fixmenu)
+# SQL-Ledger (fixmenu) - Instalasi
 
-Repo ini sudah menyertakan config, user, dan template agar mudah clone ke server baru.
-
-> Berisi kredensial lokal (`sql-ledger.conf`, `users/*`). Jangan jadikan publik kalau tidak perlu.
+> Repo ini sudah menyertakan config, user, dan template. Berisi kredensial lokal; jangan jadikan publik kalau tidak perlu.
 
 ## 1. Install
 
@@ -27,8 +25,6 @@ sudo systemctl reload apache2
 
 ## 2. Database
 
-Config repo ini pakai: DB `db-new`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`.
-
 ```bash
 sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
@@ -41,15 +37,41 @@ sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /path/backu
 
 **DB baru kosong:** buat schema SQL-Ledger standar, lalu buka aplikasi (migrasi custom akan menyesuaikan). Jika perlu, jalankan SQL di folder `sql/`.
 
-## 3. Buka aplikasi
+## 3. Informasi Login & Akses
 
-- Login: `http://SERVER/sql-ledger/login.pl`
-  - User: `admin@db-new`
-  - Password: `0635cb5b5bcbd4abd3ec5de3`
-- Admin: `http://SERVER/sql-ledger/admin.pl`
-  - Password: `qwerty123456`
+```text
+SQL-Ledger - instalasi
 
-Setelah update file UI/template, tekan **Ctrl+F5**.
+APLIKASI
+  URL login      : http://SERVER/sql-ledger/login.pl
+  URL admin      : http://SERVER/sql-ledger/admin.pl
+  Path instalasi : /sql-ledger
+  Konfigurasi    : /sql-ledger/sql-ledger.conf
+  Apache conf    : /etc/apache2/conf-available/sql-ledger.conf
+
+LOGIN APLIKASI (dataset: db-new)
+  Username       : admin@db-new
+  Password       : 0635cb5b5bcbd4abd3ec5de3
+  Nama           : Admin
+  Perusahaan     : VanajaNet
+
+LOGIN ADMINISTRASI (kelola dataset / user / password)
+  URL            : http://SERVER/sql-ledger/admin.pl
+  Password       : qwerty123456
+
+POSTGRESQL
+  Host           : localhost
+  Port           : 5432
+  Database       : db-new
+  Role / user    : sql-ledger
+  Password       : bc02c45ea85fbfaed6e7b915
+
+LAYANAN
+  apache2        : aktif
+  postgresql     : aktif
+
+Catatan: setelah update file UI/template/script, tekan Ctrl+F5 di browser.
+```
 
 ## 4. Cron tagih otomatis ISP (opsional)
 
@@ -69,7 +91,9 @@ Crontab harian jam 00:00:
 cd /sql-ledger
 sudo git pull origin fixmenu
 sudo chown -R www-data:www-data /sql-ledger
+sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 sudo systemctl reload apache2
 ```
 
-Lalu **Ctrl+F5**.
+Lalu tekan **Ctrl+F5**.

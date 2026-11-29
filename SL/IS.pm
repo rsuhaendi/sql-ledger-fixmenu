@@ -2320,7 +2320,7 @@ sub retrieve_invoice {
 		a.employee_id, e.name AS employee, a.till, a.customer_id,
 		a.language_code, a.ponumber,
 		a.warehouse_id, w.description AS warehouse,
-		a.exchangerate,
+		a.exchangerate, a.billing_cycle,
 		c.accno AS bank_accno, c.description AS bank_accno_description,
 		t.description AS bank_accno_translation,
 		pm.description AS paymentmethod, a.paymentmethod_id

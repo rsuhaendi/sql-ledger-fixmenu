@@ -1695,7 +1695,7 @@ sub print_form {
     }
     $form->{billing_type} = '' unless defined $form->{billing_type};
 
-    my $start = $form->{transdate} || $form->{invdate} || $form->{orddate} || $form->{quodate};
+    my $start = $form->{billing_cycle} || $form->{transdate} || $form->{invdate} || $form->{orddate} || $form->{quodate};
     if ($start) {
       my $end = $form->add_date(\%myconfig, $form->add_date(\%myconfig, $start, 1, 'month'), -1, 'day');
       my $prev_start = $form->add_date(\%myconfig, $start, -1, 'month');

@@ -585,7 +585,7 @@ sub form_header {
 <form method=post name="main" action="$form->{script}">
 |;
 
-  $form->hide_form(qw(id type printed emailed queued title vc discount creditlimit creditremaining tradediscount business closedto locked shipped oldtransdate oldduedate recurring defaultcurrency oldterms cdt precision order_id remittancevoucher reference_rows referenceurl oldwarehouse olddepartment company billing_type period_sig));
+  $form->hide_form(qw(id type printed emailed queued title vc discount creditlimit creditremaining tradediscount business closedto locked shipped oldtransdate oldduedate recurring defaultcurrency oldterms cdt precision order_id remittancevoucher reference_rows referenceurl oldwarehouse olddepartment company billing_type billing_cycle period_sig));
 
   $form->hide_form(map { "select$_" } ("$form->{vc}", "AR", "AR_paid", "AR_discount"));
   $form->hide_form(map { "select$_" } qw(formname currency partsgroup projectnumber department warehouse employee language paymentmethod printer));
@@ -721,23 +721,25 @@ sub form_header {
 
 sub invoice_billing_period {
 
-  # Jenis Pembayaran dan periode pemakaian diambil dari master customer.
-  # Term/duedate tetap memakai nilai bawaan SQL-Ledger (diisi manual).
+  # Jenis Pembayaran dan periode pemakaian.
+  # Sumber utama periode otomatis adalah billing_cycle (invoice otomatis cron).
   $form->{billing_type} = '' unless defined $form->{billing_type};
+  $form->{billing_cycle} = '' unless defined $form->{billing_cycle};
 
-  if (!$form->{billing_type} && $form->{customer_id}) {
+  if ((!$form->{billing_type} || !$form->{billing_cycle}) && $form->{customer_id}) {
     my $dbh = $form->dbconnect(\%myconfig);
-    ($form->{billing_type}) = $dbh->selectrow_array(
+    my ($bt) = $dbh->selectrow_array(
       "SELECT billing_type FROM customer WHERE id = ".($form->{customer_id} * 1));
+    $form->{billing_type} = $bt if !$form->{billing_type} && defined $bt;
     $dbh->disconnect;
   }
   $form->{billing_type} = '' unless defined $form->{billing_type};
 
-  my $sig = ($form->{billing_type} || '').'|'.($form->{transdate} || '');
-  if ($form->{transdate}
+  my $sig = join('|', $form->{billing_type} || '', $form->{billing_cycle} || '', $form->{transdate} || '');
+  if (($form->{billing_cycle} || $form->{transdate})
       && (!$form->{period}
           || (($form->{period_sig} || '') && $form->{period_sig} ne $sig))) {
-    my $start = $form->{transdate};
+    my $start = $form->{billing_cycle} || $form->{transdate};
     my $end = $form->add_date(\%myconfig, $form->add_date(\%myconfig, $start, 1, 'month'), -1, 'day');
     my $prev_start = $form->add_date(\%myconfig, $start, -1, 'month');
     my $prev_end = $form->add_date(\%myconfig, $start, -1, 'day');

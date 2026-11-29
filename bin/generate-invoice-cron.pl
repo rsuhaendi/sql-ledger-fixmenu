@@ -80,7 +80,7 @@ die "Akun Piutang (AR) belum ada\n" unless $ar_accno;
 
 my $due_query = q{
   WITH due AS (
-    SELECT c.id AS customer_id, c.name, c.curr, c.employee_id,
+    SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type,
            p.id AS part_id, p.description AS part_description, p.sellprice,
            (c.startdate
              + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
@@ -99,7 +99,8 @@ my $due_query = q{
                    + date_part('month', age(current_date, d.first_cycle)))::int)
       ) AS g(n)
   )
-  SELECT s.*, to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso
+  SELECT s.*, to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
+         coalesce(lower(s.billing_type),'prabayar') AS billing_type_norm
     FROM cycles s
     LEFT JOIN ar a
            ON (a.customer_id = s.customer_id AND a.billing_cycle = s.cycle)
@@ -163,7 +164,33 @@ while (my $row = $sth->fetchrow_hashref) {
     $one->{import_no_employee_default} = 1;
   }
 
-  $one->{notes} = "Tagihan otomatis paket internet periode $cycle";
+  # Hitung periode untuk dicetak di invoice.
+  my $prev_cycle = $cycle;
+  $prev_cycle =~ s/^(\d{4})-(\d{2})-(\d{2})$/sprintf('%04d-%02d-%02d',$1,$2,$3)/e;
+  my ($yy,$mm,$dd) = split /-/, $cycle;
+  my $pmm = $mm - 1; my $pyy = $yy;
+  if ($pmm < 1) { $pmm = 12; $pyy--; }
+  my $prev_start = sprintf('%04d-%02d-%02d', $pyy, $pmm, $dd);
+  my $prev_end = sprintf('%04d-%02d-%02d', $yy, $mm, $dd);
+  # prev_end = day before cycle
+  my ($ey,$em,$ed) = split /-/, $cycle;
+  my $prev_end_obj = $prev_end; # rough; better use add_date
+  # Use simple month math: end of previous period is cycle - 1 day
+  my $cycle_start = $cycle;
+  my $cycle_end_mm = $mm + 1; my $cycle_end_yy = $yy;
+  if ($cycle_end_mm > 12) { $cycle_end_mm = 1; $cycle_end_yy++; }
+  my $cycle_end = sprintf('%04d-%02d-%02d', $cycle_end_yy, $cycle_end_mm, $dd);
+  # subtract 1 day from cycle_end
+  # Easier: use SQL-Ledger's add_date via form
+  $cycle_end = $one->add_date(\%myconfig, $one->add_date(\%myconfig, $cycle_start, 1, 'month'), -1, 'day');
+  $prev_start = $one->add_date(\%myconfig, $cycle_start, -1, 'month');
+  $prev_end = $one->add_date(\%myconfig, $cycle_start, -1, 'day');
+  my $period = (lc($row->{billing_type} || '') eq 'pascabayar')
+    ? "$prev_start s/d $prev_end"
+    : "$cycle_start s/d $cycle_end";
+
+  $one->{period} = $period;
+  $one->{notes} = "Tagihan otomatis paket internet periode $period";
   $one->{intnotes} = "Dibuat oleh generate-invoice-cron.pl";
   $one->{description} = $row->{part_description};
 

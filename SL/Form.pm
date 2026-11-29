@@ -2001,7 +2001,13 @@ sub add_date {
   $spc = substr($spc, 0, 1);
 
   if ($date) {
-    if ($date =~ /\D/) {
+    if ($date =~ /^\d{4}\D\d{2}\D\d{2}$/) {
+      # ISO / YYYY-MM-DD
+      $date =~ /(....)\D(..)\D(..)/;
+      $yy = $1;
+      $mm = $2;
+      $dd = $3;
+    } elsif ($date =~ /\D/) {
 
       if ($myconfig->{dateformat} =~ /^yy/) {
 	($yy, $mm, $dd) = split /\D/, $date;

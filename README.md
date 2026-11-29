@@ -46,6 +46,7 @@ sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /path/backu
   - User: `admin@db-new`
   - Password: `0635cb5b5bcbd4abd3ec5de3`
 - Admin: `http://SERVER/sql-ledger/admin.pl`
+  - Password: `qwerty123456`
 
 Setelah update file UI/template, tekan **Ctrl+F5**.
 

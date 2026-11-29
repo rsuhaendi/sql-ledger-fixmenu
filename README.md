@@ -1,6 +1,8 @@
 # SQL-Ledger (fixmenu) - Instalasi Fresh
 
-> Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi** + template/config. **Database PostgreSQL tidak otomatis ikut** saat clone; backup DB disediakan terpisah di folder `db/` dan di-restore manual bila dibutuhkan.
+> Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi** + template/config.  
+> **Fresh install tetap bersih**: `users/members` default kosong (hanya `root login`).  
+> **Backup produksi** disediakan terpisah di folder `db/` (dump DB + backup members) untuk restore/migrasi, tidak otomatis aktif saat clone.
 
 ## 1. Install paket
 
@@ -67,20 +69,39 @@ Pilih salah satu:
 5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
 6. Buat user login untuk dataset tersebut lewat `admin.pl` (**Add User**).
 
-### B. Restore database dari backup repo
+### B. Restore backup dari repo (migrasi / produksi)
 
-Repo ini menyertakan backup database di `db/db-new.dump` (data saja, terpisah dari aplikasi). Database PostgreSQL **tidak otomatis ter-load** saat clone.
+Repo menyertakan backup terpisah di folder `db/`:
+- `db/ledger.dump` — backup PostgreSQL dataset produksi `ledger` (`pg_dump -Fc`).
+- `db/db-new.dump` — backup PostgreSQL dataset `db-new`.
+- `db/ledger.members` — backup `users/members` (user/dataset yang terdaftar di SQL-Ledger).
+
+**Restore DB `ledger`:**
+
+```bash
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
+sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
+```
+
+**Restore DB `db-new` (opsional):**
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
 sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /sql-ledger/db/db-new.dump
 ```
 
-Lalu di `admin.pl`:
-1. Buka `http://SERVER/sql-ledger/admin.pl` (password `qwerty123456`).
-2. Klik **Add User**.
-3. Isi koneksi database: `db-new`, host `localhost`, port `5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`.
-4. Isi username/password login aplikasi yang Anda inginkan, lalu simpan.
+**Daftarkan user SQL-Ledger:**
+
+- **Opsi aman (disarankan):** di `admin.pl` klik **Add User**, isi koneksi ke DB yang sudah direstore, lalu set username/password login.
+- **Opsi cepat (migrasi penuh):** salin backup members. Ini akan mengganti daftar user SQL-Ledger saat ini:
+
+```bash
+sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
+sudo chown www-data:www-data /sql-ledger/users/members
+sudo chmod 640 /sql-ledger/users/members
+```
+
+> Jangan pakai **Add Dataset** untuk DB yang sudah direstore; Add Dataset membuat database baru.
 
 ## 6. Login
 
@@ -101,7 +122,8 @@ POSTGRESQL ROLE
   Password       : bc02c45ea85fbfaed6e7b915
 ```
 
-Gunakan user dataset yang dibuat/didaftarkan di langkah 5 untuk login ke `login.pl`.
+- **Fresh install**: gunakan user dataset yang dibuat di langkah 5.
+- **Restore backup `db/ledger.dump` + `db/ledger.members`**: kredensial mengikuti backup yang direstore (cek file backup/internal Anda). Jangan asumsikan password default fresh install.
 
 ## 7. Cron tagih otomatis ISP (opsional)
 

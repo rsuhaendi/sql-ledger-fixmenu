@@ -18,6 +18,7 @@ sudo systemctl restart apache2
 sudo git clone --branch fixmenu https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
 sudo a2enconf sql-ledger || true

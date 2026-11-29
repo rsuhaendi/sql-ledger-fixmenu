@@ -23,11 +23,28 @@ sub package_partsgroup_id {
       FROM defaults
      WHERE fldname = 'isp_package_partsgroup_id'|);
 
+  if ($id) {
+    my ($exists) = $dbh->selectrow_array(qq|
+      SELECT id FROM partsgroup WHERE id = ?|, undef, $id);
+    $id = $exists;
+  }
+
   if (! $id) {
     ($id) = $dbh->selectrow_array(qq|
       SELECT id FROM partsgroup
        WHERE lower(partsgroup) = 'paket internet'
        ORDER BY id LIMIT 1|);
+    if ($id) {
+      my ($has) = $dbh->selectrow_array(qq|
+        SELECT 1 FROM defaults WHERE fldname = 'isp_package_partsgroup_id'|);
+      if ($has) {
+        $dbh->do(qq|UPDATE defaults SET fldvalue = ? WHERE fldname = 'isp_package_partsgroup_id'|,
+          undef, $id);
+      } else {
+        $dbh->do(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('isp_package_partsgroup_id', ?)|,
+          undef, $id);
+      }
+    }
   }
 
   $id || 0;

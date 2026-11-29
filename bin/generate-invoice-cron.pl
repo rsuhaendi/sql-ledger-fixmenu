@@ -80,7 +80,7 @@ die "Akun Piutang (AR) belum ada\n" unless $ar_accno;
 
 my $due_query = q{
   WITH due AS (
-    SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type,
+    SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
            p.id AS part_id, p.description AS part_description, p.sellprice,
            (c.startdate
              + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
@@ -140,7 +140,7 @@ while (my $row = $sth->fetchrow_hashref) {
   $one->{billing_cycle} = $cycle;
   $one->{currency}      = $row->{curr} || 'IDR';
   $one->{exchangerate}  = 1;
-  $one->{taxincluded}   = 0;
+  $one->{taxincluded}   = $row->{taxincluded} ? 1 : 0;
 
   $one->{AR}             = $ar_accno;
   $one->{AR_paid_1}      = $paid_accno || '';

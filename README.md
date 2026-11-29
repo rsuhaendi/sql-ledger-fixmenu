@@ -24,6 +24,17 @@ sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-le
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
+> Jika `/sql-ledger` sudah ada dan bukan repo yang benar, update dengan:
+> ```bash
+> cd /sql-ledger
+> sudo git config --global --add safe.directory /sql-ledger
+> sudo git fetch origin
+> sudo git reset --hard origin/fixmenu
+> sudo chown -R www-data:www-data /sql-ledger
+> sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+> sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+> ```
+
 ## 3. Konfigurasi Apache
 
 ```bash
@@ -105,9 +116,12 @@ sudo chown www-data:www-data /sql-ledger/users/members
 sudo chmod 640 /sql-ledger/users/members
 ```
 
-4. Reload Apache:
+4. Pastikan permission benar, lalu reload Apache:
 
 ```bash
+sudo chown -R www-data:www-data /sql-ledger/users
+sudo chmod 711 /sql-ledger/users
+sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 sudo systemctl restart apache2
 ```
 
@@ -170,7 +184,9 @@ Crontab harian jam 00:00:
 
 ```bash
 cd /sql-ledger
-sudo git pull origin fixmenu
+sudo git config --global --add safe.directory /sql-ledger
+sudo git fetch origin
+sudo git reset --hard origin/fixmenu
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members

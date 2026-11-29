@@ -61,7 +61,7 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
 
 ## 5. Siapkan dataset
 
-Pilih salah satu:
+Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 
 ### A. Fresh install (database baru)
 
@@ -77,12 +77,9 @@ Pilih salah satu:
    - **Templates**: pilih template
    - **Chart of Accounts**: pilih chart yang sesuai
    - **Encoding**: `UTF8` / `UNICODE`
-5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
-6. Klik **Add User** untuk membuat user login dataset.
+5. Simpan, lalu klik **Add User** untuk membuat user login dataset.
 
 ### B. Pakai database bawaan repo (migrasi penuh)
-
-Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledger).
 
 1. Pastikan file backup ada:
 
@@ -90,7 +87,7 @@ Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledge
 ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 ```
 
-Jika file tidak ada, update repo ke versi terbaru lalu cek ulang:
+Jika file tidak ada, update repo lalu cek ulang:
 
 ```bash
 cd /sql-ledger
@@ -100,7 +97,7 @@ sudo git reset --hard origin/fixmenu
 ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 ```
 
-2. Restore database (hapus DB `ledger` lama jika ada, lalu buat ulang):
+2. Restore database:
 
 ```bash
 sudo -u postgres dropdb --if-exists ledger
@@ -112,20 +109,18 @@ sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger
 
 ```bash
 sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
-sudo chown www-data:www-data /sql-ledger/users/members
-sudo chmod 640 /sql-ledger/users/members
-```
-
-4. Pastikan permission benar, lalu reload Apache:
-
-```bash
 sudo chown -R www-data:www-data /sql-ledger/users
 sudo chmod 711 /sql-ledger/users
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+```
+
+4. Restart Apache:
+
+```bash
 sudo systemctl restart apache2
 ```
 
-> Jangan pakai **Add Dataset** untuk database hasil restore. Jika hanya restore DB tanpa `ledger.members`, daftarkan user lewat `admin.pl` > **Add User**.
+> Untuk restore DB saja (tanpa `ledger.members`), lewati langkah 3 dan daftarkan user lewat `admin.pl` > **Add User**. Jangan pakai **Add Dataset** untuk database hasil restore.
 
 ## 6. Kredensial
 

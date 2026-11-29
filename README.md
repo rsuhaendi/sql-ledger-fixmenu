@@ -72,22 +72,14 @@ Pilih salah satu:
 ### B. Restore backup dari repo (migrasi / produksi)
 
 Repo menyertakan backup terpisah di folder `db/`:
-- `db/ledger.dump` — backup PostgreSQL dataset produksi `ledger` (`pg_dump -Fc`).
-- `db/db-new.dump` — backup PostgreSQL dataset `db-new`.
+- `db/ledger.dump` — backup PostgreSQL dataset `ledger` yang sedang dipakai (`pg_dump -Fc`).
 - `db/ledger.members` — backup `users/members` (user/dataset yang terdaftar di SQL-Ledger).
 
-**Restore DB `ledger`:**
+**Restore DB:**
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
-```
-
-**Restore DB `db-new` (opsional):**
-
-```bash
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
-sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /sql-ledger/db/db-new.dump
 ```
 
 **Daftarkan user SQL-Ledger:**

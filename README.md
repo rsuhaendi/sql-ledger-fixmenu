@@ -1,6 +1,6 @@
 # SQL-Ledger (fixmenu) - Instalasi Fresh
 
-> Repo ini menyertakan config, user, dan template. Berisi kredensial lokal; jangan jadikan repo publik kalau tidak perlu.
+> Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi** + template/config. **Database PostgreSQL tidak otomatis ikut** saat clone; backup DB disediakan terpisah di folder `db/` dan di-restore manual bila dibutuhkan.
 
 ## 1. Install paket
 
@@ -44,21 +44,41 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
 
 > Jika muncul `could not change directory ... Permission denied`, abaikan selama output menampilkan `CREATE ROLE` atau `ALTER ROLE`.
 
-## 5. Buat dataset lewat admin.pl (fresh install)
+## 5. Siapkan dataset
+
+Pilih salah satu:
+
+### A. Fresh install (database baru)
 
 1. Buka: `http://SERVER/sql-ledger/admin.pl`
 2. Password admin: `qwerty123456`
-3. Klik **Add Dataset** / **Create Dataset**.
+3. Klik **Add Dataset**.
 4. Isi:
-   - **Database**: nama dataset, mis. `db-new`
+   - **Database**: nama dataset, mis. `db-baru`
    - **Host**: `localhost`
    - **Port**: `5432`
    - **User**: `sql-ledger`
    - **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Templates**: `db-new` (atau sesuai kebutuhan)
+   - **Templates**: pilih template
    - **Chart of Accounts**: pilih chart yang sesuai
    - **Encoding**: `UTF8` / `UNICODE`
 5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
+6. Buat user login untuk dataset tersebut lewat `admin.pl` (**Add User**).
+
+### B. Restore database dari backup repo
+
+Repo ini menyertakan backup database di `db/db-new.dump` (data saja, terpisah dari aplikasi). Database PostgreSQL **tidak otomatis ter-load** saat clone.
+
+```bash
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
+sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /sql-ledger/db/db-new.dump
+```
+
+Lalu di `admin.pl`:
+1. Buka `http://SERVER/sql-ledger/admin.pl` (password `qwerty123456`).
+2. Klik **Add User**.
+3. Isi koneksi database: `db-new`, host `localhost`, port `5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`.
+4. Isi username/password login aplikasi yang Anda inginkan, lalu simpan.
 
 ## 6. Login
 
@@ -68,18 +88,18 @@ APLIKASI
   URL admin      : http://SERVER/sql-ledger/admin.pl
   Path instalasi : /sql-ledger
 
-LOGIN ADMINISTRASI (kelola dataset / user / password)
+LOGIN ADMINISTRASI
   URL            : http://SERVER/sql-ledger/admin.pl
   Password       : qwerty123456
 
-POSTGRESQL
+POSTGRESQL ROLE
   Host           : localhost
   Port           : 5432
   Role / user    : sql-ledger
   Password       : bc02c45ea85fbfaed6e7b915
 ```
 
-Untuk login aplikasi, gunakan user dataset yang Anda buat di langkah 5.
+Gunakan user dataset yang dibuat/didaftarkan di langkah 5 untuk login ke `login.pl`.
 
 ## 7. Cron tagih otomatis ISP (opsional)
 

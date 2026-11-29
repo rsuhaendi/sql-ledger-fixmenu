@@ -112,12 +112,15 @@ sub create_links {
   if (@{ $form->{all_package} } && $form->{db} eq 'customer') {
     $form->{selectpackage} = qq|\n|;
     $form->{package_data} = '';
+    my $selected_package;
     for (@{ $form->{all_package} }) {
       my $label = $_->{description};
       $label .= " ($_->{partnumber})" if $_->{partnumber};
       my $price = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
       $label .= " - $price";
-      $form->{selectpackage} .= qq|$_->{id}--$label\n|;
+      my $option = qq|$_->{id}--$label|;
+      $form->{selectpackage} .= "$option\n";
+      $form->{package_part_id_selected} = $option if $form->{package_part_id} && $_->{id} == $form->{package_part_id};
       my $bw = '';
       if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)/) {
         $bw = $1; $bw =~ s/,/./g;
@@ -129,6 +132,7 @@ sub create_links {
 
     # Jika paket sudah dipilih, isi Biaya Bulanan & Bandwidth dari paket saat ini.
     if ($form->{package_part_id}) {
+      $form->{package_part_id_selected} ||= $form->{package_part_id};
       for (@{ $form->{all_package} }) {
         if ($_->{id} == $form->{package_part_id}) {
           $form->{monthly_fee} = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
@@ -142,14 +146,24 @@ sub create_links {
     }
   } elsif ($form->{db} eq 'customer' && $form->{package_part_id}) {
     # Saat update/postback (all_package tidak selalu ter-load), paksa dari DB.
-    my ($pkg_price, $pkg_desc) = $form->dbconnect(\%myconfig)->selectrow_array(
-      qq|SELECT sellprice, description FROM parts WHERE id = ?|,
+    my $dbh = $form->dbconnect(\%myconfig);
+    my ($pkg_price, $pkg_desc, $pkg_partnumber) = $dbh->selectrow_array(
+      qq|SELECT sellprice, description, partnumber FROM parts WHERE id = ?|,
       undef, $form->{package_part_id});
-    $form->{monthly_fee} = $form->format_amount(\%myconfig, $pkg_price, 2) if defined $pkg_price;
+    my $price = defined $pkg_price ? $form->format_amount(\%myconfig, $pkg_price, 2) : '';
+    my $bw = '';
     if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)/) {
-      my $n = $1; $n =~ s/,/./g;
-      $form->{bandwidth} = $n;
+      $bw = $1; $bw =~ s/,/./g;
     }
+    $form->{monthly_fee} = $price if $price ne '';
+    $form->{bandwidth} = $bw if $bw ne '';
+    $form->{package_data} = qq|<input type="hidden" id="pkgprice_$form->{package_part_id}" value="|.$form->quote($price).qq|">\n|;
+    $form->{package_data} .= qq|<input type="hidden" id="pkgbw_$form->{package_part_id}" value="|.$form->quote($bw).qq|">\n|;
+    my $label = $pkg_desc || '';
+    $label .= " ($pkg_partnumber)" if $pkg_partnumber;
+    $label .= " - $price" if $price ne '';
+    $form->{selectpackage} = $form->escape("\n$form->{package_part_id}--$label\n", 1);
+    $form->{package_part_id_selected} = "$form->{package_part_id}--$label";
   }
   
   if (@{ $form->{all_language} }) {
@@ -2365,7 +2379,7 @@ sub form_header {
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Paket Internet').qq|</th>
 		<td><select name=package_part_id onchange="setPackagePrice(this)">|
-		.$form->select_option($form->{selectpackage}, $form->{package_part_id}, undef, 1)
+		.$form->select_option($form->{selectpackage}, $form->{package_part_id_selected} || $form->{package_part_id}, undef, 1)
 		.qq|</select>
 		$form->{package_data}</td>
 	      </tr>
@@ -3223,6 +3237,10 @@ sub update {
 
   for (qw(creditlimit threshold discount cashdiscount)) { $form->{$_} = $form->parse_amount(\%myconfig, $form->{$_}) }
   for (qw(registration_fee monthly_fee)) { $form->{$_} = $form->parse_amount(\%myconfig, $form->{$_}) if $form->{db} eq 'customer' }
+  if ($form->{db} eq 'customer' && $form->{package_part_id}) {
+    $form->{package_part_id} =~ s/--.*//;
+    $form->{package_part_id} *= 1;
+  }
   
   if ($form->{update_contact}) {
 

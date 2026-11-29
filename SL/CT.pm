@@ -584,6 +584,8 @@ sub save {
     # Jika paket dipilih, Biaya Bulanan & Bandwidth selalu mengikuti paket.
     # Jika paket kosong, biarkan field lain normal seperti SQL-Ledger bawaan.
     if ($form->{package_part_id}) {
+      $form->{package_part_id} =~ s/--.*//;
+      $form->{package_part_id} *= 1;
       my ($pkg_price, $pkg_desc) = $dbh->selectrow_array(
         qq|SELECT sellprice, description FROM parts WHERE id = ?|,
         undef, $form->{package_part_id});
@@ -592,6 +594,8 @@ sub save {
         my $n = $1; $n =~ s/,/./g;
         $form->{bandwidth} = $n;
       }
+    } else {
+      $form->{package_part_id} = '';
     }
 
     for my $f (qw(site coordinate latitude longitude odp_location pon cable_length signal_dbm

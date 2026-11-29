@@ -1,7 +1,7 @@
 # SQL-Ledger ISP Fork
 
 > Repo ini berisi **SQL-Ledger yang sudah dimodifikasi untuk kebutuhan ISP (Internet Service Provider)**.  
-> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, dan manajemen status pelanggan (Aktif / Suspend).
+> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, manajemen status pelanggan (Aktif / Suspend), dan rekonsiliasi kas/bank aktual harian.
 
 ---
 
@@ -16,6 +16,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
+| **Kas/Bank Aktual** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (kas) atau input saldo aktual (bank); simpan riwayat dan lacak selisih ke GL |
 
 ---
 
@@ -152,7 +153,42 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 > psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
 > ```
 
-## 9. Update aplikasi
+## 9. Kas/Bank Aktual (Rekonsiliasi)
+
+Fitur rekonsiliasi kas harian tersedia di menu **Cash → Kas/Bank Aktual** (input) dan **Cash → Reports → Kas/Bank Aktual** (riwayat).
+
+### Akun yang didukung
+
+| Akun | Nama | Tipe |
+|---|---|---|
+| 1010 | Bank BCA | Bank (input saldo manual) |
+| 1011 | Bank Mandiri | Bank (input saldo manual) |
+| 1012 | a/c DANA | Bank (input saldo manual) |
+| 1013 | Kas Umar | Kas (hitung fisik per pecahan) |
+| 1014 | Kas B'Opi | Kas (hitung fisik per pecahan) |
+| 1015 | Kas Rupiah | Kas (hitung fisik per pecahan) |
+
+### Cara pakai
+
+1. Klik **Cash → Kas/Bank Aktual** di menu.
+2. Pilih akun dan tanggal, klik **Tampilkan**.
+3. Untuk akun **kas**: isi jumlah per pecahan uang → sistem menghitung total otomatis.
+4. Untuk akun **bank**: isi saldo aktual (dari rekening koran/aplikasi).
+5. Klik **Simpan Rekonsiliasi** → sistem membandingkan dengan saldo GL dan menampilkan **OK** atau **SELISIH**.
+6. Dari halaman Detail, bisa:
+   - **Lacak Selisih** — lihat jurnal GL per transaksi periode berjalan
+   - **Lacak Kelebihan Pembayaran** — invoice yang sudah dibayar lebih
+   - **Lacak Kekurangan Bayar** — invoice yang belum/kurang dibayar
+
+### Migrasi database (wajib dijalankan sekali)
+
+```bash
+psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-kas-bank-aktual.sql
+```
+
+> File `sql/Pg-upgrade-all-custom.sql` sudah mencakup perintah ini — cukup jalankan satu file untuk semua migrasi kustom.
+
+## 10. Update aplikasi
 
 ```bash
 cd /sql-ledger
@@ -174,6 +210,7 @@ sudo systemctl restart apache2
 
 | Versi/Commit | Perubahan |
 |---|---|
-| *(terbaru)* | **Bug fix:** tombol di list customer/vendor/hr/ic tidak muncul (foreach %button); **Fitur:** Status ISP dropdown Aktif/Suspend, filter search, cron skip Suspend |
-| sebelumnya | Komisi salesperson, export CSV, filter PPN, field koordinat GPS |
+| *(terbaru)* | **Fitur:** Kas/Bank Aktual — rekonsiliasi kas harian, hitung fisik uang per pecahan, lacak selisih GL, overpay/underpay; menu Cash |
+| sebelumnya | **Bug fix:** tombol di list customer/vendor/hr/ic tidak muncul (foreach %button); **Fitur:** Status ISP dropdown Aktif/Suspend, filter search, cron skip Suspend |
+| lebih lama | Komisi salesperson, export CSV, filter PPN, field koordinat GPS |
 | awal | Fork SQL-Ledger vanilla: field ISP, paket internet, tagih otomatis |

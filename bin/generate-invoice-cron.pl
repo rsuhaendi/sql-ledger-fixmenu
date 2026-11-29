@@ -24,16 +24,30 @@ my $root = "$FindBin::Bin/..";
 chdir $root or die "Cannot chdir $root: $!\n";
 
 my $login = 'admin@db-new';
+my $login_explicit = 0;
 my $dry_run = 0;
 for my $arg (@ARGV) {
-  if ($arg =~ /^--login=(.*)$/) { $login = $1 }
+  if ($arg =~ /^--login=(.*)$/) { $login = $1; $login_explicit = 1 }
   elsif ($arg eq '--dry-run') { $dry_run = 1 }
   else { die "Unknown option: $arg\n" }
 }
 
 our %myconfig;
 my $conf = "$root/users/$login.conf";
-die "Config not found: $conf\n" unless -f $conf;
+if (! -f $conf && ! $login_explicit) {
+  opendir(my $dh, "$root/users") or die "Cannot open $root/users: $!\n";
+  my @cands = sort grep { /\.conf$/ && $_ ne 'root login.conf' } readdir($dh);
+  closedir $dh;
+  if (@cands == 1) {
+    $login = $cands[0];
+    $login =~ s/\.conf$//;
+    $conf = "$root/users/$login.conf";
+  } elsif (@cands > 1) {
+    my @names = map { (my $n = $_) =~ s/\.conf$//; $n } @cands;
+    die "Config not found: $conf\nBeberapa login tersedia: " . join(', ', @names) . "\nGunakan --login=USER\@DATASET\n";
+  }
+}
+die "Config not found: $conf\nGunakan --login=USER\@DATASET (lihat users/*.conf)\n" unless -f $conf;
 require $conf;
 
 # Sama seperti login web: koneksi DB diambil dari members dan passwordnya

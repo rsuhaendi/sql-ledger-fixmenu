@@ -725,7 +725,7 @@ sub view {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>|.($r->{id} ? "Rekonsiliasi #" . $r->{id} : 'CashFlow - Detail (belum disimpan)').qq| - |.htmlescape($header_subject).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
+  <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
 </table>
 
@@ -765,8 +765,6 @@ sub view {
 <table>
   <tr><th align=right>|.htmlescape($book_label).qq|</th><td align=left>|.&{$fmt}($book_live).qq|</td></tr>
   <tr><th align=right>|.htmlescape($actual_label).qq|</th><td align=left>|.&{$fmt}($r->{actual_total}).qq|</td></tr>
-  <tr><th align=right>Subtotal Uang Koin</th><td align=left>|.&{$fmt}($sub_koin).qq|</td></tr>
-  <tr><th align=right>Subtotal Uang Kertas</th><td align=left>|.&{$fmt}($sub_kertas).qq|</td></tr>
   <tr><th align=right>Status</th><td><b style="color:$status_color">|.htmlescape($status_live).qq|</b></td></tr>
   <tr><th align=right>Selisih</th><td align=left><b style="color:#c00">|.&{$fmt}($diff_live).qq|</b></td></tr>
   <tr><th align=right>Input oleh</th><td>$input_by</td></tr>

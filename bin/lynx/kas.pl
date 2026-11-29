@@ -256,6 +256,11 @@ sub save {
   $dbh->disconnect;
 
   $form->{id} = $form->{recon_id};
+  if ($form->{id}) {
+    # Setelah simpan, kolom jumlah dikosongkan (0) untuk hitungan berikutnya.
+    $form->{reset_qty} = 1;
+    delete $form->{"qty_$_"} for 0 .. $#DENOMS;
+  }
   &view;
   return;
 }
@@ -381,11 +386,15 @@ sub view {
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.
   my %stored_qty = ();
+  my %stored_amt = ();
   if ($r->{id}) {
     $dbh = $form->dbconnect(\%myconfig);
-    my $sth = $dbh->prepare(qq|SELECT label, qty FROM cash_recon_denom WHERE recon_id = $id|);
+    my $sth = $dbh->prepare(qq|SELECT label, qty, amount FROM cash_recon_denom WHERE recon_id = $id|);
     $sth->execute;
-    while (my $d = $sth->fetchrow_hashref) { $stored_qty{$d->{label}} = $d->{qty} }
+    while (my $d = $sth->fetchrow_hashref) {
+      $stored_qty{$d->{label}} = $d->{qty};
+      $stored_amt{$d->{label}} = $d->{amount} || 0;
+    }
     $sth->finish;
     $dbh->disconnect;
   }
@@ -395,10 +404,14 @@ sub view {
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty;
-    if (defined $form->{"qty_$i"})                 { $qty = int($form->{"qty_$i"} || 0) }
+    if ($form->{reset_qty})                        { $qty = 0 }
+    elsif (defined $form->{"qty_$i"})              { $qty = int($form->{"qty_$i"} || 0) }
     elsif (defined $stored_qty{$label})            { $qty = int($stored_qty{$label}) }
     else                                           { $qty = 0 }
     $qty = 0 if $qty < 0;
+    my $amount_init = $form->{reset_qty}
+      ? $form->format_amount(\%myconfig, $stored_amt{$label} || 0, 2, "0")
+      : '0';
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
@@ -408,7 +421,7 @@ sub view {
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td><input name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung()"></td>
           <td align=right><span id="qty_echo_$i">$qty</span></td>
-          <td align=right><span id="amount_$i">0</span></td>
+          <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
   }
 
@@ -431,6 +444,21 @@ sub view {
   my $denoms_js = join(',', map { $_->[1] } @DENOMS);
   my $is_new = $r->{id} ? 0 : 1;
 
+  # Setelah Simpan: kolom jumlah = 0, tetapi ringkasan tetap menampilkan
+  # hasil yang baru tersimpan (JS tidak dijalankan otomatis).
+  my ($init_koin, $init_kertas) = (0, 0);
+  for my $i (0 .. $#DENOMS) {
+    my ($label) = @{ $DENOMS[$i] };
+    if ($label =~ /^Koin/) { $init_koin += $stored_amt{$label} || 0 }
+    else                   { $init_kertas += $stored_amt{$label} || 0 }
+  }
+  my $init_actual = $form->{reset_qty} ? &{$fmt}($r->{actual_total}) : '0.00';
+  my $init_diff   = $form->{reset_qty} ? &{$fmt}($diff_live)         : '0.00';
+  my $init_koin_s = $form->{reset_qty} ? &{$fmt}($init_koin)         : '0.00';
+  my $init_kertas_s = $form->{reset_qty} ? &{$fmt}($init_kertas)     : '0.00';
+  my $init_total  = $form->{reset_qty} ? &{$fmt}($r->{actual_total}) : '0.00';
+  my $body_onload = $form->{reset_qty} ? '' : ' onLoad="hitung()"';
+
 
   my $btn_edit   = qq|<input class=submit type=button value="Edit Uang Fisik" onClick="document.main.qty_0.focus()">|;
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
@@ -444,7 +472,7 @@ sub view {
   $form->{title} = 'CashFlow';
   $form->header;
   print qq|
-<body onLoad="hitung()">
+<body$body_onload>
 <table width=100%>
   <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.$form->format_date($myconfig{dateformat}, $r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
@@ -494,8 +522,8 @@ sub view {
 <table width=100% border=0 cellpadding=2>
   <tr><th align=right>Tanggal</th><td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($recondate_disp).qq|">|.&js_calendar("main", "recondate").qq|</td></tr>
   <tr><th align=right>|.htmlescape($book_label).qq|</th><td><b>|.&{$fmt}($book_live).qq|</b></td></tr>
-  <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>0.00</span></b></td></tr>
-  <tr><th align=right>Selisih</th><td><b><span id=selisih_view>0.00</span></b></td></tr>
+  <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>$init_actual</span></b></td></tr>
+  <tr><th align=right>Selisih</th><td><b><span id=selisih_view>$init_diff</span></b></td></tr>
   <tr><th align=right>Status</th><td><b><span id=status_view>|.htmlescape($status_live).qq|</span></b></td></tr>
   <tr><th align=right>by</th><td>$input_by</td></tr>
   <tr><th align=right>Catatan</th><td><input name=note size=64 value="|.htmlescape($r->{note}).qq|"></td></tr>
@@ -506,14 +534,14 @@ sub view {
   <tr><th class=listtop colspan=4 align=left>Hitungan Fisik</th></tr>
   <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
   $qty_rows
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Koin</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_koin_view>0.00</span></b></td></tr>
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Kertas</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_kertas_view>0.00</span></b></td></tr>
-  <tr class=listtotal><td class=listtotal colspan=3 align=right style="font-weight:bold"><b>Total Kas Fisik</b></td><td class=listtotal align=right style="font-weight:bold"><b><span id=total_view>0.00</span></b></td></tr>
+  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Koin</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
+  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Kertas</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
+  <tr class=listtotal><td class=listtotal colspan=3 align=right style="font-weight:bold"><b>Total Kas Fisik</b></td><td class=listtotal align=right style="font-weight:bold"><b><span id=total_view>$init_total</span></b></td></tr>
 </table>
 <p>
 <table width=100%><tr>
   <td align=left nowrap>$btn_edit $btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
-  <td align=right nowrap><input class=submit type=button value="Update" onClick="hitung()"> <input class=submit type=submit value="Simpan"></td>
+  <td align=right><input class=submit type=submit value="Simpan"></td>
 </tr></table>
 </form>
 

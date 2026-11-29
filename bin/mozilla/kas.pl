@@ -257,7 +257,7 @@ sub save {
 
   $form->{id} = $form->{recon_id};
   if ($form->{id}) {
-    # Setelah simpan, kolom jumlah dikosongkan (0) untuk hitungan berikutnya.
+    # Setelah simpan, kolom jumlah dikosongkan (tanpa angka) untuk hitungan berikutnya.
     $form->{reset_qty} = 1;
     delete $form->{"qty_$_"} for 0 .. $#DENOMS;
   }
@@ -400,6 +400,11 @@ sub view {
   }
 
   my $qty_rows = '';
+  # Setelah Simpan: jangan pasang onChange dan matikan autofill browser,
+  # supaya kolom Jumlah/Hasil benar-benar kosong (bukan 0 dan bukan isian lama).
+  my $qty_attrs = $form->{reset_qty}
+    ? ' autocomplete="off"'
+    : ' onChange="hitung()" autocomplete="off"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
@@ -417,7 +422,7 @@ sub view {
     $qty_rows .= qq|
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
-          <td><input name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung()"></td>
+          <td><input name="qty_$i" class="inputright" size=8 value="$qty"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$qty</span></td>
           <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
@@ -456,6 +461,7 @@ sub view {
   my $init_kertas_s = $form->{reset_qty} ? &{$fmt}($init_kertas)     : '0.00';
   my $init_total  = $form->{reset_qty} ? &{$fmt}($r->{actual_total}) : '0.00';
   my $body_onload = $form->{reset_qty} ? '' : ' onLoad="hitung()"';
+  my $reset_js = $form->{reset_qty} ? 'var resetMode = 1;' : 'var resetMode = 0;';
 
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
@@ -508,7 +514,7 @@ sub view {
   </tr>
 </table>
 
-<form method=post name=main action=$form->{script}>
+<form method=post name=main action=$form->{script} autocomplete="off">
 <input type=hidden name=action value=save>
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
@@ -543,8 +549,11 @@ sub view {
 </form>
 
 <script language="JavaScript">
+$reset_js
 function fmt2(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function hitung() {
+  // Tampilan pasca-Simpan: kolom Jumlah/Hasil sengaja dikosongkan.
+  if (resetMode) { return; }
   var denoms = [$denoms_js];
   var total = 0, koin = 0, kertas = 0;
   for (var i = 0; i < denoms.length; i++) {

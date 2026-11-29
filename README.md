@@ -169,7 +169,7 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 Klik **Cash → CashFlow** langsung masuk ke **halaman Detail CashFlow**. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Result/Input tersendiri.
 
-Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali: ringkasan tetap menampilkan hasil tersimpan, sedangkan **semua kolom jumlah dikosongkan (tanpa angka 0)** untuk hitungan berikutnya. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
+Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali: ringkasan tetap menampilkan hasil tersimpan, sedangkan **kolom Jumlah dan Hasil benar-benar kosong** (tanpa angka 0 dan tanpa isian lama). Autofill browser dan kalkulasi otomatis sengaja dinonaktifkan pada tampilan pasca-simpan agar kolom tidak terisi kembali. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
 
 Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, dan **Simpan**.
 

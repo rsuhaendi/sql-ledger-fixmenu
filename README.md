@@ -58,7 +58,7 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 2. Password admin: `0d619b2a02ba76733b`
 3. Klik **Add Dataset**.
 4. Isi:
-   - **Database**: nama dataset, mis. `ledger`
+   - **Database**: nama dataset, mis. `db_fresh` (jangan `ledger` jika Anda juga akan restore backup repo)
    - **Host**: `localhost`
    - **Port**: `5432`
    - **User**: `sql-ledger`
@@ -71,6 +71,8 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 ### B. Pakai database bawaan repo
 
 Backup repo: `db/ledger.dump` (backup PostgreSQL, berisi data/schema; user login SQL-Ledger tidak termasuk).
+
+> **Penting:** Jangan gunakan nama database `ledger` untuk fresh install/dataset lain jika Anda berencana restore backup repo. Restore repo gunakan nama DB terpisah, mis. `ledger_repo`.
 
 1. Pastikan file backup ada:
 
@@ -89,16 +91,21 @@ ls /sql-ledger/db/ledger.dump
 > sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 > ```
 
-2. Restore database ke nama DB yang belum dipakai (agar DB lama aman):
+2. Restore database ke nama DB terpisah (contoh: `ledger_repo`):
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
 sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
 
-> Ganti `ledger_repo` dengan nama DB yang Anda inginkan.
+> Jangan restore ke nama DB yang sudah dipakai (mis. DB fresh install). Gunakan nama baru seperti `ledger_repo`.
 
-3. Buka `admin.pl` > **Add User**, lalu daftarkan user login ke database hasil restore (database sesuai nama di langkah 2, host `localhost`, port `5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`).
+3. Buka `admin.pl` > **Add User**, lalu daftarkan user login ke database hasil restore:
+   - **Database**: `ledger_repo` (atau nama yang Anda pakai di langkah 2)
+   - **Host**: `localhost`
+   - **Port**: `5432`
+   - **User**: `sql-ledger`
+   - **Password**: `bc02c45ea85fbfaed6e7b915`
 
 > Jangan pakai **Add Dataset** untuk database hasil restore.
 

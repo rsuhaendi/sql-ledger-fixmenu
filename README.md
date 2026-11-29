@@ -24,6 +24,8 @@ sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-le
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
+> Template default repo ada di `templates/db-new`. Repo juga menyertakan symlink `templates/ledger -> db-new` untuk kompatibilitas config `templates => 'ledger'`. Jangan hapus symlink/folder template ini.
+
 ## 3. Konfigurasi Apache
 
 ```bash
@@ -158,6 +160,8 @@ sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
+
+> Pastikan `templates/db-new` dan symlink `templates/ledger` tetap ada setelah update. Jika hilang, jalankan: `cd /sql-ledger && sudo ln -sfn db-new templates/ledger && sudo chown -h www-data:www-data templates/ledger`.
 
 ```bash
 sudo systemctl restart apache2

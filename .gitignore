@@ -2,7 +2,9 @@
 # Intentionally tracked for easy clone/deploy on new server (per project owner).
 # Review before making repository public if credentials change.
 
-# Keep lock/runtime dirs out.
+# Keep lock/runtime dirs out, but keep dirs in git for easy clone.
 /spool/*
+!/spool/.gitkeep
 /images/*
+!/images/.gitkeep
 users/*.LCK

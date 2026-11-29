@@ -13,13 +13,14 @@ sudo apt-get install -y apache2 postgresql postgresql-contrib \
   texlive-latex-base texlive-latex-extra texlive-fonts-recommended
 
 sudo a2enmod cgi
+sudo systemctl restart apache2
+
 sudo git clone --branch fixmenu https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
 sudo chown -R www-data:www-data /sql-ledger
-sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool
-sudo mkdir -p /sql-ledger/spool /sql-ledger/images
+sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
-sudo a2enconf sql-ledger
+sudo a2enconf sql-ledger || true
 sudo systemctl reload apache2
 ```
 

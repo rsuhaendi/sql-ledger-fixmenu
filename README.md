@@ -70,23 +70,29 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 
 ### B. Pakai database bawaan repo
 
-Restore database bawaan repo (`db/ledger.dump`) ke DB terpisah `ledger_repo`, lalu daftarkan user lewat `admin.pl`.
+Restore database bawaan repo (`db/ledger.dump`) tanpa menghapus DB fresh install. Karena `admin.pl` hanya punya **Add Dataset** (tidak ada Add User), gunakan alur ini:
 
-1. Restore database:
-
-```bash
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
-sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
-```
-
-2. Buka `admin.pl` > **Add User**, lalu daftarkan user login:
-   - **Database**: `ledger_repo`
+1. Buka `http://SERVER/sql-ledger/admin.pl` (password `0d619b2a02ba76733b`), klik **Add Dataset**.
+2. Isi:
+   - **Dataset/Database**: `ledger_repo` (nama baru, jangan sama dengan DB lama)
    - **Host**: `localhost`
    - **Port**: `5432`
    - **User**: `sql-ledger`
    - **Password**: `bc02c45ea85fbfaed6e7b915`
+   - **Templates/Chart/Encoding**: bebas (akan terganti oleh restore dump)
+   - **Admin Password**: password login yang Anda inginkan
+3. Simpan sampai dataset `ledger_repo` berhasil dibuat.
+4. Ganti isi DB `ledger_repo` dengan backup repo:
 
-> Jangan pakai **Add Dataset** untuk database hasil restore.
+```bash
+sudo -u postgres dropdb ledger_repo
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
+sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
+```
+
+5. Login ke `http://SERVER/sql-ledger/login.pl` dengan user `admin@ledger_repo` dan password yang Anda buat di langkah 2.
+
+> Jangan restore ke nama DB yang sudah dipakai. Nama `ledger_repo` hanya contoh; jika pakai nama lain, sesuaikan perintah dan user login (`admin@<nama_db>`).
 
 ## 6. Kredensial
 
@@ -118,13 +124,13 @@ admin.pl
 
 login.pl
   URL      : http://SERVER/sql-ledger/login.pl
-  User     : (dibuat di langkah 5B - Add User)
-  Password : (dibuat di langkah 5B - Add User)
+  User     : admin@ledger_repo
+  Password : (Admin Password yang dibuat saat Add Dataset langkah 5B)
 
 PostgreSQL
   Host     : localhost
   Port     : 5432
-  Database : (nama DB restore, mis. ledger_repo)
+  Database : ledger_repo
   User     : sql-ledger
   Password : bc02c45ea85fbfaed6e7b915
 ```

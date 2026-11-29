@@ -18,7 +18,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
-| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (kas) atau input saldo aktual (bank); simpan riwayat dan lacak selisih ke GL |
+| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (khusus 1015) atau input saldo aktual (akun lain); simpan riwayat dan lacak selisih ke GL |
 
 ---
 
@@ -167,7 +167,9 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 ## 9. CashFlow (Rekonsiliasi)
 
-Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (input) dan **Cash → Reports → CashFlow** (riwayat).
+Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (halaman Detail) dan **Cash → Reports → CashFlow** (riwayat).
+
+Klik **Cash → CashFlow** langsung membuka **halaman Detail**: rekonsiliasi terakhir yang tersimpan, atau tampilan live akun **1015** untuk hari ini bila belum ada data. Dari situ klik **Input Baru** untuk mengisi.
 
 ### Akun yang didukung
 
@@ -176,17 +178,17 @@ Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (input) dan
 | 1010 | Bank BCA | Bank (input saldo manual) |
 | 1011 | Bank Mandiri | Bank (input saldo manual) |
 | 1012 | a/c DANA | Bank (input saldo manual) |
-| 1013 | Kas Umar | Kas (hitung fisik per pecahan) |
-| 1014 | Kas B'Opi | Kas (hitung fisik per pecahan) |
-| 1015 | Kas Rupiah | Kas (hitung fisik per pecahan) |
+| 1013 | Kas Umar | Kas (input saldo manual) |
+| 1014 | Kas B'Opi | Kas (input saldo manual) |
+| 1015 | Kas Rupiah | **Satu-satunya akun yang dibandingkan dengan uang fisik** (hitung per pecahan) |
 
 ### Cara pakai
 
-1. Klik **Cash → CashFlow** di menu.
-2. Pilih akun dan tanggal, klik **Tampilkan**.
-3. Untuk akun **kas**: isi jumlah per pecahan uang → sistem menghitung total otomatis.
-4. Untuk akun **bank**: isi saldo aktual (dari rekening koran/aplikasi).
-5. Klik **Simpan Rekonsiliasi** → sistem membandingkan dengan saldo GL dan menampilkan **OK** atau **SELISIH**.
+1. Klik **Cash → CashFlow** di menu → langsung masuk halaman Detail.
+2. Klik **Input Baru**, pilih akun dan tanggal, lalu **Tampilkan**.
+3. Untuk akun **1015 Kas Rupiah**: isi jumlah per pecahan uang → sistem menghitung total otomatis dan membandingkannya dengan GL 1015.
+4. Untuk akun **lainnya (1010–1014)**: isi saldo aktual secara manual (rekening koran/aplikasi atau saldo kas yang sudah diketahui).
+5. Klik **Simpan Rekonsiliasi** → sistem menampilkan **OK** atau **SELISIH**, lalu kembali ke halaman Detail.
 6. Dari halaman Detail, bisa:
    - **Print** — halaman cetak/rekonsiliasi rapi (template `templates/ledger/reconciliation.html`)
    - **Lacak Selisih** — lihat jurnal GL per transaksi periode berjalan

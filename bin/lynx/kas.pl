@@ -19,17 +19,18 @@
 
 require "$form->{path}/js.pl";
 
-# Akun kas dihitung per pecahan, akun bank input saldo manual.
+# Uang fisik (hitungan per pecahan) HANYA dibandingkan dengan 1015 Kas Rupiah.
+# Akun kas/bank lainnya memakai input saldo aktual manual.
 # Sesuaikan dengan akun yang ada di Chart of Accounts repo ini.
 my %CASH_ACCOUNTS = (
   '1015' => 'Kas Rupiah',
-  '1014' => "Kas B'Opi",
-  '1013' => 'Kas Umar',
 );
 my %INPUT_ACCOUNTS = (
   '1010' => 'Bank BCA',
   '1011' => 'Bank Mandiri',
   '1012' => 'a/c DANA',
+  '1013' => 'Kas Umar',
+  '1014' => "Kas B'Opi",
 );
 my @ALL_ACCOUNTS = (sort keys %CASH_ACCOUNTS);
 push @ALL_ACCOUNTS, sort keys %INPUT_ACCOUNTS;
@@ -171,15 +172,13 @@ sub display {
   my $edit_id = int($form->{id} || 0);
   my $dbh = $form->dbconnect(\%myconfig);
 
-  # menu diklik tanpa parameter -> langsung ke halaman Detail record terakhir
-  if (!$form->{accno} && !$edit_id) {
-    my ($latest_id) = $dbh->selectrow_array(qq|SELECT max(id) FROM cash_recon|);
-    if ($latest_id) {
-      $dbh->disconnect;
-      $form->{id} = $latest_id;
-      &view;
-      return;
-    }
+  # diklik tanpa parameter -> langsung ke halaman Detail (record terakhir,
+  # atau tampilan live 1015 bila belum ada data).
+  # input=1 dipakai tombol "Input Baru" agar tidak di-redirect lagi.
+  if (!$form->{accno} && !$edit_id && !$form->{input}) {
+    $dbh->disconnect;
+    &view;
+    return;
   }
 
   # mode edit: id diberikan -> buka record tersimpan di form hitung
@@ -597,18 +596,45 @@ sub view {
   $form->{title} = 'CashFlow - Detail';
 
   my $id = int($form->{id} || 0);
-  $form->error('ID tidak valid!') unless $id;
-
   my $dbh = $form->dbconnect(\%myconfig);
-  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
+
+  # Klik menu tanpa id -> rekonsiliasi terakhir.
+  if (!$id) {
+    ($id) = $dbh->selectrow_array(qq|SELECT max(id) FROM cash_recon|);
+    $id = int($id || 0);
+  }
+
+  my $r;
+  if ($id) {
+    $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
+    $form->error('Data tidak ditemukan!') unless $r;
+  } else {
+    # Belum ada rekonsiliasi: tetap tampilkan detail live 1015 hari ini.
+    my @now = localtime;
+    my $today = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+    $r = {
+      id => 0,
+      accno => '1015',
+      account_desc => $CASH_ACCOUNTS{'1015'},
+      recon_date => sql_date($today),
+      rdnum => $today,
+      actual_total => 0,
+      entered_by => '',
+      created_at => '',
+      note => '',
+    };
+  }
   $dbh->disconnect;
-  $form->error('Data tidak ditemukan!') unless $r;
 
   $dbh = $form->dbconnect(\%myconfig);
   my $book_live  = book_balance_cycle($dbh, $r->{accno}, $r->{rdnum});
   my $diff_live  = $r->{actual_total} - $book_live;
-  my $status_live = (abs($diff_live) < 0.005) ? 'OK' : 'SELISIH';
-  my $status_color = ($status_live eq 'OK') ? '#0a7d12' : '#c00';
+  my $status_live = $r->{id}
+    ? ((abs($diff_live) < 0.005) ? 'OK' : 'SELISIH')
+    : 'BELUM DIHITUNG';
+  my $status_color = $r->{id}
+    ? (($status_live eq 'OK') ? '#0a7d12' : '#c00')
+    : '#ff8c00';
 
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
 
@@ -714,14 +740,41 @@ sub view {
       </table>|;
   }
 
+  if (!$r->{id}) {
+    $denom_rows = qq|<p><b>Belum ada hitungan fisik uang tersimpan. Klik <i>Input Baru</i> untuk mengisi.</b></p>|;
+  }
+
+  my $input_by = $r->{id}
+    ? htmlescape($r->{entered_by}) . qq| pada | . htmlescape($r->{created_at})
+    : '-';
+
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
+
+  my $edit_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=display&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Edit Rekonsiliasi"></a>|
+    : '';
+  my $new_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=display&input=1&id=$id&clone=1&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|
+    : qq|<a href="$form->{script}?action=display&input=1&path=$p&login=$lg"><input class=submit type="button" value="Input Baru"></a>|;
+  my $trace_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Selisih"></a>|
+    : '';
+  my $print_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=print&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Print"></a>|
+    : '';
+  my $over_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=overpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kelebihan Pembayaran"></a>|
+    : '';
+  my $under_btn = $r->{id}
+    ? qq|<a href="$form->{script}?action=underpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kekurangan Bayar"></a>|
+    : '';
 
   $form->header;
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>Rekonsiliasi #|.$r->{id}.qq| - |.htmlescape($r->{accno}).qq| |.htmlescape($r->{account_desc}).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
+  <tr><th class=listtop>|.($r->{id} ? "Rekonsiliasi #" . $r->{id} : 'CashFlow - Detail (belum disimpan)').qq| - |.htmlescape($r->{accno}).qq| |.htmlescape($r->{account_desc}).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
 </table>
 
@@ -765,18 +818,19 @@ sub view {
   <tr><th align=right>Subtotal Uang Kertas</th><td align=left>|.&{$fmt}($sub_kertas).qq|</td></tr>
   <tr><th align=right>Status</th><td><b style="color:$status_color">|.htmlescape($status_live).qq|</b></td></tr>
   <tr><th align=right>Selisih</th><td align=left><b style="color:#c00">|.&{$fmt}($diff_live).qq|</b></td></tr>
-  <tr><th align=right>Input oleh</th><td>|.htmlescape($r->{entered_by}).qq| pada |.htmlescape($r->{created_at}).qq|</td></tr>
+  <tr><th align=right>Input oleh</th><td>$input_by</td></tr>
   <tr><th align=right>Catatan</th><td>|.htmlescape($r->{note}).qq|</td></tr>
 </table>
 <p>
 $denom_rows
 <p>
-<a href="$form->{script}?action=display&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Edit Rekonsiliasi"></a>
-<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Selisih"></a>
-<a href="$form->{script}?action=print&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Print"></a>
+$edit_btn
+$new_btn
+$trace_btn
+$print_btn
 <a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type="button" value="Riwayat"></a>
-<a href="$form->{script}?action=overpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kelebihan Pembayaran"></a>
-<a href="$form->{script}?action=underpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kekurangan Bayar"></a>
+$over_btn
+$under_btn
 <a href="ap.pl?path=bin/mozilla&action=add&type=transaction&login=$lg"><input class=submit type="button" value="Tambah Pengeluaran"></a>
 <a href="ar.pl?path=bin/mozilla&action=add&type=transaction&login=$lg"><input class=submit type="button" value="Tambah Penerimaan"></a>
 </body>
@@ -1025,10 +1079,10 @@ sub print {
   <tr><th colspan=2 align=right>TOTAL</th><td align=right><b>|.&{$fmt}($r->{actual_total}).qq|</b></td></tr>
 </table>|;
   } else {
-    $denom_title = "Saldo Aktual Rekening - $r->{accno} $r->{account_desc}";
+    $denom_title = "Saldo Aktual Manual - $r->{accno} $r->{account_desc}";
     $denom_table = qq|<table width=100% border=1 bordercolor=#000 cellpadding=2 cellspacing=0 style="border-collapse:collapse; font-size:8pt">
   <colgroup><col style="width:90%"><col style="width:10%"></colgroup>
-  <tr><th align=right>Saldo Aktual (rekening koran / fisik)</th><td align=right><b>|.&{$fmt}($r->{actual_total}).qq|</b></td></tr>
+  <tr><th align=right>Saldo Aktual (input manual)</th><td align=right><b>|.&{$fmt}($r->{actual_total}).qq|</b></td></tr>
 </table>|;
   }
 

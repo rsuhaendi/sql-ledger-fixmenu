@@ -18,7 +18,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
-| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (**Kas Aktual**, dibandingkan ke GL 1015); simpan riwayat dan lacak selisih ke GL |
+| **CashFlow** | Satu halaman: hitung fisik uang per pecahan (**Kas Aktual**), bandingkan ke GL 1015, lalu Simpan |
 
 ---
 
@@ -167,9 +167,9 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 ## 9. CashFlow (Rekonsiliasi)
 
-Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (halaman Detail) dan **Cash → Reports → CashFlow** (riwayat).
+CashFlow adalah **satu halaman saja**. Klik **Cash → CashFlow** langsung masuk ke halaman itu. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Riwayat, Print, Lacak Selisih, Edit, Input Baru, atau halaman hasil tersendiri.
 
-Klik **Cash → CashFlow** langsung membuka **halaman Detail**: rekonsiliasi terakhir yang tersimpan, atau tampilan live **Kas Aktual vs 1015** untuk hari ini bila belum ada data.
+Halaman tunggal ini berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan satu tombol **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali.
 
 ### Konsep: Kas Aktual bukan akun GL
 
@@ -185,15 +185,12 @@ Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu
 
 ### Cara pakai
 
-1. Klik **Cash → CashFlow** di menu → langsung masuk halaman Detail.
-2. Klik **Input Baru** → form langsung menuju hitungan **Kas Aktual (hitung fisik)**; isi tanggal dan jumlah per pecahan uang.
-3. Sistem menghitung total uang fisik otomatis dan membandingkannya dengan **1015 Kas Rupiah (saldo GL)**.
-4. Klik **Simpan Rekonsiliasi** → sistem menampilkan **OK** atau **SELISIH**, lalu kembali ke halaman Detail.
-5. Dari halaman Detail, bisa:
-   - **Print** — halaman cetak/rekonsiliasi rapi (template `templates/ledger/reconciliation.html`)
-   - **Lacak Selisih** — lihat jurnal GL per transaksi periode berjalan
-   - **Lacak Kelebihan Pembayaran** — invoice yang sudah dibayar lebih
-   - **Lacak Kekurangan Bayar** — invoice yang belum/kurang dibayar
+1. Klik **Cash → CashFlow** di menu → langsung masuk ke satu halaman CashFlow.
+2. Isi tanggal, jumlah tiap pecahan uang, dan catatan bila perlu.
+3. Total **Kas Aktual**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis di halaman yang sama.
+4. Klik **Simpan** → data tersimpan dan halaman yang sama ditampilkan kembali dengan data terakhir.
+
+Tidak ada tombol/halaman lain. Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**.
 
 ### Migrasi database (wajib dijalankan sekali)
 
@@ -228,7 +225,7 @@ sudo systemctl restart apache2
 
 | Versi/Commit | Perubahan |
 |---|---|
-| *(terbaru)* | **Fitur:** CashFlow — rekonsiliasi kas harian, hitung fisik uang per pecahan, lacak selisih GL, overpay/underpay; menu Cash |
+| *(terbaru)* | **Fitur:** CashFlow — satu halaman hitung fisik uang per pecahan, bandingkan ke GL 1015; menu Cash (Reports→CashFlow dihapus) |
 | sebelumnya | **Bug fix:** tombol di list customer/vendor/hr/ic tidak muncul (foreach %button); **Fitur:** Status ISP dropdown Aktif/Suspend, filter search, cron skip Suspend |
 | lebih lama | Komisi salesperson, export CSV, filter PPN, field koordinat GPS |
 | awal | Fork SQL-Ledger vanilla: field ISP, paket internet, tagih otomatis |

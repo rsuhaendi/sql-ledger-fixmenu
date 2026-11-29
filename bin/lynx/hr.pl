@@ -423,7 +423,7 @@ sub list_employees {
 
   $form->hide_form(qw(callback db path login));
   
-  foreach $item (sort { $a->{order} <=> $b->{order} } %button) {
+  foreach $item (sort { $a->{order} <=> $b->{order} } values %button) {
     print $item->{code};
   }
 

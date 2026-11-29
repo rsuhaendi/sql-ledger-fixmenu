@@ -20,6 +20,7 @@ ALTER TABLE customer ADD COLUMN IF NOT EXISTS registration_fee varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS monthly_fee varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
+UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;

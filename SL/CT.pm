@@ -905,6 +905,16 @@ sub search {
       $where .= " AND c.billing_type = $billing[0]";
     }
 
+    # Filter isp_status: Aktif / Suspend / all
+    if ($form->{isp_status_filter} && $form->{isp_status_filter} ne 'all') {
+      if ($form->{isp_status_filter} eq 'Suspend') {
+        $where .= " AND c.isp_status = 'Suspend'";
+      } else {
+        # 'Aktif': tampilkan yang statusnya Aktif atau NULL (default)
+        $where .= " AND (c.isp_status = 'Aktif' OR c.isp_status IS NULL)";
+      }
+    }
+
     my @ppn;
     push @ppn, 1 if $form->{ppn_yes};
     push @ppn, 0 if $form->{ppn_no};

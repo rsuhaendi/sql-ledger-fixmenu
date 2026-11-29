@@ -104,6 +104,7 @@ my $due_query = q{
       FROM customer c
       JOIN parts p ON (p.id = c.package_part_id)
      WHERE c.startdate IS NOT NULL
+       AND coalesce(c.isp_status, 'Aktif') != 'Suspend'
   ), cycles AS (
     SELECT d.*,
            (d.first_cycle + (g.n || ' months')::interval)::date AS cycle

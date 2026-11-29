@@ -595,15 +595,21 @@ sub search {
   if ($form->{db} eq 'customer') {
     $orphan .= qq|
         <tr>
-	  <th align=right nowrap>|.$locale->text('Jenis Pembayaran').qq|</th>
-	  <td><input name="billing_prabayar" type=checkbox class=checkbox value=Y checked>&nbsp;Prabayar
-	      &nbsp;<input name="billing_pascabayar" type=checkbox class=checkbox value=Y checked>&nbsp;Pascabayar</td>
-	</tr>
+   <th align=right nowrap>|.$locale->text('Status ISP').qq|</th>
+   <td><input name=isp_status_filter class=radio type=radio value=all checked>&nbsp;|.$locale->text('All').qq|
+   &nbsp;<input name=isp_status_filter class=radio type=radio value=Aktif>&nbsp;Aktif
+   &nbsp;<input name=isp_status_filter class=radio type=radio value=Suspend>&nbsp;Suspend</td>
+ </tr>
         <tr>
-	  <th align=right nowrap>|.$locale->text('Tax').qq|</th>
-	  <td><input name="ppn_yes" type=checkbox class=checkbox value=Y checked>&nbsp;PPn 10%
-	      &nbsp;<input name="ppn_no" type=checkbox class=checkbox value=Y checked>&nbsp;Non PPn</td>
-	</tr>
+   <th align=right nowrap>|.$locale->text('Jenis Pembayaran').qq|</th>
+   <td><input name="billing_prabayar" type=checkbox class=checkbox value=Y checked>&nbsp;Prabayar
+       &nbsp;<input name="billing_pascabayar" type=checkbox class=checkbox value=Y checked>&nbsp;Pascabayar</td>
+ </tr>
+        <tr>
+   <th align=right nowrap>|.$locale->text('Tax').qq|</th>
+   <td><input name="ppn_yes" type=checkbox class=checkbox value=Y checked>&nbsp;PPn 10%
+       &nbsp;<input name="ppn_no" type=checkbox class=checkbox value=Y checked>&nbsp;Non PPn</td>
+ </tr>
 |;
   }
 
@@ -828,12 +834,12 @@ sub list_names {
   CT->search(\%myconfig, \%$form);
   
   $href = "$form->{script}?action=list_names";
-  for (qw(direction oldsort db ARAP path login status l_subtotal)) { $href .= "&$_=$form->{$_}" }
+  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter)) { $href .= "&$_=$form->{$_}" }
   
   $form->sort_order();
   
   $callback = "$form->{script}?action=list_names";
-  for (qw(direction oldsort db ARAP path login status l_subtotal)) { $callback .= "&$_=$form->{$_}" }
+  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter)) { $callback .= "&$_=$form->{$_}" }
   
   if ($form->{db} eq 'customer') {
     $vcname = $locale->text('Customer');
@@ -1281,6 +1287,12 @@ sub list_names {
         $column_data{$_} = "<td align=right>".$form->format_amount(\%myconfig, $ref->{$_}, $form->{precision}, "&nbsp;")."</td>";
       }
 
+      if ($form->{l_isp_status} eq 'Y') {
+        my $st = $ref->{isp_status} || 'Aktif';
+        my $color = ($st eq 'Suspend') ? '#c00' : '#060';
+        $column_data{isp_status} = qq|<td><b style="color:$color">$st</b>&nbsp;</td>|;
+      }
+
       $column_data{ndx} = "<td align=right>$i</td>";
       $column_data{delete} = qq|<td><input name="id_$i" class=checkbox type=checkbox value=$ref->{id}></td>|;
       
@@ -1454,7 +1466,7 @@ sub list_names {
   $form->hide_form(qw(rowcount callback db path login));
   
   if ($form->{status}) {
-    foreach $item (sort { $a->{order} <=> $b->{order} } %button) {
+    foreach $item (sort { $a->{order} <=> $b->{order} } values %button) {
       print $item->{code};
     }
   }
@@ -2332,8 +2344,13 @@ sub form_header {
 		<td><input name=monthly_fee size=20 value="$form->{monthly_fee}"></td>
 	      </tr>
 	      <tr>
-		<th align=right nowrap>|.$locale->text('Status').qq|</th>
-		<td><input name=isp_status size=35 value="$form->{isp_status}"></td>
+	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
+	 <td>
+	   <select name=isp_status>
+	     <option value="Aktif"|.($form->{isp_status} eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
+	     <option value="Suspend"|.($form->{isp_status} eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
+	   </select>
+	 </td>
 	      </tr>
 	    </table>
 	  </td>

@@ -2091,7 +2091,7 @@ sub generate_report {
 
   &ic_print_options unless $form->{changeup};
 
-  foreach $item (sort { $a->{order} <=> $b->{order} } %button) {
+  foreach $item (sort { $a->{order} <=> $b->{order} } values %button) {
     print $item->{code};
   }
 

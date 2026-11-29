@@ -2416,7 +2416,7 @@ sub transactions {
   $form->hide_form("$form->{vc}", "$form->{vc}_id");
   $form->hide_form(qw(rowcount helpref callback path login));
   
-  foreach $item (sort { $a->{order} <=> $b->{order} } %button) {
+  foreach $item (sort { $a->{order} <=> $b->{order} } values %button) {
     print $item->{code};
   }
 

@@ -1,8 +1,23 @@
-# SQL-Ledger (fixmenu) - Instalasi Fresh
+# SQL-Ledger ISP Fork
 
-> Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi** + template/config.  
-> **Fresh install tetap bersih**: `users/members` default kosong (hanya `root login`).  
-> **Backup produksi** disediakan terpisah di folder `db/` (dump DB + backup members) untuk restore/migrasi, tidak otomatis aktif saat clone.
+> Repo ini berisi **SQL-Ledger yang sudah dimodifikasi untuk kebutuhan ISP (Internet Service Provider)**.  
+> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, dan manajemen status pelanggan (Aktif / Suspend).
+
+---
+
+## Fitur Tambahan (vs SQL-Ledger vanilla)
+
+| Fitur | Keterangan |
+|---|---|
+| **Paket Internet** | Pilih paket dari Goods & Services → Biaya Bulanan & Bandwidth otomatis terisi |
+| **Status ISP** | Customer bisa di-set **Aktif** atau **Suspend** melalui form |
+| **Tagih otomatis** | Cron harian menghasilkan invoice per siklus; customer Suspend dilewati |
+| **Field jaringan** | Site, ODP, PON, kabel, sinyal, IP, PPPoE, koordinat GPS |
+| **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
+| **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
+| **No. KTP** | Field KTP terpisah dari Title pada data kontak |
+
+---
 
 ## 1. Install paket
 
@@ -24,16 +39,13 @@ sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-le
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
-> Template default repo ada di `templates/ledger`. Config user/dataset harus memakai `templates => 'ledger'`. Jangan rename/hapus folder `templates/ledger`.
+> Template default ada di `templates/ledger`. Config user/dataset harus memakai `templates => 'ledger'`.
 
 ## 3. Konfigurasi Apache
 
 ```bash
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
 sudo a2enconf sql-ledger
-```
-
-```bash
 sudo systemctl restart apache2
 ```
 
@@ -48,43 +60,31 @@ sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWOR
 sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 ```
 
-> Jika muncul `could not change directory ... Permission denied`, abaikan selama output menampilkan `CREATE ROLE` atau `ALTER ROLE`.
+> Jika muncul `could not change directory ... Permission denied`, abaikan — lihat apakah output menampilkan `CREATE ROLE` atau `ALTER ROLE`.
 
 ## 5. Siapkan dataset
-
-Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 
 ### A. Fresh install (database baru)
 
 1. Buka: `http://SERVER/sql-ledger/admin.pl`
 2. Password admin: `0d619b2a02ba76733b`
-3. Klik **Add Dataset**.
-4. Isi:
-   - **Database**: nama dataset, mis. `db-1` (jangan gunakan `ledger` karena akan konflik dengan database bawaan repo saat restore)
-   - **Host**: `localhost`
-   - **Port**: `5432`
-   - **User**: `sql-ledger`
-   - **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Templates**: pilih template
-   - **Chart of Accounts**: pilih chart yang sesuai
-   - **Encoding**: `UTF8` / `UNICODE`
-5. Simpan, lalu klik **Add User** untuk membuat user login dataset.
+3. Klik **Add Dataset**, isi:
+   - **Database**: nama dataset, mis. `db-1`
+   - **Host**: `localhost` · **Port**: `5432`
+   - **User**: `sql-ledger` · **Password**: `bc02c45ea85fbfaed6e7b915`
+   - **Templates**: `ledger` · **Chart of Accounts**: sesuai kebutuhan · **Encoding**: `UTF8`
+4. Simpan, lalu klik **Add User** untuk membuat user login.
+5. Jalankan migrasi skema kustom:
 
-### B. Pakai database bawaan repo
+```bash
+psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
+```
 
-Restore database bawaan repo (`db/ledger.dump`) tanpa menghapus DB fresh install. Karena `admin.pl` hanya punya **Add Dataset** (tidak ada Add User), gunakan alur ini:
+### B. Restore database bawaan repo
 
-1. Buka `http://SERVER/sql-ledger/admin.pl` (password `0d619b2a02ba76733b`), klik **Add Dataset**.
-2. Isi:
-   - **Dataset/Database**: `ledger_repo` (nama baru, jangan sama dengan DB lama)
-   - **Host**: `localhost`
-   - **Port**: `5432`
-   - **User**: `sql-ledger`
-   - **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Templates/Chart/Encoding**: bebas (akan terganti oleh restore dump)
-   - **Admin Password**: password login yang Anda inginkan
-3. Simpan sampai dataset `ledger_repo` berhasil dibuat.
-4. Ganti isi DB `ledger_repo` dengan backup repo:
+1. Buka `http://SERVER/sql-ledger/admin.pl`, klik **Add Dataset**.
+2. Isi dataset dengan nama baru, mis. `ledger_repo` (semua field, termasuk Admin Password).
+3. Simpan sampai berhasil, lalu timpa isinya:
 
 ```bash
 sudo -u postgres dropdb ledger_repo
@@ -92,64 +92,67 @@ sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
 sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
 
-5. Login ke `http://SERVER/sql-ledger/login.pl` dengan user `admin@ledger_repo` dan password yang Anda buat di langkah 2.
-
-> Jangan restore ke nama DB yang sudah dipakai. Nama `ledger_repo` hanya contoh; jika pakai nama lain, sesuaikan perintah dan user login (`admin@<nama_db>`).
+4. Login ke `http://SERVER/sql-ledger/login.pl` dengan `admin@ledger_repo` dan password dari langkah 2.
 
 ## 6. Kredensial
 
-### A. Fresh install (database baru)
-
 ```text
 admin.pl
   URL      : http://SERVER/sql-ledger/admin.pl
   Password : 0d619b2a02ba76733b
 
-login.pl
+login.pl  (fresh install)
   URL      : http://SERVER/sql-ledger/login.pl
-  User     : (dibuat di langkah 5A - Add User)
-  Password : (dibuat di langkah 5A - Add User)
+  User     : (dibuat di Add User)
+  Password : (dibuat di Add User)
 
-PostgreSQL
-  Host     : localhost
-  Port     : 5432
-  User     : sql-ledger
-  Password : bc02c45ea85fbfaed6e7b915
-```
-
-### B. Pakai database bawaan repo
-
-```text
-admin.pl
-  URL      : http://SERVER/sql-ledger/admin.pl
-  Password : 0d619b2a02ba76733b
-
-login.pl
+login.pl  (restore repo)
   URL      : http://SERVER/sql-ledger/login.pl
   User     : admin@ledger_repo
-  Password : (Admin Password yang dibuat saat Add Dataset langkah 5B)
+  Password : (Admin Password saat Add Dataset)
 
 PostgreSQL
-  Host     : localhost
-  Port     : 5432
-  Database : ledger_repo
-  User     : sql-ledger
-  Password : bc02c45ea85fbfaed6e7b915
+  Host     : localhost  |  Port : 5432
+  User     : sql-ledger |  Password : bc02c45ea85fbfaed6e7b915
 ```
 
-## 7. Cron tagih otomatis ISP (opsional)
+## 7. Cron tagih otomatis ISP
+
+Cron menghasilkan invoice bulanan untuk setiap customer yang punya paket aktif.  
+Customer dengan **Status = Suspend** dilewati otomatis.
 
 ```bash
+# Test dulu tanpa membuat invoice sungguhan:
 cd /sql-ledger && perl bin/generate-invoice-cron.pl --dry-run
+
+# Jika login bukan admin@ledger:
+perl bin/generate-invoice-cron.pl --login=admin@nama_dataset --dry-run
 ```
 
-Crontab harian jam 00:00:
+Tambahkan ke crontab (jalankan tiap hari pukul 00:00):
 
 ```cron
 0 0 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
-## 8. Update
+## 8. Manajemen Status Customer (Aktif / Suspend)
+
+Status customer diatur di form **Edit Customer → field Status**:
+
+- **Aktif** — customer aktif, tagihan berjalan normal.
+- **Suspend** — tagihan dihentikan sementara; cron billing melewati customer ini.
+
+Untuk mengaktifkan kembali, cukup ubah Status ke **Aktif** dan simpan.
+
+Di halaman **Search Customer**, tersedia filter **Status ISP** (Semua / Aktif / Suspend)
+untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
+
+> **Migrasi data lama:** jalankan sekali untuk mengisi default status pada customer lama:
+> ```bash
+> psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
+> ```
+
+## 9. Update aplikasi
 
 ```bash
 cd /sql-ledger
@@ -159,12 +162,18 @@ sudo git reset --hard origin/fixmenu
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
-```
-
-> Pastikan folder `templates/ledger` tetap ada setelah update. Config `templates` di `users/*.conf` harus mengarah ke `ledger`.
-
-```bash
 sudo systemctl restart apache2
 ```
 
-Setelah update file UI/template/script, tekan **Ctrl+F5** di browser.
+> Setelah update, tekan **Ctrl+F5** di browser untuk membersihkan cache.  
+> Jika ada perubahan skema DB, jalankan ulang `Pg-upgrade-all-custom.sql`.
+
+---
+
+## Changelog ringkas
+
+| Versi/Commit | Perubahan |
+|---|---|
+| *(terbaru)* | **Bug fix:** tombol di list customer/vendor/hr/ic tidak muncul (foreach %button); **Fitur:** Status ISP dropdown Aktif/Suspend, filter search, cron skip Suspend |
+| sebelumnya | Komisi salesperson, export CSV, filter PPN, field koordinat GPS |
+| awal | Fork SQL-Ledger vanilla: field ISP, paket internet, tagih otomatis |

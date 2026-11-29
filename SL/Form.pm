@@ -2132,11 +2132,27 @@ sub format_date {
   $spc =~ s/\w//g;
   $spc = substr($spc, 0, 1);
   
-  # ISO
-  $date =~ /(....)(..)(..)/;
-  $yy = $1;
-  $mm = $2;
-  $dd = $3;
+  if ($date =~ /^(\d{4})\D(\d{2})\D(\d{2})$/) {
+    ($yy, $mm, $dd) = ($1, $2, $3);
+  } else {
+    my $d = $date;
+    $d =~ s/\D//g;
+    if ($d =~ /^(\d{4})(\d{2})(\d{2})$/) {
+      ($yy, $mm, $dd) = ($1, $2, $3);
+    } elsif ($d =~ /^(\d{2})(\d{2})(\d{4})$/) {
+      # Ambiguous 8-digit; fall back to configured format order
+      if ($dateformat =~ /^mm/) {
+        ($mm, $dd, $yy) = ($1, $2, $3);
+      } elsif ($dateformat =~ /^dd/) {
+        ($dd, $mm, $yy) = ($1, $2, $3);
+      } else {
+        ($yy, $mm, $dd) = ($1, $2, $3);
+      }
+    } else {
+      $date =~ /(....)(..)(..)/;
+      ($yy, $mm, $dd) = ($1, $2, $3);
+    }
+  }
 
   if ($dateformat !~ /yyyy/) {
     $yy = substr($yy, -2);

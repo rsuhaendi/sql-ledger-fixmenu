@@ -1317,7 +1317,9 @@ sub delete {
     }
     if ($form->{type} eq 'site') {
       PE->delete_site(\%myconfig, \%$form);
-      $form->redirect($locale->text('Site deleted!'));
+      my $callback = $form->unescape($form->{callback});
+      $callback ||= "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
+      $form->redirect($locale->text('Site deleted!'), $callback);
     }
   }
 
@@ -1605,23 +1607,12 @@ sub site_report {
 <input type=hidden name=js value="$form->{js}">
 <input type=hidden name=type value="site">
 <input type=hidden name=callback value="$callback">
-<button type=submit class=submit name=action value="delete_sites">|.$locale->text('Delete').qq|</button>
+<input type=submit class=submit name=action value="Delete">
 
 </form>
 </body>
 </html>
 |;
-
-}
-
-
-sub delete_sites {
-
-  PE->delete_site(\%myconfig, \%$form);
-
-  my $callback = $form->unescape($form->{callback});
-  $callback ||= "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
-  $form->redirect($locale->text('Site deleted!'), $callback);
 
 }
 

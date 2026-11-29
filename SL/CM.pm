@@ -49,9 +49,8 @@ sub period {
 
   return '' unless $date;
 
-  my $iso = $date;
-  $iso =~ s/\D//g;
-  return '' unless $iso =~ /^\d{8}$/;
+  my $iso = $form->datetonum($myconfig, $date);
+  return '' unless $iso && $iso =~ /^\d{8}$/;
 
   my $start = $iso;
   my $end = $form->add_date($myconfig, $form->add_date($myconfig, $start, 1, 'month'), -1, 'day');

@@ -28,7 +28,7 @@ sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```bash
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
 sudo a2enconf sql-ledger
-sudo systemctl reload apache2
+sudo systemctl restart apache2
 ```
 
 Cek: `http://SERVER/sql-ledger/admin.pl` harus bisa dibuka.
@@ -121,7 +121,7 @@ sudo git pull origin fixmenu
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
-sudo systemctl reload apache2
+sudo systemctl restart apache2
 ```
 
 Setelah update file UI/template/script, tekan **Ctrl+F5**.

@@ -87,15 +87,7 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 ```
 
-Jika file tidak ada, update repo lalu cek ulang:
-
-```bash
-cd /sql-ledger
-sudo git config --global --add safe.directory /sql-ledger
-sudo git fetch origin
-sudo git reset --hard origin/fixmenu
-ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
-```
+> Jika file tidak ada, jalankan **Langkah 8 (Update)**, lalu cek ulang.
 
 2. Restore database:
 

@@ -1315,6 +1315,10 @@ sub delete {
       PE->delete_pricegroup(\%myconfig, \%$form);
       $form->redirect($locale->text('Pricegroup deleted!'));
     }
+    if ($form->{type} eq 'site') {
+      PE->delete_site(\%myconfig, \%$form);
+      $form->redirect($locale->text('Site deleted!'));
+    }
   }
 
 }
@@ -1554,45 +1558,70 @@ sub site_report {
   PE->sites(\%myconfig, \%$form);
 
   $form->{title} = $locale->text('Tampilkan Site') . " / $form->{company}";
-
   $form->header;
+
+  my $callback = $form->escape("pe.pl?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}", 1);
 
   print qq|
 <body>
 
+<form method=post action=$form->{script}>
+
 <table border=0 width=100%>
   <tr>
-    <th class=listtop colspan=1>$form->{title}</th>
+    <th class=listtop colspan=2>$form->{title}</th>
   </tr>
   <tr height="5"></tr>
   <tr class=listheading>
-    <th class=listtop>|.$locale->text('Nama Site').qq|</th>
+    <th class=listtop width=1%>&nbsp;</th>
+    <th class=listtop align=left>|.$locale->text('Nama Site').qq|</th>
   </tr>
 |;
 
-  $callback = $form->escape("pe.pl?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}", 1);
-
-  $i = 0;
+  my $i = 0;
   foreach my $site (@{ $form->{SITE} }) {
     $i++;
     $i %= 2;
+    my $id = $form->quote($site->{id});
+    my $href = qq|$form->{script}?path=$form->{path}&action=edit&type=site&id=$site->{id}&login=$form->{login}&js=$form->{js}&callback=$callback|;
 
-    $href = qq|$form->{script}?path=$form->{path}&action=edit&type=site&id=$site->{id}&login=$form->{login}&js=$form->{js}&callback=$callback|;
-
-    print qq|  <tr valign=top class=listrow$i><td><a href=$href>|.$form->quote($site->{site}).qq|</a></td></tr>\n|;
+    print qq|  <tr valign=top class=listrow$i>
+    <td><input name="delete_id" class=checkbox type=checkbox value="$id"></td>
+    <td><a href=$href>|.$form->quote($site->{site}).qq|</a></td>
+  </tr>
+|;
   }
 
   if (!@{ $form->{SITE} }) {
-    print qq|  <tr class=listrow0><td>&nbsp;</td></tr>\n|;
+    print qq|  <tr class=listrow0><td colspan=2>&nbsp;</td></tr>\n|;
   }
 
   print qq|
 </table>
 <hr size=3 noshade>
 
+<input type=hidden name=path value="$form->{path}">
+<input type=hidden name=login value="$form->{login}">
+<input type=hidden name=js value="$form->{js}">
+<input type=hidden name=type value="site">
+<input type=hidden name=callback value="$callback">
+<button type=submit class=submit name=action value="delete_sites">|.$locale->text('Delete').qq|</button>
+
+</form>
 </body>
 </html>
 |;
+
+}
+
+
+sub delete_sites {
+
+  PE->delete_site(\%myconfig, \%$form);
+
+  my $callback = $form->unescape($form->{callback});
+  $callback ||= "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
+  $form->redirect($locale->text('Site deleted!'), $callback);
 
 }
 

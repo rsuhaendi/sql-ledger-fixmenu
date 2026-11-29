@@ -1220,6 +1220,38 @@ sub save_site {
 }
 
 
+sub delete_site {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
+
+  my @ids;
+  if ($form->{id}) {
+    push @ids, $form->{id};
+  }
+  if (ref $form->{delete_id} eq 'ARRAY') {
+    push @ids, @{ $form->{delete_id} };
+  } elsif ($form->{delete_id}) {
+    push @ids, $form->{delete_id};
+  }
+
+  my %seen;
+  @ids = grep { $_ && !$seen{$_}++ } map { $_ * 1 } @ids;
+
+  for my $id (@ids) {
+    next unless $id;
+    my $query = qq|DELETE FROM site WHERE id = $id|;
+    $dbh->do($query) || $form->dberror($query);
+  }
+
+  my $rc = $dbh->commit;
+  $dbh->disconnect;
+
+  $rc;
+
+}
+
+
 sub get_pricegroup {
   my ($self, $myconfig, $form) = @_;
 

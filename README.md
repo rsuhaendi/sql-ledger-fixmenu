@@ -58,7 +58,7 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 2. Password admin: `0d619b2a02ba76733b`
 3. Klik **Add Dataset**.
 4. Isi:
-   - **Database**: nama dataset, mis. `db_fresh` (jangan `ledger` jika Anda juga akan restore backup repo)
+   - **Database**: nama dataset, mis. `db-1` (jangan gunakan `ledger` karena akan konflik dengan database bawaan repo saat restore)
    - **Host**: `localhost`
    - **Port**: `5432`
    - **User**: `sql-ledger`
@@ -72,7 +72,7 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 
 Backup repo: `db/ledger.dump` (backup PostgreSQL, berisi data/schema; user login SQL-Ledger tidak termasuk).
 
-> **Penting:** Jangan gunakan nama database `ledger` untuk fresh install/dataset lain jika Anda berencana restore backup repo. Restore repo gunakan nama DB terpisah, mis. `ledger_repo`.
+> **Penting:** Jangan gunakan nama database `ledger` untuk fresh install/dataset baru, karena nama `ledger` akan konflik dengan database bawaan repo saat restore. Gunakan nama lain, mis. `db-1`.
 
 1. Pastikan file backup ada:
 

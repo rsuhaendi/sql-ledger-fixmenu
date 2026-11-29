@@ -679,7 +679,6 @@ sub view {
       <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
         <colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup>
         <tr><th class=listtop colspan=3 align=left>Hitungan Fisik Uang - |.htmlescape($FISIK_DESC).qq|</th></tr>
-        <tr class=listrow0><td colspan=3 align=left>Dibandingkan dengan |.htmlescape($COMPARE_DESC).qq|</td></tr>
         <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Subtotal</th></tr>
         <tr class=listrow1 style="color:#336666"><th colspan=3 align=left style="color:#336666">Uang Koin</th></tr>
         $koin_rows

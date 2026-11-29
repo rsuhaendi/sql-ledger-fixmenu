@@ -257,9 +257,7 @@ sub save {
 
   $form->{id} = $form->{recon_id};
   if ($form->{id}) {
-    # Setelah simpan, kolom jumlah dikosongkan (tanpa angka) untuk hitungan berikutnya.
-    $form->{reset_qty} = 1;
-    delete $form->{"qty_$_"} for 0 .. $#DENOMS;
+    # Setelah simpan, kolom jumlah sengaja dikirim kosong oleh view().
   }
   &view;
   return;
@@ -308,9 +306,13 @@ sub view {
   my $status_live = $r->{id}
     ? ((abs($diff_live) < 0.005) ? 'OK' : 'SELISIH')
     : 'BELUM DIHITUNG';
-  my $status_color = $r->{id}
-    ? (($status_live eq 'OK') ? '#0a7d12' : '#c00')
-    : '#ff8c00';
+  # Warna status: OK hijau; SELISIH merah bila 1015 < fisik (lebih),
+  # orange bila 1015 > fisik (kurang). Belum dihitung = orange.
+  my $status_color;
+  if (!$r->{id})                 { $status_color = '#ff8c00' }
+  elsif ($status_live eq 'OK')   { $status_color = '#0a7d12' }
+  elsif ($diff_live > 0)         { $status_color = '#c00' }
+  else                           { $status_color = '#ff8c00' }
 
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
 
@@ -385,36 +387,27 @@ sub view {
   } 0 .. $#bal_rows);
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.
-  my %stored_qty = ();
   my %stored_amt = ();
   if ($r->{id}) {
     $dbh = $form->dbconnect(\%myconfig);
-    my $sth = $dbh->prepare(qq|SELECT label, qty, amount FROM cash_recon_denom WHERE recon_id = $id|);
+    my $sth = $dbh->prepare(qq|SELECT label, amount FROM cash_recon_denom WHERE recon_id = $id|);
     $sth->execute;
     while (my $d = $sth->fetchrow_hashref) {
-      $stored_qty{$d->{label}} = $d->{qty};
       $stored_amt{$d->{label}} = $d->{amount} || 0;
     }
     $sth->finish;
     $dbh->disconnect;
   }
 
+  # Kolom Jumlah dan Hasil SELALU dikirim kosong. Ringkasan memakai data
+  # tersimpan, jadi halaman siap untuk hitungan berikutnya.
   my $qty_rows = '';
-  # Setelah Simpan: jangan pasang onChange dan matikan autofill browser,
-  # supaya kolom Jumlah/Hasil benar-benar kosong (bukan 0 dan bukan isian lama).
-  my $qty_attrs = $form->{reset_qty}
-    ? ' autocomplete="off"'
-    : ' onChange="hitung()" autocomplete="off"';
+  my $qty_attrs = ' onChange="hitung()" autocomplete="off"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
-    my $qty;
-    if ($form->{reset_qty})                        { $qty = '' }
-    elsif (defined $form->{"qty_$i"})              { $qty = int($form->{"qty_$i"} || 0) }
-    elsif (defined $stored_qty{$label})            { $qty = int($stored_qty{$label}) }
-    else                                           { $qty = 0 }
-    $qty = 0 if $qty ne '' && $qty < 0;
-    my $amount_init = $form->{reset_qty} ? '' : '0';
+    my $qty = '';
+    my $amount_init = '';
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
@@ -447,21 +440,19 @@ sub view {
   my $denoms_js = join(',', map { $_->[1] } @DENOMS);
   my $is_new = $r->{id} ? 0 : 1;
 
-  # Setelah Simpan: kolom jumlah = 0, tetapi ringkasan tetap menampilkan
-  # hasil yang baru tersimpan (JS tidak dijalankan otomatis).
+  # Ringkasan selalu memakai data tersimpan; tidak ada hitung() otomatis
+  # yang bisa mengisi kembali kolom Jumlah/Hasil dari angka lama.
   my ($init_koin, $init_kertas) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label) = @{ $DENOMS[$i] };
     if ($label =~ /^Koin/) { $init_koin += $stored_amt{$label} || 0 }
     else                   { $init_kertas += $stored_amt{$label} || 0 }
   }
-  my $init_actual = $form->{reset_qty} ? &{$fmt}($r->{actual_total}) : '0.00';
-  my $init_diff   = $form->{reset_qty} ? &{$fmt}($diff_live)         : '0.00';
-  my $init_koin_s = $form->{reset_qty} ? &{$fmt}($init_koin)         : '0.00';
-  my $init_kertas_s = $form->{reset_qty} ? &{$fmt}($init_kertas)     : '0.00';
-  my $init_total  = $form->{reset_qty} ? &{$fmt}($r->{actual_total}) : '0.00';
-  my $body_onload = $form->{reset_qty} ? '' : ' onLoad="hitung()"';
-  my $reset_js = $form->{reset_qty} ? 'var resetMode = 1;' : 'var resetMode = 0;';
+  my $init_actual   = &{$fmt}($r->{actual_total});
+  my $init_diff     = &{$fmt}($diff_live);
+  my $init_koin_s   = &{$fmt}($init_koin);
+  my $init_kertas_s = &{$fmt}($init_kertas);
+  my $init_total    = &{$fmt}($r->{actual_total});
 
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
@@ -475,7 +466,7 @@ sub view {
   $form->{title} = 'CashFlow';
   $form->header;
   print qq|
-<body$body_onload>
+<body>
 <table width=100%>
   <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.$form->format_date($myconfig{dateformat}, $r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
@@ -526,8 +517,8 @@ sub view {
   <tr><th align=right>Tanggal</th><td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($recondate_disp).qq|">|.&js_calendar("main", "recondate").qq|</td></tr>
   <tr><th align=right>|.htmlescape($book_label).qq|</th><td><b>|.&{$fmt}($book_live).qq|</b></td></tr>
   <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>$init_actual</span></b></td></tr>
-  <tr><th align=right>Selisih</th><td><b><span id=selisih_view>$init_diff</span></b></td></tr>
-  <tr><th align=right>Status</th><td><b><span id=status_view>|.htmlescape($status_live).qq|</span></b></td></tr>
+  <tr><th align=right>Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
+  <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
   <tr><th align=right>by</th><td>$input_by</td></tr>
   <tr><th align=right>Catatan</th><td><input name=note size=64 value="|.htmlescape($r->{note}).qq|"></td></tr>
 </table>
@@ -549,11 +540,8 @@ sub view {
 </form>
 
 <script language="JavaScript">
-$reset_js
 function fmt2(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function hitung() {
-  // Tampilan pasca-Simpan: kolom Jumlah/Hasil sengaja dikosongkan.
-  if (resetMode) { return; }
   var denoms = [$denoms_js];
   var total = 0, koin = 0, kertas = 0;
   for (var i = 0; i < denoms.length; i++) {
@@ -567,13 +555,20 @@ function hitung() {
   }
   var book = parseFloat((document.main.book_balance.value + '').replace(/[^0-9.-]/g, '') \|\| 0);
   var diff = total - book;
-  function set(id, val) { var el = document.getElementById(id); if (el) { el.textContent = val; } }
+  function set(id, val, color) {
+    var el = document.getElementById(id);
+    if (el) { el.textContent = val; if (color) { el.style.color = color; } }
+  }
   set('actual_view', fmt2(total));
-  set('selisih_view', fmt2(diff));
+  set('selisih_view', fmt2(diff), '#c00');
   set('sub_koin_view', fmt2(koin));
   set('sub_kertas_view', fmt2(kertas));
   set('total_view', fmt2(total));
-  set('status_view', ($is_new && total === 0) ? 'BELUM DIHITUNG' : (Math.abs(diff) < 0.005 ? 'OK' : 'SELISIH'));
+  var statusText = ($is_new && total === 0) ? 'BELUM DIHITUNG'
+    : (Math.abs(diff) < 0.005 ? 'OK' : 'SELISIH');
+  var statusColor = ($is_new && total === 0) ? '#ff8c00'
+    : (diff > 0.005 ? '#c00' : (diff < -0.005 ? '#ff8c00' : '#0a7d12'));
+  set('status_view', statusText, statusColor);
 }
 </script>
 </body>

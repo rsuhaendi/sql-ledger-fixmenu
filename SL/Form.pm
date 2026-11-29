@@ -2137,17 +2137,19 @@ sub format_date {
   } else {
     my $d = $date;
     $d =~ s/\D//g;
-    if ($d =~ /^(\d{4})(\d{2})(\d{2})$/) {
+    if ($d =~ /^(\d{4})(\d{2})(\d{2})$/ && $1 >= 1900 && $1 <= 2199 && $2 >= 1 && $2 <= 12 && $3 >= 1 && $3 <= 31) {
       ($yy, $mm, $dd) = ($1, $2, $3);
     } elsif ($d =~ /^(\d{2})(\d{2})(\d{4})$/) {
-      # Ambiguous 8-digit; fall back to configured format order
+      my ($a, $b, $y) = ($1, $2, $3);
       if ($dateformat =~ /^mm/) {
-        ($mm, $dd, $yy) = ($1, $2, $3);
+        ($mm, $dd, $yy) = ($a, $b, $y);
       } elsif ($dateformat =~ /^dd/) {
-        ($dd, $mm, $yy) = ($1, $2, $3);
+        ($dd, $mm, $yy) = ($a, $b, $y);
       } else {
         ($yy, $mm, $dd) = ($1, $2, $3);
       }
+    } elsif ($d =~ /^(\d{4})(\d{2})(\d{2})$/) {
+      ($yy, $mm, $dd) = ($1, $2, $3);
     } else {
       $date =~ /(....)(..)(..)/;
       ($yy, $mm, $dd) = ($1, $2, $3);

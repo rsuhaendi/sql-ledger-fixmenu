@@ -1317,9 +1317,8 @@ sub delete {
     }
     if ($form->{type} eq 'site') {
       PE->delete_site(\%myconfig, \%$form);
-      my $callback = $form->unescape($form->{callback});
-      $callback ||= "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
-      $form->redirect($locale->text('Site deleted!'), $callback);
+      $form->{callback} = "$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}";
+      $form->redirect($locale->text('Site deleted!'));
     }
   }
 

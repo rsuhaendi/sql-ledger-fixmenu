@@ -309,17 +309,15 @@ sub view {
 
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
 
-  my $period_start = fmt_ymd(period_start($r->{rdnum}));
-  my $period_end   = fmt_ymd(period_end($r->{rdnum}));
-  my $period_text  = "Periode $period_start s.d. $period_end";
+  my $period_start_num = period_start($r->{rdnum});
+  my $period_end_num   = period_end($r->{rdnum});
+  my $period_start = $form->format_date($myconfig{dateformat}, $period_start_num);
+  my $period_end   = $form->format_date($myconfig{dateformat}, $period_end_num);
+  my $period_text  = "Periode $period_start s/d $period_end";
 
   my $is_fisik_row = is_fisik($r->{accno});
-  my $book_label = $is_fisik_row
-    ? "$COMPARE_DESC s.d. $period_end"
-    : "$r->{accno} $r->{account_desc} (GL) s.d. $period_end";
-  my $actual_label = $is_fisik_row
-    ? $FISIK_DESC
-    : "Saldo Aktual $r->{accno} $r->{account_desc}";
+  my $book_label   = $is_fisik_row ? '1015 Kas Rupiah' : "$r->{accno} $r->{account_desc}";
+  my $actual_label = $is_fisik_row ? 'Kas Aktual' : "Saldo Aktual $r->{accno} $r->{account_desc}";
   my $header_subject = $is_fisik_row ? $FISIK_DESC : "$r->{accno} $r->{account_desc}";
 
   # Saldo pembukuan GL (informasi) untuk periode berjalan
@@ -372,7 +370,7 @@ sub view {
 
   my $balancing  = $tot_akhir - $outstanding_ap;
   my $ar_progress = ($ar_total > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_total) * 100) : "0.00%";
-  my $ar_omset_label = "Omset $period_start s.d. $period_end";
+  my $ar_omset_label = "Revenue";
 
   my $balance_rows_html = join("\n      ", map {
     my $i = $_ + 1;
@@ -404,6 +402,7 @@ sub view {
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
+    $qty_rows .= qq|<tr class=listsubtotal><td class=listsubtotal colspan=4 align=left><b>|.($is_koin ? 'uang koin' : 'uang kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
     $qty_rows .= qq|
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
@@ -435,22 +434,22 @@ sub view {
 </table>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-  <tr class=listheading><th class=listheading colspan=5 align=left>Saldo Pembukuan GL (informasi) - |.htmlescape($period_text).qq|</th></tr>
-  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Akun</th><th align=right style="color:#336666">Saldo Awal</th><th align=right style="color:#336666">Pemasukan</th><th align=right style="color:#336666">Pengeluaran</th><th align=right style="color:#336666">Saldo Akhir</th></tr>
+  <tr class=listheading><th class=listheading colspan=5 align=left>Saldo GL - |.htmlescape($period_text).qq|</th></tr>
+  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">account</th><th align=right style="color:#336666">opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
   $balance_rows_html
   <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
 </table>
 
-<p style="margin:2pt 0"><b>$cs_total pelanggan &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
+<p style="margin:2pt 0"><b>$cs_total Customers &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
 
 <table width=100% border=0 cellpadding=2 style="margin-bottom:6px">
-  <tr><th class=listtop colspan=8 align=left>Outstanding</th></tr>
+  <tr><th class=listtop colspan=8 align=left>Monitoring Summary</th></tr>
   <tr class=listheading>
     <th class=listheading align=center>Difference AR</th>
     <th class=listheading align=center>Difference AP</th>
     <th class=listheading align=center>|.htmlescape($ar_omset_label).qq|</th>
     <th class=listheading align=center>Outstanding AR</th>
-    <th class=listheading align=center>Total Paid</th>
+    <th class=listheading align=center>Paid</th>
     <th class=listheading align=center>Progress</th>
     <th class=listheading align=center>Outstanding AP</th>
     <th class=listheading align=center>Balancing</th>
@@ -476,19 +475,18 @@ sub view {
 <input type=hidden name=book_balance value="$book_live">
 
 <table width=100% border=0 cellpadding=2>
-  <tr><th class=listtop colspan=2 align=left>CashFlow - Hitungan Uang Fisik</th></tr>
   <tr><th align=right>Tanggal</th><td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($recondate_disp).qq|">|.&js_calendar("main", "recondate").qq|</td></tr>
   <tr><th align=right>|.htmlescape($book_label).qq|</th><td><b>|.&{$fmt}($book_live).qq|</b></td></tr>
-  <tr><th align=right>Kas Aktual (hitung fisik)</th><td><b><span id=actual_view>0.00</span></b></td></tr>
+  <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>0.00</span></b></td></tr>
   <tr><th align=right>Selisih</th><td><b><span id=selisih_view>0.00</span></b></td></tr>
   <tr><th align=right>Status</th><td><b><span id=status_view>|.htmlescape($status_live).qq|</span></b></td></tr>
+  <tr><th align=right>by</th><td>$input_by</td></tr>
   <tr><th align=right>Catatan</th><td><input name=note size=64 value="|.htmlescape($r->{note}).qq|"></td></tr>
-  <tr><th align=right>Input oleh</th><td>$input_by</td></tr>
 </table>
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup><col style="width:60%"><col style="width:13%"><col style="width:13%"><col style="width:14%"></colgroup>
-  <tr><th class=listtop colspan=4 align=left>Hitungan Fisik Uang - |.htmlescape($FISIK_DESC).qq|</th></tr>
+  <tr><th class=listtop colspan=4 align=left>Hitungan Fisik Uang - |.htmlescape($actual_label).qq|</th></tr>
   <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
   $qty_rows
   <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right>Subtotal Uang Koin</td><td class=listsubtotal align=right><b><span id=sub_koin_view>0.00</span></b></td></tr>

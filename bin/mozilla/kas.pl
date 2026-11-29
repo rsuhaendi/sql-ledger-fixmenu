@@ -388,27 +388,28 @@ sub view {
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.
   my %stored_amt = ();
+  my %stored_qty = ();
   if ($r->{id}) {
     $dbh = $form->dbconnect(\%myconfig);
-    my $sth = $dbh->prepare(qq|SELECT label, amount FROM cash_recon_denom WHERE recon_id = $id|);
+    my $sth = $dbh->prepare(qq|SELECT label, qty, amount FROM cash_recon_denom WHERE recon_id = $id|);
     $sth->execute;
     while (my $d = $sth->fetchrow_hashref) {
       $stored_amt{$d->{label}} = $d->{amount} || 0;
+      $stored_qty{$d->{label}} = $d->{qty} || 0;
     }
     $sth->finish;
     $dbh->disconnect;
   }
 
-  # Kolom Jumlah dan Hasil SELALU dikirim kosong. Ringkasan memakai data
-  # tersimpan, jadi halaman siap untuk hitungan berikutnya.
+  # Hanya kolom Jumlah yang dikosongkan. Kolom Hasil menampilkan jumlah
+  # tersimpan dan kolom Subtotal menampilkan nilai pecahan tersimpan.
   my $qty_rows = '';
   my $qty_attrs = ' onChange="hitung()" autocomplete="off"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty = '';
-    # Jumlah dan Hasil sengaja kosong; kolom Subtotal tetap menampilkan
-    # nilai pecahan yang tersimpan agar hasil hitungan lama tidak hilang.
+    my $hasil_init = defined($stored_qty{$label}) ? int($stored_qty{$label}) : '';
     my $amount_init = defined($stored_amt{$label})
       ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
       : '';
@@ -420,7 +421,7 @@ sub view {
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td><input name="qty_$i" class="inputright" size=8 value="$qty"$qty_attrs></td>
-          <td align=right><span id="qty_echo_$i">$qty</span></td>
+          <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
           <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
   }

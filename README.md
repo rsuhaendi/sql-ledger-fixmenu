@@ -55,7 +55,7 @@ Pilih salah satu:
 ### A. Fresh install (database baru)
 
 1. Buka: `http://SERVER/sql-ledger/admin.pl`
-2. Password admin: `qwerty123456`
+2. Password admin: `0d619b2a02ba76733b`
 3. Klik **Add Dataset**.
 4. Isi:
    - **Database**: nama dataset, mis. `db-baru`
@@ -105,7 +105,7 @@ APLIKASI
 
 LOGIN ADMINISTRASI
   URL            : http://SERVER/sql-ledger/admin.pl
-  Password       : qwerty123456
+  Password       : 0d619b2a02ba76733b
 
 POSTGRESQL ROLE
   Host           : localhost
@@ -114,8 +114,18 @@ POSTGRESQL ROLE
   Password       : bc02c45ea85fbfaed6e7b915
 ```
 
-- **Fresh install**: gunakan user dataset yang dibuat di langkah 5.
-- **Restore backup `db/ledger.dump` + `db/ledger.members`**: kredensial mengikuti backup yang direstore (cek file backup/internal Anda). Jangan asumsikan password default fresh install.
+- **Fresh install**: setelah membuat dataset/user di langkah 5, gunakan kredensial user yang Anda buat.
+- **Restore backup `db/ledger.dump` + `db/ledger.members`**: kredensial mengikuti `/root/sql.txt` / backup repo:
+
+```text
+LOGIN APLIKASI (dataset: ledger)
+  Username       : admin@ledger
+  Password       : 0635cb5b5bcbd4abd3ec5de3
+
+LOGIN ADMINISTRASI SQL-LEDGER
+  URL            : http://SERVER/sql-ledger/admin.pl
+  Password       : 0d619b2a02ba76733b
+```
 
 ## 7. Cron tagih otomatis ISP (opsional)
 

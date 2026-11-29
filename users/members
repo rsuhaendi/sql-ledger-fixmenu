@@ -1,0 +1,23 @@
+# SQL-Ledger members
+
+[root login]
+password=ropH66hPnipPM
+
+[admin@db-new]
+charset=UTF8
+company=VanajaNet
+dateformat=mm-dd-yy
+dbconnect=dbi:Pg:dbname=db-new;host=localhost;port=5432
+dbdriver=Pg
+dbhost=localhost
+dbname=db-new
+dboptions=set DateStyle to 'POSTGRES, US';set client_encoding to 'UTF8'
+dbpasswd=88F,P,F,T-65A.#5F8F9A960V93=B.3$U
+dbport=5432
+dbuser=sql-ledger
+name=Admin
+numberformat=1,000.00
+stylesheet=sql-ledger-buttons.css
+templates=db-new
+vclimit=1000
+

@@ -24,17 +24,6 @@ sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-le
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
-> Jika `/sql-ledger` sudah ada dan bukan repo yang benar, update dengan:
-> ```bash
-> cd /sql-ledger
-> sudo git config --global --add safe.directory /sql-ledger
-> sudo git fetch origin
-> sudo git reset --hard origin/fixmenu
-> sudo chown -R www-data:www-data /sql-ledger
-> sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
-> sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
-> ```
-
 ## 3. Konfigurasi Apache
 
 ```bash
@@ -87,7 +76,16 @@ Pilih salah satu jalur. Langkah 1–4 sama untuk keduanya.
 ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 ```
 
-> Jika file tidak ada, jalankan **Langkah 8 (Update)**, lalu cek ulang.
+> Jika file tidak ada, update repo lalu cek ulang:
+> ```bash
+> cd /sql-ledger
+> sudo git config --global --add safe.directory /sql-ledger
+> sudo git fetch origin
+> sudo git reset --hard origin/fixmenu
+> sudo chown -R www-data:www-data /sql-ledger
+> sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
+> sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+> ```
 
 2. Restore database:
 

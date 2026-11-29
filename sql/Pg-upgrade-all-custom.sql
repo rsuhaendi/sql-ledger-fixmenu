@@ -236,7 +236,7 @@ UPDATE partsvendor SET curr = 'IDR' WHERE curr = 'IRD';
 UPDATE exchangerate SET curr = 'IDR' WHERE curr = 'IRD';
 
 -- ---------------------------------------------------------------------------
--- Kas/Bank Aktual: tabel rekonsiliasi kas harian
+-- CashFlow: tabel rekonsiliasi kas harian
 -- ---------------------------------------------------------------------------
 CREATE SEQUENCE IF NOT EXISTS cash_recon_id_seq
     AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;

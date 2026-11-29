@@ -1,5 +1,5 @@
 #=====================================================================
-# SQL-Ledger - Kas/Bank Aktual (Rekonsiliasi Kas)
+# SQL-Ledger - CashFlow (Rekonsiliasi Kas)
 #
 # Membandingkan saldo pembukuan (GL SQL-Ledger, acc_trans approved)
 # dengan hitungan fisik uang per pecahan (kas) atau input saldo
@@ -165,7 +165,7 @@ sub account_dropdown {
 
 sub display {
 
-  $form->{title} = 'Kas/Bank Aktual - Rekonsiliasi';
+  $form->{title} = 'CashFlow - Rekonsiliasi';
 
   my $edit_id = int($form->{id} || 0);
   my $dbh = $form->dbconnect(\%myconfig);
@@ -227,7 +227,7 @@ sub display {
 <input type="hidden" name="login" value="|.htmlescape($form->{login}).qq|">
 
 <table width=100%>
-  <tr><th class=listtop>Kas/Bank Aktual - Rekonsiliasi</th></tr>
+  <tr><th class=listtop>CashFlow - Rekonsiliasi</th></tr>
   <tr height="5"></tr>
   <tr>
     <td>
@@ -340,7 +340,7 @@ sub display {
 <input type="hidden" name="recondate" value="|.htmlescape($form->{recondate}).qq|">
 
 <table width=100%>
-  <tr><th class=listtop>|.($edit_id ? "Kas/Bank Aktual - Edit Record #$edit_id" : "Kas/Bank Aktual").qq| - |.htmlescape($accno).qq| |.htmlescape($desc).qq| - |.htmlescape($form->{recondate}).qq|</th></tr>
+  <tr><th class=listtop>|.($edit_id ? "CashFlow - Edit Record #$edit_id" : "CashFlow").qq| - |.htmlescape($accno).qq| |.htmlescape($desc).qq| - |.htmlescape($form->{recondate}).qq|</th></tr>
   <tr height="5"></tr>
   <tr>
     <td>
@@ -387,7 +387,7 @@ function hitung() {
 
 sub save {
 
-  $form->{title} = 'Kas/Bank Aktual - Hasil';
+  $form->{title} = 'CashFlow - Hasil';
 
   my $accno = $form->{accno};
   my $is_cash = exists $CASH_ACCOUNTS{$accno};
@@ -523,7 +523,7 @@ sub save {
 
 sub history {
 
-  $form->{title} = 'Kas/Bank Aktual - Riwayat';
+  $form->{title} = 'CashFlow - Riwayat';
 
   my $dbh = $form->dbconnect(\%myconfig);
   my ($latest_id) = $dbh->selectrow_array(qq|SELECT max(id) FROM cash_recon|) || 0;
@@ -566,7 +566,7 @@ sub history {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>Kas/Bank Aktual - Riwayat (100 terakhir)</th></tr>
+  <tr><th class=listtop>CashFlow - Riwayat (100 terakhir)</th></tr>
   <tr height="5"></tr>
 </table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
@@ -593,7 +593,7 @@ sub history {
 
 sub view {
 
-  $form->{title} = 'Kas/Bank Aktual - Detail';
+  $form->{title} = 'CashFlow - Detail';
 
   my $id = int($form->{id} || 0);
   $form->error('ID tidak valid!') unless $id;
@@ -785,7 +785,7 @@ $denom_rows
 
 sub trace {
 
-  $form->{title} = 'Kas/Bank Aktual - Lacak Selisih (GL)';
+  $form->{title} = 'CashFlow - Lacak Selisih (GL)';
 
   my $id = int($form->{id} || 0);
   $form->error('ID tidak valid!') unless $id;
@@ -966,7 +966,7 @@ sub _overpay_underpay_section {
 
 sub overpay {
   my $type = lc($form->{type} || 'ar');
-  $form->{title} = 'Kas/Bank Aktual - Kelebihan Pembayaran';
+  $form->{title} = 'CashFlow - Kelebihan Pembayaran';
   my $dbh = $form->dbconnect(\%myconfig);
   my $body = '';
   if ($type eq 'all') {
@@ -990,7 +990,7 @@ sub overpay {
 
 sub underpay {
   my $type = lc($form->{type} || 'ar');
-  $form->{title} = 'Kas/Bank Aktual - Kekurangan Pembayaran';
+  $form->{title} = 'CashFlow - Kekurangan Pembayaran';
   my $dbh = $form->dbconnect(\%myconfig);
   my $body = '';
   if ($type eq 'all') {

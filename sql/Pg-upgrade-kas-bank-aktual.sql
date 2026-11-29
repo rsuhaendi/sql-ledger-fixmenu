@@ -1,4 +1,4 @@
--- Kas/Bank Aktual: tabel rekonsiliasi kas harian.
+-- CashFlow: tabel rekonsiliasi kas harian.
 -- Aman dijalankan berulang kali (IF NOT EXISTS).
 
 CREATE SEQUENCE IF NOT EXISTS cash_recon_id_seq

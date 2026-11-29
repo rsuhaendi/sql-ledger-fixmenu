@@ -1,7 +1,7 @@
 # SQL-Ledger ISP Fork
 
 > Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi untuk kebutuhan ISP (Internet Service Provider)** + template/config.  
-> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, manajemen status pelanggan (Aktif / Suspend), dan rekonsiliasi kas/bank aktual harian.  
+> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, manajemen status pelanggan (Aktif / Suspend), dan pencatatan cashflow harian.  
 > **Fresh install tetap bersih**: `users/members` default kosong (hanya `root login`).  
 > **Backup produksi** disediakan terpisah di folder `db/` (dump DB + backup members) untuk restore/migrasi, **tidak otomatis aktif** saat clone.
 
@@ -18,7 +18,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
-| **Kas/Bank Aktual** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (kas) atau input saldo aktual (bank); simpan riwayat dan lacak selisih ke GL |
+| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (kas) atau input saldo aktual (bank); simpan riwayat dan lacak selisih ke GL |
 
 ---
 
@@ -165,9 +165,9 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 > psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
 > ```
 
-## 9. Kas/Bank Aktual (Rekonsiliasi)
+## 9. CashFlow (Rekonsiliasi)
 
-Fitur rekonsiliasi kas harian tersedia di menu **Cash → Kas/Bank Aktual** (input) dan **Cash → Reports → Kas/Bank Aktual** (riwayat).
+Fitur rekonsiliasi kas harian tersedia di menu **Cash → CashFlow** (input) dan **Cash → Reports → CashFlow** (riwayat).
 
 ### Akun yang didukung
 
@@ -182,7 +182,7 @@ Fitur rekonsiliasi kas harian tersedia di menu **Cash → Kas/Bank Aktual** (inp
 
 ### Cara pakai
 
-1. Klik **Cash → Kas/Bank Aktual** di menu.
+1. Klik **Cash → CashFlow** di menu.
 2. Pilih akun dan tanggal, klik **Tampilkan**.
 3. Untuk akun **kas**: isi jumlah per pecahan uang → sistem menghitung total otomatis.
 4. Untuk akun **bank**: isi saldo aktual (dari rekening koran/aplikasi).
@@ -225,7 +225,7 @@ sudo systemctl restart apache2
 
 | Versi/Commit | Perubahan |
 |---|---|
-| *(terbaru)* | **Fitur:** Kas/Bank Aktual — rekonsiliasi kas harian, hitung fisik uang per pecahan, lacak selisih GL, overpay/underpay; menu Cash |
+| *(terbaru)* | **Fitur:** CashFlow — rekonsiliasi kas harian, hitung fisik uang per pecahan, lacak selisih GL, overpay/underpay; menu Cash |
 | sebelumnya | **Bug fix:** tombol di list customer/vendor/hr/ic tidak muncul (foreach %button); **Fitur:** Status ISP dropdown Aktif/Suspend, filter search, cron skip Suspend |
 | lebih lama | Komisi salesperson, export CSV, filter PPN, field koordinat GPS |
 | awal | Fork SQL-Ledger vanilla: field ISP, paket internet, tagih otomatis |

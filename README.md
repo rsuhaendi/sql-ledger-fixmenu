@@ -171,7 +171,7 @@ CashFlow adalah **satu halaman saja**. Klik **Cash → CashFlow** langsung masuk
 
 Halaman tunggal ini berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali.
 
-Baris tombol mengikuti tampilan referensi: **Edit Uang Fisik**, **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**. Semua aksi masih terjadi **di halaman yang sama** (panel tersembunyi / `window.print`), kecuali Tambah Penerimaan/Pengeluaran yang membuka form AR/AP bawaan SQL-Ledger.
+Baris tombol mengikuti tampilan referensi: **Edit Uang Fisik**, **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**. Semua aksi masih terjadi **di halaman yang sama** (panel tersembunyi / `window.print`). **Tambah Penerimaan** membuka menu **Cash → Receipts** (`cp.pl?action=payments&type=receipt`); **Tambah Pengeluaran** masih membuka form AP bawaan.
 
 ### Konsep: Kas Aktual bukan akun GL
 

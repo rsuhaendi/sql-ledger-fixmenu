@@ -537,7 +537,7 @@ sub view {
   my $btn_hist   = qq|<input class=submit type=button value="History" onClick="togglePanel('history_panel')">|;
   my $btn_over   = qq|<input class=submit type=button value="Lacak Kelebihan Pembayaran" onClick="togglePanel('over_panel')">|;
   my $btn_under  = qq|<input class=submit type=button value="Lacak Kekurangan Bayar" onClick="togglePanel('under_panel')">|;
-  my $btn_receive= qq|<a href="ar.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
+  my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Pengeluaran"></a>|;
   my $panels = qq|
 <div id=trace_panel style="display:none"><table width=100%><tr><th class=listtop>Lacak Selisih - $COMPARE_DESC</th></tr></table>

@@ -140,6 +140,16 @@ sub create_links {
         }
       }
     }
+  } elsif ($form->{db} eq 'customer' && $form->{package_part_id}) {
+    # Saat update/postback (all_package tidak selalu ter-load), paksa dari DB.
+    my ($pkg_price, $pkg_desc) = $form->dbconnect(\%myconfig)->selectrow_array(
+      qq|SELECT sellprice, description FROM parts WHERE id = ?|,
+      undef, $form->{package_part_id});
+    $form->{monthly_fee} = $form->format_amount(\%myconfig, $pkg_price, 2) if defined $pkg_price;
+    if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)/) {
+      my $n = $1; $n =~ s/,/./g;
+      $form->{bandwidth} = $n;
+    }
   }
   
   if (@{ $form->{all_language} }) {

@@ -190,7 +190,7 @@ while (my $row = $sth->fetchrow_hashref) {
     : "$cycle_start s/d $cycle_end";
 
   $one->{period} = $period;
-  $one->{notes} = "Tagihan otomatis paket internet periode $period";
+  $one->{notes} = "";
   $one->{intnotes} = "Dibuat oleh generate-invoice-cron.pl";
   $one->{description} = $row->{part_description};
 

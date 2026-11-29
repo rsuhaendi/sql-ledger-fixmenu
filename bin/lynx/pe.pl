@@ -1347,7 +1347,8 @@ sub delete {
 <input type=hidden name=type value="site">
 <input type=hidden name=delete_confirmed value="1">
 <input type=hidden name=callback value="$form->{script}?action=site_report&path=$form->{path}&login=$form->{login}&js=$form->{js}">
-<input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
+<input type=hidden name=action value="delete">
+<input type=submit class=submit value="|.$locale->text('Yes').qq|">
 </form>
 </body>
 </html>

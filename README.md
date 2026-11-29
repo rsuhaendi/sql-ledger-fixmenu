@@ -60,17 +60,13 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
    - **Encoding**: `UTF8` / `UNICODE`
 5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
 
-## 6. Login aplikasi
+## 6. Login
 
 ```text
 APLIKASI
   URL login      : http://SERVER/sql-ledger/login.pl
   URL admin      : http://SERVER/sql-ledger/admin.pl
   Path instalasi : /sql-ledger
-
-LOGIN APLIKASI (dataset bawaan repo: db-new)
-  Username       : admin@db-new
-  Password       : 0635cb5b5bcbd4abd3ec5de3
 
 LOGIN ADMINISTRASI (kelola dataset / user / password)
   URL            : http://SERVER/sql-ledger/admin.pl
@@ -79,26 +75,13 @@ LOGIN ADMINISTRASI (kelola dataset / user / password)
 POSTGRESQL
   Host           : localhost
   Port           : 5432
-  Database       : db-new
   Role / user    : sql-ledger
   Password       : bc02c45ea85fbfaed6e7b915
 ```
 
-> Jika Anda membuat dataset baru lewat `admin.pl`, gunakan user/password dataset yang Anda buat. Dataset `db-new` bawaan repo hanya bisa dipakai jika database `db-new` sudah ada dan berisi data/schema yang sesuai.
+Untuk login aplikasi, gunakan user dataset yang Anda buat di langkah 5.
 
-## 7. Jika ingin pakai dataset db-new bawaan repo
-
-Repo ini sudah punya config user `admin@db-new`. Tapi database PostgreSQL-nya **tidak ikut di git**. Pilih salah satu:
-
-**A. Punya backup/dump:**
-```bash
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
-sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /path/backup.dump
-```
-
-**B. Fresh dataset baru:** lewati langkah ini, buat dataset lewat `admin.pl` (langkah 5).
-
-## 8. Cron tagih otomatis ISP (opsional)
+## 7. Cron tagih otomatis ISP (opsional)
 
 ```bash
 cd /sql-ledger && perl bin/generate-invoice-cron.pl --dry-run
@@ -110,7 +93,7 @@ Crontab harian jam 00:00:
 0 0 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
-## 9. Update
+## 8. Update
 
 ```bash
 cd /sql-ledger

@@ -77,9 +77,6 @@ Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledge
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
-```
-
-```bash
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
 ```
 

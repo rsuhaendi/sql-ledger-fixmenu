@@ -155,6 +155,18 @@
         </tr>
         <%end number%>
 
+        <%if billing_type%>
+        <tr>
+          <td colspan=9><b>Jenis Pembayaran:</b> <%billing_type%></td>
+        </tr>
+        <%end billing_type%>
+
+        <%if period%>
+        <tr>
+          <td colspan=9><b>Periode:</b> <%period%></td>
+        </tr>
+        <%end period%>
+
         <tr>
           <td colspan=9><hr noshade></td>
         </tr>
@@ -269,7 +281,7 @@
     <td>&nbsp;</td>
 
     <th>
-    Thank you for your valued business!
+    Terima kasih telah berlangganan layanan internet kami!
     </th>
   </tr>
 
@@ -279,9 +291,10 @@
     <td>
       <table width=100%>
         <tr valign=top>
-          <td width=60%><font size=-3>
-          Payment due by <%duedate%>.
-          Items returned are subject to a 10% restocking charge. A return authorization must be obtained from <%company%> before goods are returned. Returns must be shipped prepaid and properly insured. <%company%> will not be responsible for damages during transit.
+          <td width=60%><font size=-2>
+          Mohon lakukan pembayaran sebelum tanggal jatuh tempo (<%duedate%>) agar layanan internet tetap aktif tanpa gangguan.
+          Keterlambatan pembayaran setelah jatuh tempo dapat mengakibatkan isolasi/penangguhan layanan sementara.
+          Bukti transfer/pembayaran dapat dikirimkan ke kontak Admin kami beserta nomor pelanggan atau nomor invoice.
           </font>
           </td>
 

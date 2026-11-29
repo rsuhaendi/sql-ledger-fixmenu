@@ -313,18 +313,21 @@ sub select_option {
   my @opt = split /\r?\n/, $self->unescape($list);
   my $var;
   
+  my $sel = $self->quote($selected);
+  my $sel_id = $sel; $sel_id =~ s/--.*//g;
   for (@opt) {
     $var = $_ = $self->quote($_);
     if ($rev) {
       $_ =~ s/--.*//g;
       $var =~ s/.*--//g;
     }
+    my $id = $_; $id =~ s/--.*//g;
     if ($removeid) {
       $var =~ s/--.*//g;
     }
     
     $str .= qq|<option value="$_"|;
-    $str .= qq| selected| if (($_ ne "") && ($_ eq $self->quote($selected)));
+    $str .= qq| selected| if (($_ ne "") && ($_ eq $sel || (($removeid || $rev) && $id eq $sel_id && $sel ne "")));
     $str .= qq|>$var\n|;
   }
 

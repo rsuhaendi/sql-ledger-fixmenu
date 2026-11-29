@@ -1968,18 +1968,22 @@ sub datetonum {
     if ($date =~ /^(\d{4})\D(\d{1,2})\D(\d{1,2})$/) {
       ($yy, $mm, $dd) = ($1, $2, $3);
     } elsif ($date =~ /^\d{8}$/) {
-      # bare 8 digits - could be YYYYMMDD or a configured 8-digit format
       my $df = $myconfig->{dateformat} || '';
-      if ($df =~ /^(mm|dd)/ && $df !~ /yyyy/) {
-        # configured as 8-digit short-year format, parse accordingly
-        if ($df =~ /^mm/) {
-          ($mm, $dd, $yy) = unpack("A2A2A4", $date);
-        } else {
-          ($dd, $mm, $yy) = unpack("A2A2A4", $date);
-        }
+      my ($y, $m, $d) = $date =~ /^(\d{4})(\d{2})(\d{2})$/;
+      # Prefer valid YYYYMMDD (internal/DB format) to avoid misreading
+      # DB dates like 20261102 as mmddyyyy when config is mm-dd-yy.
+      if ($y >= 1900 && $y <= 2199 && $m >= 1 && $m <= 12 && $d >= 1 && $d <= 31) {
+        ($yy, $mm, $dd) = ($y, $m, $d);
+      } elsif ($df =~ /^mmddyyyy$/i) {
+        ($mm, $dd, $yy) = unpack("A2A2A4", $date);
+      } elsif ($df =~ /^ddmmyyyy$/i) {
+        ($dd, $mm, $yy) = unpack("A2A2A4", $date);
+      } elsif ($df =~ /^mm/ && $df !~ /yyyy/) {
+        ($mm, $dd, $yy) = unpack("A2A2A4", $date);
+      } elsif ($df =~ /^dd/ && $df !~ /yyyy/) {
+        ($dd, $mm, $yy) = unpack("A2A2A4", $date);
       } else {
-        $date =~ /(....)(..)(..)/;
-        ($yy, $mm, $dd) = ($1, $2, $3);
+        ($yy, $mm, $dd) = ($y, $m, $d);
       }
     } elsif ($date =~ /\D/) {
       my @p = split /\D/, $date;

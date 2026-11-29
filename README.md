@@ -18,7 +18,7 @@
 | **Komisi salesperson** | Komisi otomatis per invoice, potongan, laporan & pembayaran |
 | **Filter & export** | Filter customer per status ISP, billing type, PPN; export CSV |
 | **No. KTP** | Field KTP terpisah dari Title pada data kontak |
-| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (**Kas Aktual**, dibandingkan ke GL 1015) atau input saldo aktual bank; simpan riwayat dan lacak selisih ke GL |
+| **CashFlow** | Rekonsiliasi kas harian: hitung fisik uang per pecahan (**Kas Aktual**, dibandingkan ke GL 1015); simpan riwayat dan lacak selisih ke GL |
 
 ---
 
@@ -177,22 +177,19 @@ Akun **1010–1015** adalah akun **pembukuan GL**. CashFlow menambahkan entitas 
 
 | Entitas / Akun | Nama | Peran di CashFlow |
 |---|---|---|
-| *(bukan akun)* | **Kas Aktual (hitung fisik)** | Input uang fisik per pecahan; dibandingkan ke GL 1015 |
-| 1015 | Kas Rupiah | **Pembanding GL** (saldo pembukuan), bukan form input kas fisik |
-| 1010 | Bank BCA | Input saldo aktual manual |
-| 1011 | Bank Mandiri | Input saldo aktual manual |
-| 1012 | a/c DANA | Input saldo aktual manual |
-| 1013 | Kas Umar | Akun GL — **tidak dipakai** di CashFlow |
-| 1014 | Kas B'Opi | Akun GL — **tidak dipakai** di CashFlow |
+| *(bukan akun)* | **Kas Aktual (hitung fisik)** | **Satu-satunya input**: uang fisik per pecahan; dibandingkan ke GL 1015 |
+| 1015 | Kas Rupiah | **Pembanding GL** (saldo pembukuan) |
+| 1010–1014 | Bank BCA, Bank Mandiri, a/c DANA, Kas Umar, Kas B'Opi | Akun pembukuan GL — **tidak ada input di CashFlow**; hanya tampil sebagai informasi saldo |
+
+Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu alur: **Kas Aktual vs 1015**.
 
 ### Cara pakai
 
 1. Klik **Cash → CashFlow** di menu → langsung masuk halaman Detail.
 2. Klik **Input Baru** → form langsung menuju hitungan **Kas Aktual (hitung fisik)**; isi tanggal dan jumlah per pecahan uang.
 3. Sistem menghitung total uang fisik otomatis dan membandingkannya dengan **1015 Kas Rupiah (saldo GL)**.
-4. Untuk bank, klik **Input Bank (1010–1012)** di halaman Detail, lalu isi saldo aktual manual (rekening koran/aplikasi).
-5. Klik **Simpan Rekonsiliasi** → sistem menampilkan **OK** atau **SELISIH**, lalu kembali ke halaman Detail.
-6. Dari halaman Detail, bisa:
+4. Klik **Simpan Rekonsiliasi** → sistem menampilkan **OK** atau **SELISIH**, lalu kembali ke halaman Detail.
+5. Dari halaman Detail, bisa:
    - **Print** — halaman cetak/rekonsiliasi rapi (template `templates/ledger/reconciliation.html`)
    - **Lacak Selisih** — lihat jurnal GL per transaksi periode berjalan
    - **Lacak Kelebihan Pembayaran** — invoice yang sudah dibayar lebih

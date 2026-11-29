@@ -27,14 +27,8 @@ my $FISIK_DESC    = 'Kas Aktual (hitung fisik)';
 my $COMPARE_ACCNO = '1015';
 my $COMPARE_DESC  = '1015 Kas Rupiah (saldo GL)';
 
-# Akun bank yang masih bisa input saldo aktual manual.
-# 1013 Kas Umar / 1014 Kas B'Opi sengaja tidak dipakai di CashFlow.
-my %INPUT_ACCOUNTS = (
-  '1010' => 'Bank BCA',
-  '1011' => 'Bank Mandiri',
-  '1012' => 'a/c DANA',
-);
-my @ALL_ACCOUNTS = ($FISIK_ACCNO, sort keys %INPUT_ACCOUNTS);
+# CashFlow HANYA satu alur: hitung uang fisik Kas Aktual vs GL 1015.
+# Tidak ada pilihan akun/bank di sini (1010-1015 tetap akun pembukuan GL).
 
 sub is_fisik {
   my ($accno) = @_;
@@ -164,19 +158,6 @@ sub period_balance {
   return $dbh->selectrow_hashref($query);
 }
 
-sub account_dropdown {
-  my ($selected) = @_;
-  my $out = "\n";
-  for my $accno (@ALL_ACCOUNTS) {
-    my $desc  = is_fisik($accno) ? $FISIK_DESC : $INPUT_ACCOUNTS{$accno};
-    my $label = is_fisik($accno) ? $FISIK_DESC : "$accno - $desc";
-    my $sel = ($selected && $selected eq $accno) ? ' selected' : '';
-    $out .= qq|<option value="$accno"$sel>$label</option>\n|;
-  }
-  return $out;
-}
-
-
 sub display {
 
   $form->{title} = 'CashFlow - Rekonsiliasi';
@@ -185,7 +166,7 @@ sub display {
   my $dbh = $form->dbconnect(\%myconfig);
 
   # diklik tanpa parameter -> langsung ke halaman Detail (record terakhir,
-  # atau tampilan live 1015 bila belum ada data).
+  # atau tampilan live Kas Aktual vs 1015 bila belum ada data).
   # input=1 dipakai tombol "Input Baru" agar tidak di-redirect lagi.
   if (!$form->{accno} && !$edit_id && !$form->{input}) {
     $dbh->disconnect;
@@ -217,6 +198,9 @@ sub display {
     }
   }
 
+  # Satu-satunya alur input: Kas Aktual. Tidak ada dropdown akun/bank.
+  $form->{accno} = $FISIK_ACCNO unless is_fisik($form->{accno});
+
   $form->{recondate} = $form->current_date(\%myconfig) unless $form->{recondate};
 
   my $date_num = $form->datetonum(\%myconfig, $form->{recondate});
@@ -228,58 +212,10 @@ sub display {
   $form->header;
   &calendar;
 
-  if (!$form->{accno}) {
-    # langkah 1: pilih akun + tanggal
-    my $options = account_dropdown('');
-    print qq|
-<body onLoad="main.recondate.focus()">
-<form method="post" name="main" action=$form->{script}>
-<input type="hidden" name="action" value="display">
-<input type="hidden" name="path" value="|.htmlescape($form->{path}).qq|">
-<input type="hidden" name="login" value="|.htmlescape($form->{login}).qq|">
-
-<table width=100%>
-  <tr><th class=listtop>CashFlow - Rekonsiliasi</th></tr>
-  <tr height="5"></tr>
-  <tr>
-    <td>
-      <table>
-        <tr valign=top>
-          <th align=right nowrap>Akun</th>
-          <td><select name=accno>$options</select></td>
-        </tr>
-        <tr valign=top>
-          <th align=right nowrap>Tanggal</th>
-          <td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{recondate}).qq|">|.&js_calendar("main", "recondate").qq|</td>
-        </tr>
-        <tr valign=top>
-          <th align=right nowrap>Catatan</th>
-          <td><input name=note size=48></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
-<p>
-<input class=submit type="submit" value="Tampilkan">
-</form>
-<p><a href="$form->{script}?action=history&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|">Riwayat Rekonsiliasi</a>
-</body>
-</html>
-|;
-    $dbh->disconnect;
-    return;
-  }
-
-  # langkah 2: form hitung
-  my $accno = $form->{accno};
-  my $is_cash = is_fisik($accno);
-  my $desc = $is_cash ? $FISIK_DESC : ($INPUT_ACCOUNTS{$accno} || '');
-  if (!$desc) {
-    $dbh->disconnect;
-    $form->error('Akun tidak valid: '.htmlescape($accno));
-  }
-
+  # form hitung Kas Aktual (satu-satunya alur CashFlow)
+  my $accno = $FISIK_ACCNO;
+  my $is_cash = 1;
+  my $desc = $FISIK_DESC;
   my $cmp = compare_accno($accno);
   my $book = book_balance($dbh, $cmp, $date_sql);
   my $chart_id = $dbh->selectrow_array(
@@ -328,16 +264,6 @@ sub display {
         <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
         $count_rows
       </table>|;
-  } else {
-    $count_rows = qq|
-      <table width=100% cellpadding=4 cellspacing=0 style="table-layout:fixed">
-        <colgroup><col style="width:55%"><col style="width:45%"></colgroup>
-        <tr><th class=listtop colspan=2 align=left>Saldo Aktual - |.htmlescape("$accno - $desc").qq|</th></tr>
-        <tr>
-          <th align=right nowrap>Saldo aktual (rekening koran / fisik)</th>
-          <td><input name="actual_manual" class="inputright" size=16 value=""></td>
-        </tr>
-      </table>|;
   }
 
   print qq|
@@ -354,7 +280,7 @@ sub display {
 <input type="hidden" name="recondate" value="|.htmlescape($form->{recondate}).qq|">
 
 <table width=100%>
-  <tr><th class=listtop>|.($edit_id ? "CashFlow - Edit Record #$edit_id" : "CashFlow").qq| - |.htmlescape($accno).qq| |.htmlescape($desc).qq| - |.htmlescape($form->{recondate}).qq|</th></tr>
+  <tr><th class=listtop>|.($edit_id ? "CashFlow - Edit Record #$edit_id" : "CashFlow - Kas Aktual (hitung fisik)").qq| - |.htmlescape($desc).qq| - |.htmlescape($form->{recondate}).qq|</th></tr>
   <tr height="5"></tr>
   <tr>
     <td>
@@ -403,10 +329,10 @@ sub save {
 
   $form->{title} = 'CashFlow - Hasil';
 
-  my $accno = $form->{accno};
-  my $is_cash = is_fisik($accno);
-  my $desc = $is_cash ? $FISIK_DESC : ($INPUT_ACCOUNTS{$accno} || '');
-  $form->error('Akun tidak valid!') unless $desc;
+  $form->error('Akun tidak valid!') unless is_fisik($form->{accno});
+  my $accno = $FISIK_ACCNO;
+  my $is_cash = 1;
+  my $desc = $FISIK_DESC;
   my $cmp = compare_accno($accno);
 
   my $date_num = $form->datetonum(\%myconfig, $form->{recondate});
@@ -430,8 +356,6 @@ sub save {
         $actual += $qty * $denom;
         push @denom_rows, [$label, $denom, $qty, $qty * $denom];
       }
-    } else {
-      $actual = $form->parse_amount(\%myconfig, $form->{actual_manual}) || 0;
     }
 
     my $book = book_balance($dbh, $cmp, $date_sql);
@@ -473,8 +397,6 @@ sub save {
       $actual += $qty * $denom;
       push @denom_rows, [$label, $denom, $qty, $qty * $denom];
     }
-  } else {
-    $actual = $form->parse_amount(\%myconfig, $form->{actual_manual}) || 0;
   }
 
   my $book = book_balance($dbh, $cmp, $date_sql);
@@ -670,7 +592,7 @@ sub view {
     : "Saldo Aktual $r->{accno} $r->{account_desc}";
   my $header_subject = $is_fisik_row ? $FISIK_DESC : "$r->{accno} $r->{account_desc}";
 
-  # Saldo aktual GL semua akun kas/bank untuk periode berjalan
+  # Saldo pembukuan GL (informasi) untuk periode berjalan
   my @VIEW_ACCOUNTS = (
     { accno => '1010', label => 'Bank BCA' },
     { accno => '1011', label => 'Bank Mandiri' },
@@ -809,7 +731,7 @@ sub view {
 </table>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-  <tr class=listheading><th class=listheading colspan=5 align=left>Saldo Aktual (GL) - |.htmlescape($period_text).qq|</th></tr>
+  <tr class=listheading><th class=listheading colspan=5 align=left>Saldo Pembukuan GL (informasi) - |.htmlescape($period_text).qq|</th></tr>
   <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Akun</th><th align=right style="color:#336666">Saldo Awal</th><th align=right style="color:#336666">Pemasukan</th><th align=right style="color:#336666">Pengeluaran</th><th align=right style="color:#336666">Saldo Akhir</th></tr>
   $balance_rows_html
   <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
@@ -856,7 +778,6 @@ $denom_rows
 <p>
 $edit_btn
 $new_btn
-<a href="$form->{script}?action=display&input=1&path=$p&login=$lg"><input class=submit type="button" value="Input Bank (1010-1012)"></a>
 $trace_btn
 $print_btn
 <a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type="button" value="Riwayat"></a>
@@ -1027,7 +948,7 @@ sub print {
   my $period_end   = fmt_ymd(period_end($r->{rdnum}));
   my $period_text  = "Periode $period_start s.d. $period_end";
 
-  # Sama dengan kotak Saldo Aktual (GL) di halaman Detail.
+  # Sama dengan kotak Saldo Pembukuan GL (informasi) di halaman Detail.
   my @PRINT_ACCOUNTS = (
     { accno => '1010', label => 'Bank BCA' },
     { accno => '1011', label => 'Bank Mandiri' },

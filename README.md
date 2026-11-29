@@ -1,8 +1,8 @@
-# SQL-Ledger (fixmenu) - Instalasi
+# SQL-Ledger (fixmenu) - Instalasi Fresh
 
-> Repo ini sudah menyertakan config, user, dan template. Berisi kredensial lokal; jangan jadikan publik kalau tidak perlu.
+> Repo ini menyertakan config, user, dan template. Berisi kredensial lokal; jangan jadikan repo publik kalau tidak perlu.
 
-## 1. Install
+## 1. Install paket
 
 ```bash
 sudo apt-get update
@@ -11,49 +11,69 @@ sudo apt-get install -y apache2 postgresql postgresql-contrib \
   texlive-latex-base texlive-latex-extra texlive-fonts-recommended
 
 sudo a2enmod cgi
-sudo systemctl restart apache2
+sudo systemctl enable --now apache2 postgresql
+```
 
+## 2. Clone repo
+
+```bash
 sudo git clone --branch fixmenu https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+```
 
+## 3. Konfigurasi Apache
+
+```bash
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
-sudo a2enconf sql-ledger || true
+sudo a2enconf sql-ledger
 sudo systemctl reload apache2
 ```
 
-## 2. Database
+Cek: `http://SERVER/sql-ledger/admin.pl` harus bisa dibuka.
+
+## 4. Siapkan PostgreSQL
+
+Buat role database untuk SQL-Ledger. Role ini harus punya hak **CREATEDB** agar bisa membuat dataset dari `admin.pl`:
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN PASSWORD 'bc02c45ea85fbfaed6e7b915';"
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
+sudo -u postgres psql -c "CREATE ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 ```
 
-**Punya backup data:**
+Jika role sudah ada:
+
 ```bash
-sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /path/backup.dump
+sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD 'bc02c45ea85fbfaed6e7b915';"
 ```
 
-**DB baru kosong:** buat schema SQL-Ledger standar, lalu buka aplikasi (migrasi custom akan menyesuaikan). Jika perlu, jalankan SQL di folder `sql/`.
+## 5. Buat dataset lewat admin.pl (fresh install)
 
-## 3. Informasi Login & Akses
+1. Buka: `http://SERVER/sql-ledger/admin.pl`
+2. Password admin: `qwerty123456`
+3. Klik **Add Dataset** / **Create Dataset**.
+4. Isi:
+   - **Database**: nama dataset, mis. `db-new`
+   - **Host**: `localhost`
+   - **Port**: `5432`
+   - **User**: `sql-ledger`
+   - **Password**: `bc02c45ea85fbfaed6e7b915`
+   - **Templates**: `db-new` (atau sesuai kebutuhan)
+   - **Chart of Accounts**: pilih chart yang sesuai
+   - **Encoding**: `UTF8` / `UNICODE`
+5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
+
+## 6. Login aplikasi
 
 ```text
-SQL-Ledger - instalasi
-
 APLIKASI
   URL login      : http://SERVER/sql-ledger/login.pl
   URL admin      : http://SERVER/sql-ledger/admin.pl
   Path instalasi : /sql-ledger
-  Konfigurasi    : /sql-ledger/sql-ledger.conf
-  Apache conf    : /etc/apache2/conf-available/sql-ledger.conf
 
-LOGIN APLIKASI (dataset: db-new)
+LOGIN APLIKASI (dataset bawaan repo: db-new)
   Username       : admin@db-new
   Password       : 0635cb5b5bcbd4abd3ec5de3
-  Nama           : Admin
-  Perusahaan     : VanajaNet
 
 LOGIN ADMINISTRASI (kelola dataset / user / password)
   URL            : http://SERVER/sql-ledger/admin.pl
@@ -65,15 +85,23 @@ POSTGRESQL
   Database       : db-new
   Role / user    : sql-ledger
   Password       : bc02c45ea85fbfaed6e7b915
-
-LAYANAN
-  apache2        : aktif
-  postgresql     : aktif
-
-Catatan: setelah update file UI/template/script, tekan Ctrl+F5 di browser.
 ```
 
-## 4. Cron tagih otomatis ISP (opsional)
+> Jika Anda membuat dataset baru lewat `admin.pl`, gunakan user/password dataset yang Anda buat. Dataset `db-new` bawaan repo hanya bisa dipakai jika database `db-new` sudah ada dan berisi data/schema yang sesuai.
+
+## 7. Jika ingin pakai dataset db-new bawaan repo
+
+Repo ini sudah punya config user `admin@db-new`. Tapi database PostgreSQL-nya **tidak ikut di git**. Pilih salah satu:
+
+**A. Punya backup/dump:**
+```bash
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 db-new
+sudo -u postgres pg_restore -d db-new --no-owner --role="sql-ledger" /path/backup.dump
+```
+
+**B. Fresh dataset baru:** lewati langkah ini, buat dataset lewat `admin.pl` (langkah 5).
+
+## 8. Cron tagih otomatis ISP (opsional)
 
 ```bash
 cd /sql-ledger && perl bin/generate-invoice-cron.pl --dry-run
@@ -85,7 +113,7 @@ Crontab harian jam 00:00:
 0 0 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
-## 5. Update
+## 9. Update
 
 ```bash
 cd /sql-ledger
@@ -96,4 +124,4 @@ sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 sudo systemctl reload apache2
 ```
 
-Lalu tekan **Ctrl+F5**.
+Setelah update file UI/template/script, tekan **Ctrl+F5**.

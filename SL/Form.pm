@@ -1962,31 +1962,53 @@ sub datetonum {
   my ($self, $myconfig, $date) = @_;
 
   my ($mm, $dd, $yy);
-  
-  if ($date && $date =~ /\D/) {
 
-    if ($myconfig->{dateformat} =~ /^yy/) {
-      ($yy, $mm, $dd) = split /\D/, $date;
-    }
-    if ($myconfig->{dateformat} =~ /^mm/) {
-      ($mm, $dd, $yy) = split /\D/, $date;
-    }
-    if ($myconfig->{dateformat} =~ /^dd/) {
-      ($dd, $mm, $yy) = split /\D/, $date;
-    }
-    
-    $dd *= 1;
-    $mm *= 1;
-    $yy += 2000 if length $yy == 2;
+  if ($date) {
+    # ISO with separators: YYYY-MM-DD or YYYY/MM/DD
+    if ($date =~ /^(\d{4})\D(\d{1,2})\D(\d{1,2})$/) {
+      ($yy, $mm, $dd) = ($1, $2, $3);
+    } elsif ($date =~ /^\d{8}$/) {
+      # bare 8 digits - could be YYYYMMDD or a configured 8-digit format
+      my $df = $myconfig->{dateformat} || '';
+      if ($df =~ /^(mm|dd)/ && $df !~ /yyyy/) {
+        # configured as 8-digit short-year format, parse accordingly
+        if ($df =~ /^mm/) {
+          ($mm, $dd, $yy) = unpack("A2A2A4", $date);
+        } else {
+          ($dd, $mm, $yy) = unpack("A2A2A4", $date);
+        }
+      } else {
+        $date =~ /(....)(..)(..)/;
+        ($yy, $mm, $dd) = ($1, $2, $3);
+      }
+    } elsif ($date =~ /\D/) {
+      my @p = split /\D/, $date;
+      if ($myconfig->{dateformat} =~ /^yy/) {
+        ($yy, $mm, $dd) = @p;
+      } elsif ($myconfig->{dateformat} =~ /^mm/) {
+        ($mm, $dd, $yy) = @p;
+      } elsif ($myconfig->{dateformat} =~ /^dd/) {
+        ($dd, $mm, $yy) = @p;
+      }
 
-    $dd = substr("0$dd", -2);
-    $mm = substr("0$mm", -2);
-    
-    $date = "$yy$mm$dd";
+      # If parsed month is impossible, try alternate interpretation
+      # (handles config/actual format mismatch, e.g. dd-mm-yyyy entered as mm-dd-yy)
+      if ($mm && $mm > 12 && $dd && $dd <= 12) {
+        ($mm, $dd) = ($dd, $mm);
+      }
+    }
+
+    if (defined $yy) {
+      $dd *= 1; $mm *= 1; $yy *= 1;
+      $yy += 2000 if $yy < 100;
+      $dd = substr("0$dd", -2);
+      $mm = substr("0$mm", -2);
+      $date = sprintf("%04d%02d%02d", $yy, $mm, $dd);
+    }
   }
 
   $date;
-  
+
 }
 
 

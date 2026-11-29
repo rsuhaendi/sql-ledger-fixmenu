@@ -73,9 +73,19 @@ Pilih salah satu:
 
 Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledger).
 
-1. Pastikan file backup ada (jika tidak ada, repo belum lengkap / belum pull terbaru):
+1. Pastikan file backup ada:
 
 ```bash
+ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
+```
+
+Jika file tidak ada, update repo ke versi terbaru lalu cek ulang:
+
+```bash
+cd /sql-ledger
+sudo git config --global --add safe.directory /sql-ledger
+sudo git fetch origin
+sudo git reset --hard origin/fixmenu
 ls /sql-ledger/db/ledger.dump /sql-ledger/db/ledger.members
 ```
 

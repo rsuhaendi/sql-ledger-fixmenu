@@ -50,75 +50,66 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
 
 ## 5. Siapkan dataset
 
-Pilih salah satu:
-
 ### A. Fresh install (database baru)
 
-1. Buka: `http://SERVER/sql-ledger/admin.pl`
-2. Password admin: `0d619b2a02ba76733b`
-3. Klik **Add Dataset**.
-4. Isi:
-   - **Database**: nama dataset, mis. `db-baru`
-   - **Host**: `localhost`
-   - **Port**: `5432`
-   - **User**: `sql-ledger`
-   - **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Templates**: pilih template
-   - **Chart of Accounts**: pilih chart yang sesuai
-   - **Encoding**: `UTF8` / `UNICODE`
-5. Simpan. SQL-Ledger akan membuat database dan mengisi schema awal.
-6. Buat user login untuk dataset tersebut lewat `admin.pl` (**Add User**).
+1. Buka `http://SERVER/sql-ledger/admin.pl` (password `0d619b2a02ba76733b`).
+2. Klik **Add Dataset**, isi koneksi DB (`localhost:5432`, user `sql-ledger`, password `bc02c45ea85fbfaed6e7b915`), pilih template/chart/encoding `UTF8`, lalu simpan.
+3. Klik **Add User** untuk membuat user login dataset.
 
-### B. Restore backup dari repo (migrasi / produksi)
+### B. Migrasi penuh (restore backup repo)
 
-Repo menyertakan backup terpisah di folder `db/`:
-- `db/ledger.dump` — backup PostgreSQL dataset `ledger` yang sedang dipakai (`pg_dump -Fc`).
-- `db/ledger.members` — backup `users/members` (user/dataset yang terdaftar di SQL-Ledger).
-
-**Restore DB:**
+Backup repo: `db/ledger.dump` (database) dan `db/ledger.members` (user SQL-Ledger).
 
 ```bash
 sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
 sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
-```
-
-**Daftarkan user SQL-Ledger:**
-
-- **Opsi aman (disarankan):** di `admin.pl` klik **Add User**, isi koneksi ke DB yang sudah direstore, lalu set username/password login.
-- **Opsi cepat (migrasi penuh):** salin backup members. Ini akan mengganti daftar user SQL-Ledger saat ini:
-
-```bash
 sudo cp /sql-ledger/db/ledger.members /sql-ledger/users/members
 sudo chown www-data:www-data /sql-ledger/users/members
 sudo chmod 640 /sql-ledger/users/members
 ```
 
-> Jangan pakai **Add Dataset** untuk DB yang sudah direstore; Add Dataset membuat database baru.
+> Jangan pakai **Add Dataset** untuk database hasil restore. Jika hanya restore DB tanpa `ledger.members`, daftarkan user lewat `admin.pl` > **Add User**.
 
-## 6. Login
+## 6. Kredensial
+
+### A. Fresh install
 
 ```text
-URL APLIKASI
-  Login          : http://SERVER/sql-ledger/login.pl
-  Admin          : http://SERVER/sql-ledger/admin.pl
+admin.pl
+  URL      : http://SERVER/sql-ledger/admin.pl
+  Password : 0d619b2a02ba76733b
 
-LOGIN ADMINISTRASI (admin.pl)
-  Password       : 0d619b2a02ba76733b
+login.pl
+  URL      : http://SERVER/sql-ledger/login.pl
+  User     : (dibuat di langkah 5A - Add User)
+  Password : (dibuat di langkah 5A - Add User)
 
-POSTGRESQL ROLE
-  Host           : localhost
-  Port           : 5432
-  User           : sql-ledger
-  Password       : bc02c45ea85fbfaed6e7b915
+PostgreSQL
+  Host     : localhost
+  Port     : 5432
+  User     : sql-ledger
+  Password : bc02c45ea85fbfaed6e7b915
 ```
 
-**Kredensial login aplikasi (`login.pl`):**
+### B. Migrasi penuh (restore backup repo)
 
-- **Langkah 5A - Fresh install**: gunakan user dataset yang dibuat lewat **Add User**.
-- **Langkah 5B - Restore DB + salin `db/ledger.members`**: `admin@ledger` / `0635cb5b5bcbd4abd3ec5de3`.
-- **Langkah 5B - Restore DB saja + Add User**: gunakan user yang didaftarkan lewat **Add User**.
+```text
+admin.pl
+  URL      : http://SERVER/sql-ledger/admin.pl
+  Password : 0d619b2a02ba76733b
 
-> User login SQL-Ledger disimpan di `users/members`, bukan di dalam dump PostgreSQL. Jadi restore `db/ledger.dump` saja belum membuat user login; Anda perlu **Add User** atau menyalin `db/ledger.members`.
+login.pl
+  URL      : http://SERVER/sql-ledger/login.pl
+  User     : admin@ledger
+  Password : 0635cb5b5bcbd4abd3ec5de3
+
+PostgreSQL
+  Host     : localhost
+  Port     : 5432
+  Database : ledger
+  User     : sql-ledger
+  Password : bc02c45ea85fbfaed6e7b915
+```
 
 ## 7. Cron tagih otomatis ISP (opsional)
 

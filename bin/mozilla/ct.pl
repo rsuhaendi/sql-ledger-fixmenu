@@ -119,10 +119,8 @@ sub create_links {
       $label .= " - $price";
       $form->{selectpackage} .= qq|$_->{id}--$label\n|;
       my $bw = '';
-      if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
-        my $n = $1; my $u = lc($2);
-        $u = 'Mbps' if $u eq 'mbps'; $u = 'Gbps' if $u eq 'gbps'; $u = 'Kbps' if $u eq 'kbps';
-        $bw = "$n$u";
+      if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)/) {
+        $bw = $1; $bw =~ s/,/./g;
       }
       $form->{package_data} .= qq|<input type="hidden" id="pkgprice_$_->{id}" value="|.$form->quote($price).qq|">\n|;
       $form->{package_data} .= qq|<input type="hidden" id="pkgbw_$_->{id}" value="|.$form->quote($bw).qq|">\n|;
@@ -134,10 +132,9 @@ sub create_links {
       for (@{ $form->{all_package} }) {
         if ($_->{id} == $form->{package_part_id}) {
           $form->{monthly_fee} = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
-          if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
-            my $n = $1; my $u = lc($2);
-            $u = 'Mbps' if $u eq 'mbps'; $u = 'Gbps' if $u eq 'gbps'; $u = 'Kbps' if $u eq 'kbps';
-            $form->{bandwidth} = "$n$u";
+          if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)/) {
+            my $n = $1; $n =~ s/,/./g;
+            $form->{bandwidth} = $n;
           }
           last;
         }
@@ -2364,7 +2361,7 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Bandwidth (Mbps)').qq|</th>
-		<td><input name=bandwidth id=bandwidth size=20 value="$form->{bandwidth}" readonly style="background-color:#eee"></td>
+		<td><input name=bandwidth id=bandwidth size=20 value="$form->{bandwidth}" readonly tabindex="-1" style="background-color:#eee;border:1px solid #ccc;color:#555;pointer-events:none"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Biaya Registrasi').qq|</th>
@@ -2372,25 +2369,32 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Biaya Bulanan').qq|</th>
-		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}" readonly style="background-color:#eee"></td>
+		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}" readonly tabindex="-1" style="background-color:#eee;border:1px solid #ccc;color:#555;pointer-events:none"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Status').qq|</th>
 		<td><input name=isp_status size=35 value="$form->{isp_status}"></td>
 	      </tr>
 	      <script>
+	      function lockField(el,lock){
+		if(!el) return;
+		el.readOnly=lock; el.tabIndex=lock?-1:0;
+		el.style.backgroundColor=lock?'#eee':'';
+		el.style.border=lock?'1px solid #ccc':'';
+		el.style.color=lock?'#555':'';
+		el.style.pointerEvents=lock?'none':'';
+	      }
 	      function setPackagePrice(sel){
 		var p=document.getElementById('pkgprice_'+sel.value);
 		var b=document.getElementById('pkgbw_'+sel.value);
 		var m=document.getElementById('monthly_fee');
 		var bw=document.getElementById('bandwidth');
 		if(p&&m){
-		  m.value=p.value;
-		  m.readOnly=true; m.style.backgroundColor='#eee';
-		  if(bw){bw.value=b?b.value:''; bw.readOnly=true; bw.style.backgroundColor='#eee';}
+		  m.value=p.value; lockField(m,true);
+		  if(bw){bw.value=b?b.value:''; lockField(bw,true);}
 		} else {
-		  if(m){m.value=''; m.readOnly=false; m.style.backgroundColor='';}
-		  if(bw){bw.value=''; bw.readOnly=false; bw.style.backgroundColor='';}
+		  if(m){m.value=''; lockField(m,false);}
+		  if(bw){bw.value=''; lockField(bw,false);}
 		}
 	      }
 	      setPackagePrice(document.getElementsByName('package_part_id')[0]);

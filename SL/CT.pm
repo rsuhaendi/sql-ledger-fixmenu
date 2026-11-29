@@ -94,12 +94,9 @@ sub create_links {
         qq|SELECT sellprice, description FROM parts WHERE id = ?|,
         undef, $form->{package_part_id});
       $form->{monthly_fee} = $pkg_price if defined $pkg_price;
-      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
-        my $n = $1; my $u = $2;
-        $u = 'Mbps' if lc($u) eq 'mbps';
-        $u = 'Gbps' if lc($u) eq 'gbps';
-        $u = 'Kbps' if lc($u) eq 'kbps';
-        $form->{bandwidth} = "$n$u";
+      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)/) {
+        my $n = $1; $n =~ s/,/./g;
+        $form->{bandwidth} = $n;
       }
     }
     
@@ -591,12 +588,9 @@ sub save {
         qq|SELECT sellprice, description FROM parts WHERE id = ?|,
         undef, $form->{package_part_id});
       $form->{monthly_fee} = $pkg_price if defined $pkg_price;
-      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)\s*([MGK]bps|Mbps|Gbps|Kbps)/i) {
-        my $n = $1; my $u = $2;
-        $u = 'Mbps' if lc($u) eq 'mbps';
-        $u = 'Gbps' if lc($u) eq 'gbps';
-        $u = 'Kbps' if lc($u) eq 'kbps';
-        $form->{bandwidth} = "$n$u";
+      if (defined $pkg_desc && $pkg_desc =~ /(\d+(?:[.,]\d+)?)/) {
+        my $n = $1; $n =~ s/,/./g;
+        $form->{bandwidth} = $n;
       }
     }
 

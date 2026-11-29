@@ -111,10 +111,14 @@ sub create_links {
 
   if (@{ $form->{all_package} } && $form->{db} eq 'customer') {
     $form->{selectpackage} = qq|\n|;
+    $form->{package_data} = '';
     for (@{ $form->{all_package} }) {
       my $label = $_->{description};
       $label .= " ($_->{partnumber})" if $_->{partnumber};
+      my $price = $form->format_amount(\%myconfig, $_->{sellprice}, 2);
+      $label .= " - $price";
       $form->{selectpackage} .= qq|$_->{id}--$label\n|;
+      $form->{package_data} .= qq|<input type="hidden" id="pkgprice_$_->{id}" value="|.$form->quote($price).qq|">\n|;
     }
     $form->{selectpackage} = $form->escape($form->{selectpackage},1);
   }
@@ -2331,9 +2335,10 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Paket Internet').qq|</th>
-		<td><select name=package_part_id>|
+		<td><select name=package_part_id onchange="setPackagePrice(this)">|
 		.$form->select_option($form->{selectpackage}, $form->{package_part_id}, undef, 1)
-		.qq|</select></td>
+		.qq|</select>
+		$form->{package_data}</td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Bandwidth (Mbps)').qq|</th>
@@ -2345,12 +2350,19 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Biaya Bulanan').qq|</th>
-		<td><input name=monthly_fee size=20 value="$form->{monthly_fee}"></td>
+		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Status').qq|</th>
 		<td><input name=isp_status size=35 value="$form->{isp_status}"></td>
 	      </tr>
+	      <script>
+	      function setPackagePrice(sel){
+		var p=document.getElementById('pkgprice_'+sel.value);
+		var m=document.getElementById('monthly_fee');
+		if(p&&m){m.value=p.value;}
+	      }
+	      </script>
 	    </table>
 	  </td>
 	</tr>

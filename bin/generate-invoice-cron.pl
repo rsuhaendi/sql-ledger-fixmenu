@@ -6,7 +6,7 @@
 #   0 0 * * * cd /sql-ledger && ./bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 #
 # Opsi:
-#   --login=admin@db-new   login/config yang dipakai (default admin@db-new)
+#   --login=admin@ledger   login/config yang dipakai (default admin@ledger)
 #   --dry-run              hanya tampilkan yang akan ditagih
 #=====================================================================
 
@@ -23,7 +23,7 @@ use SL::IS;
 my $root = "$FindBin::Bin/..";
 chdir $root or die "Cannot chdir $root: $!\n";
 
-my $login = 'admin@db-new';
+my $login = 'admin@ledger';
 my $login_explicit = 0;
 my $dry_run = 0;
 for my $arg (@ARGV) {

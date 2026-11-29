@@ -276,7 +276,7 @@ sub view {
 
   my $r;
   if ($id) {
-    $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum FROM cash_recon WHERE id = $id|);
+    $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum, to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_num FROM cash_recon WHERE id = $id|);
     $form->error('Data tidak ditemukan!') unless $r;
   } else {
     # Belum ada rekonsiliasi: tampilkan detail live Kas Aktual vs 1015.
@@ -370,7 +370,7 @@ sub view {
 
   my $balancing  = $tot_akhir - $outstanding_ap;
   my $ar_progress = ($ar_total > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_total) * 100) : "0.00%";
-  my $ar_omset_label = "Revenue";
+  my $ar_omset_label = "Outstanding AR";
 
   my $balance_rows_html = join("\n      ", map {
     my $i = $_ + 1;
@@ -412,8 +412,15 @@ sub view {
         </tr>|;
   }
 
+  my $created_disp = '-';
+  if ($r->{id} && $r->{created_num}) {
+    my ($cdate, $ctime) = split /\s+/, $r->{created_num}, 2;
+    $cdate =~ s/\D//g;
+    $created_disp = $form->format_date($myconfig{dateformat}, $cdate);
+    $created_disp .= " $ctime" if $ctime;
+  }
   my $input_by = $r->{id}
-    ? htmlescape($r->{entered_by}) . qq| pada | . htmlescape($r->{created_at})
+    ? htmlescape($r->{entered_by}) . qq| pada | . htmlescape($created_disp)
     : '-';
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
@@ -424,18 +431,136 @@ sub view {
   my $denoms_js = join(',', map { $_->[1] } @DENOMS);
   my $is_new = $r->{id} ? 0 : 1;
 
+
+  # Panel inline untuk tombol-tombol screenshot. Semua tetap di halaman ini.
+  my ($trace_rows, $history_rows, $over_rows, $under_rows) = ('', '', '', '');
+  my $dbh2 = $form->dbconnect(\%myconfig);
+
+  if ($id) {
+    my $start_sql = sql_date(period_start($r->{rdnum}));
+    my $end_sql   = sql_date(period_end($r->{rdnum}));
+    my $acc       = sqlesc(compare_accno($r->{accno}));
+    my $tr = $dbh2->selectall_arrayref(qq|
+        SELECT ac.trans_id, ac.transdate, ac.amount, ac.source, ac.memo
+        FROM acc_trans ac JOIN chart ch ON (ch.id = ac.chart_id)
+        WHERE ch.accno = '$acc' AND ac.approved = '1'
+          AND ac.transdate >= date '$start_sql' AND ac.transdate <= date '$end_sql'
+        ORDER BY ac.transdate, ac.trans_id|, { Slice => {} });
+    my ($n, $masuk, $keluar) = (0, 0, 0);
+    for my $t (@$tr) {
+      $n++;
+      my $eff = -($t->{amount} || 0);
+      if ($eff > 0) { $masuk += $eff } else { $keluar += -$eff }
+      my $tgl = $form->format_date($myconfig{dateformat},
+                $form->datetonum(\%myconfig, $t->{transdate}));
+      my $ket = '';
+      $ket .= '<b>'.htmlescape($t->{source}).'</b> ' if $t->{source};
+      $ket .= htmlescape($t->{memo}) if $t->{memo};
+      $ket = '&nbsp;' unless $ket;
+      $trace_rows .= qq|<tr class=listrow|.(($n % 2) ? 1 : 2).qq|>
+        <td nowrap>$tgl</td><td align=center>$t->{trans_id}</td><td>$ket</td>
+        <td align=right>|.(($eff > 0) ? $fmt->($eff) : '').qq|</td>
+        <td align=right>|.(($eff < 0) ? $fmt->(-$eff) : '').qq|</td></tr>|;
+    }
+    $trace_rows = qq|<tr class=listrow1><td colspan=5>Tidak ada jurnal.</td></tr>| unless $trace_rows;
+    $trace_rows .= qq|<tr class=listtotal><td class=listtotal colspan=3 align=right><b>Total</b></td>
+      <td class=listtotal align=right><b>|.$fmt->($masuk).qq|</b></td>
+      <td class=listtotal align=right><b>|.$fmt->($keluar).qq|</b></td></tr>|;
+  } else {
+    $trace_rows = qq|<tr class=listrow1><td colspan=5>Simpan rekonsiliasi dulu untuk melihat jurnal.</td></tr>|;
+  }
+
+  my $hp = $form->escape($form->{path}, 1);
+  my $hl = $form->escape($form->{login}, 1);
+  my $hist = $dbh2->selectall_arrayref(qq|
+      SELECT id, to_char(recon_date, 'YYYYMMDD') AS dnum, accno, actual_total, status, entered_by
+      FROM cash_recon ORDER BY id DESC|, { Slice => {} });
+  my $hi = 0;
+  for my $h (@$hist) {
+    $hi++;
+    my $dt = $form->format_date($myconfig{dateformat}, $h->{dnum});
+    my $lab = is_fisik($h->{accno}) ? 'Kas Aktual' : $h->{accno};
+    $history_rows .= qq|<tr class=listrow|.(($hi % 2) ? 1 : 2).qq|>
+      <td align=center><a href="$form->{script}?action=view&id=$h->{id}&path=$hp&login=$hl">$h->{id}</a></td>
+      <td nowrap>$dt</td><td>|.htmlescape($lab).qq|</td>
+      <td align=right>|.$fmt->($h->{actual_total}).qq|</td>
+      <td align=center>|.htmlescape($h->{status}).qq|</td>
+      <td>|.htmlescape($h->{entered_by}).qq|</td></tr>|;
+  }
+  $history_rows = qq|<tr class=listrow1><td colspan=6>Belum ada data.</td></tr>| unless $history_rows;
+
+  for my $mode ('over', 'under') {
+    my $cond = ($mode eq 'over') ? 't.paid > t.amount' : 't.paid < t.amount';
+    my $col  = ($mode eq 'over') ? 'Lebih Bayar' : 'Kurang Bayar';
+    for my $typ (['ar', 'customer', 'customer_id', 'Pelanggan'],
+                 ['ap', 'vendor', 'vendor_id', 'Supplier']) {
+      my ($tab, $vc, $idf, $lbl) = @$typ;
+      my $rows = $dbh2->selectall_arrayref(qq|
+          SELECT t.id, t.invnumber, t.transdate, t.amount, t.paid, v.name
+          FROM $tab t JOIN $vc v ON (v.id = t.$idf)
+          WHERE t.approved = '1' AND t.amount > 0 AND $cond
+          ORDER BY t.transdate DESC, t.id DESC|, { Slice => {} });
+      my $html = ''; my $tot = 0; my $i = 0;
+      for my $x (@$rows) {
+        $i++;
+        my $val = ($mode eq 'over') ? ($x->{paid} - $x->{amount}) : ($x->{amount} - $x->{paid});
+        $tot += $val;
+        my $dt = $form->format_date($myconfig{dateformat},
+                 $form->datetonum(\%myconfig, $x->{transdate}));
+        $html .= qq|<tr class=listrow|.(($i % 2) ? 1 : 2).qq|>
+          <td nowrap>$dt</td><td>|.htmlescape($x->{invnumber}).qq|</td>
+          <td>|.htmlescape($x->{name}).qq|</td>
+          <td align=right>|.$fmt->($x->{amount}).qq|</td>
+          <td align=right>|.$fmt->($x->{paid}).qq|</td>
+          <td align=right><b>|.$fmt->($val).qq|</b></td></tr>|;
+      }
+      $html = qq|<tr class=listrow1><td colspan=6>Tidak ada data.</td></tr>| unless $html;
+      $html .= qq|<tr class=listtotal><td class=listtotal colspan=5 align=right><b>Total $col</b></td>
+        <td class=listtotal align=right><b>|.$fmt->($tot).qq|</b></td></tr>|;
+      my $title = ($mode eq 'over' ? 'Kelebihan Pembayaran ' : 'Kekurangan Pembayaran ')
+                . uc($tab) . " ($lbl)";
+      my $block = qq|<table width=100%><tr><th class=listtop>$title</th></tr></table>
+<table width=100% border=0 cellpadding=2>
+  <tr class=listheading><th class=listheading>Tanggal</th><th class=listheading>No Invoice</th>
+  <th class=listheading>$lbl</th><th class=listheading align=right>Invoice</th>
+  <th class=listheading align=right>Dibayar</th><th class=listheading align=right>$col</th></tr>
+  $html
+</table>|;
+      if ($mode eq 'over') { $over_rows .= $block } else { $under_rows .= $block }
+    }
+  }
+  $dbh2->disconnect;
+
+  my $btn_edit   = qq|<input class=submit type=button value="Edit Uang Fisik" onClick="document.main.qty_0.focus()">|;
+  my $btn_trace  = qq|<input class=submit type=button value="Lacak Selisih" onClick="togglePanel('trace_panel')">|;
+  my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
+  my $btn_hist   = qq|<input class=submit type=button value="History" onClick="togglePanel('history_panel')">|;
+  my $btn_over   = qq|<input class=submit type=button value="Lacak Kelebihan Pembayaran" onClick="togglePanel('over_panel')">|;
+  my $btn_under  = qq|<input class=submit type=button value="Lacak Kekurangan Bayar" onClick="togglePanel('under_panel')">|;
+  my $btn_receive= qq|<a href="ar.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
+  my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Pengeluaran"></a>|;
+  my $panels = qq|
+<div id=trace_panel style="display:none"><table width=100%><tr><th class=listtop>Lacak Selisih - $COMPARE_DESC</th></tr></table>
+<table width=100% border=0 cellpadding=2><tr class=listheading><th class=listheading>Tanggal</th><th class=listheading>ID</th><th class=listheading>Keterangan</th><th class=listheading align=right>Masuk</th><th class=listheading align=right>Keluar</th></tr>
+$trace_rows</table></div>
+<div id=history_panel style="display:none"><table width=100%><tr><th class=listtop>History CashFlow</th></tr></table>
+<table width=100% border=0 cellpadding=2><tr class=listheading><th class=listheading>ID</th><th class=listheading>Tanggal</th><th class=listheading>Entitas</th><th class=listheading align=right>Kas Aktual</th><th class=listheading>Status</th><th class=listheading>Input oleh</th></tr>
+$history_rows</table></div>
+<div id=over_panel style="display:none">$over_rows</div>
+<div id=under_panel style="display:none">$under_rows</div>|;
+
   $form->{title} = 'CashFlow';
   $form->header;
   print qq|
 <body onLoad="hitung()">
 <table width=100%>
-  <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.fmt_ymd($r->{rdnum}).qq|</th></tr>
+  <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.$form->format_date($myconfig{dateformat}, $r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
 </table>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
   <tr class=listheading><th class=listheading colspan=5 align=left>Saldo GL - |.htmlescape($period_text).qq|</th></tr>
-  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">account</th><th align=right style="color:#336666">opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
+  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">account</th><th align=right style="color:#336666">Opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
   $balance_rows_html
   <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
 </table>
@@ -448,7 +573,7 @@ sub view {
     <th class=listheading align=center>Difference AR</th>
     <th class=listheading align=center>Difference AP</th>
     <th class=listheading align=center>|.htmlescape($ar_omset_label).qq|</th>
-    <th class=listheading align=center>Outstanding AR</th>
+    <th class=listheading align=center>Revenue</th>
     <th class=listheading align=center>Paid</th>
     <th class=listheading align=center>Progress</th>
     <th class=listheading align=center>Outstanding AP</th>
@@ -457,8 +582,8 @@ sub view {
   <tr class=listrow0>
     <td align=right><b style="color:#0a7d12">|.$fmt->($over_ar).qq|</b></td>
     <td align=right><b style="color:#ff8c00">|.$fmt->($over_ap).qq|</b></td>
-    <td align=right><b style="color:#c00">|.$fmt->($ar_omset).qq|</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($outstanding_ar).qq|</b></td>
+    <td align=right><b style="color:#c00">|.$fmt->($ar_omset).qq|</b></td>
     <td align=right><b style="color:#0a7d12">|.$fmt->($ar_paid).qq|</b></td>
     <td align=right><b style="color:#800080">$ar_progress</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($outstanding_ap).qq|</b></td>
@@ -486,17 +611,23 @@ sub view {
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup><col style="width:60%"><col style="width:13%"><col style="width:13%"><col style="width:14%"></colgroup>
-  <tr><th class=listtop colspan=4 align=left>Hitungan Fisik Uang - |.htmlescape($actual_label).qq|</th></tr>
+  <tr><th class=listtop colspan=4 align=left>Hitungan Fisik</th></tr>
   <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
   $qty_rows
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right>Subtotal Uang Koin</td><td class=listsubtotal align=right><b><span id=sub_koin_view>0.00</span></b></td></tr>
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right>Subtotal Uang Kertas</td><td class=listsubtotal align=right><b><span id=sub_kertas_view>0.00</span></b></td></tr>
-  <tr class=listtotal><td class=listtotal colspan=3 align=right>TOTAL KAS AKTUAL</td><td class=listtotal align=right><b><span id=total_view>0.00</span></b></td></tr>
+  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Koin</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_koin_view>0.00</span></b></td></tr>
+  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Kertas</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_kertas_view>0.00</span></b></td></tr>
+  <tr class=listtotal><td class=listtotal colspan=3 align=right style="font-weight:bold"><b>TOTAL KAS AKTUAL</b></td><td class=listtotal align=right style="font-weight:bold"><b><span id=total_view>0.00</span></b></td></tr>
 </table>
-<p><input class=submit type=submit value="Simpan">
+<p>
+<table width=100%><tr>
+  <td align=left nowrap>$btn_edit $btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
+  <td align=right><input class=submit type=submit value="Simpan"></td>
+</tr></table>
+$panels
 </form>
 
 <script language="JavaScript">
+function togglePanel(id) { var e = document.getElementById(id); if (e) { e.style.display = (e.style.display == 'none') ? 'block' : 'none'; } }
 function fmt2(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function hitung() {
   var denoms = [$denoms_js];

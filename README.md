@@ -1,7 +1,9 @@
 # SQL-Ledger ISP Fork
 
-> Repo ini berisi **SQL-Ledger yang sudah dimodifikasi untuk kebutuhan ISP (Internet Service Provider)**.  
-> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, manajemen status pelanggan (Aktif / Suspend), dan rekonsiliasi kas/bank aktual harian.
+> Repo ini berisi **aplikasi SQL-Ledger yang sudah dimodifikasi untuk kebutuhan ISP (Internet Service Provider)** + template/config.  
+> Fitur utama tambahan: tagih otomatis paket internet, field jaringan per-customer, komisi salesperson, manajemen status pelanggan (Aktif / Suspend), dan rekonsiliasi kas/bank aktual harian.  
+> **Fresh install tetap bersih**: `users/members` default kosong (hanya `root login`).  
+> **Backup produksi** disediakan terpisah di folder `db/` (dump DB + backup members) untuk restore/migrasi, **tidak otomatis aktif** saat clone.
 
 ---
 
@@ -40,13 +42,16 @@ sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-le
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
 ```
 
-> Template default ada di `templates/ledger`. Config user/dataset harus memakai `templates => 'ledger'`.
+> Template default repo ada di `templates/ledger`. Config user/dataset harus memakai `templates => 'ledger'`. **Jangan rename/hapus folder `templates/ledger`** (logo cetak HTML/TeX mengacu ke path ini).
 
 ## 3. Konfigurasi Apache
 
 ```bash
 sudo cp /sql-ledger/config/examples/sql-ledger-apache.conf /etc/apache2/conf-available/sql-ledger.conf
 sudo a2enconf sql-ledger
+```
+
+```bash
 sudo systemctl restart apache2
 ```
 
@@ -65,27 +70,31 @@ sudo -u postgres psql -c "ALTER ROLE \"sql-ledger\" WITH LOGIN CREATEDB PASSWORD
 
 ## 5. Siapkan dataset
 
+Pilih salah satu jalur. `admin.pl` **hanya menyediakan tombol Add Dataset** (tidak ada tombol Add User) — user login `admin@<nama_dataset>` dibuat otomatis dari field **Password** saat Add Dataset.
+
 ### A. Fresh install (database baru)
 
 1. Buka: `http://SERVER/sql-ledger/admin.pl`
 2. Password admin: `0d619b2a02ba76733b`
 3. Klik **Add Dataset**, isi:
-   - **Database**: nama dataset, mis. `db-1`
+   - **Dataset**: nama database baru, mis. `db-1` (**jangan pakai `ledger`** karena akan konflik dengan database bawaan repo saat restore)
    - **Host**: `localhost` · **Port**: `5432`
    - **User**: `sql-ledger` · **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Templates**: `ledger` · **Chart of Accounts**: sesuai kebutuhan · **Encoding**: `UTF8`
-4. Simpan, lalu klik **Add User** untuk membuat user login.
-5. Jalankan migrasi skema kustom:
+   - **Password** (Administrator): password login `admin@db-1` yang Anda inginkan
+   - **Use Templates**: `ledger` · **Create Chart of Accounts**: sesuai kebutuhan · **Multibyte Encoding**: `UTF8`
+4. Simpan sampai dataset berhasil dibuat, lalu jalankan migrasi skema kustom:
 
 ```bash
-psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
+psql -U sql-ledger -d db-1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
 ```
+
+5. Login ke `http://SERVER/sql-ledger/login.pl` dengan `admin@db-1` dan password Administrator dari langkah 3.
 
 ### B. Restore database bawaan repo
 
-1. Buka `http://SERVER/sql-ledger/admin.pl`, klik **Add Dataset**.
-2. Isi dataset dengan nama baru, mis. `ledger_repo` (semua field, termasuk Admin Password).
-3. Simpan sampai berhasil, lalu timpa isinya:
+1. Buka `http://SERVER/sql-ledger/admin.pl` (password `0d619b2a02ba76733b`), klik **Add Dataset**.
+2. Isi dengan nama **baru**, mis. `ledger_repo` (jangan sama dengan DB yang sudah dipakai), lengkap dengan field **Password** untuk login `admin@ledger_repo`. Field Templates/Chart/Encoding bebas karena akan terganti oleh dump.
+3. Simpan sampai berhasil, lalu timpa isi DB `ledger_repo` dengan backup repo:
 
 ```bash
 sudo -u postgres dropdb ledger_repo
@@ -94,6 +103,9 @@ sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-l
 ```
 
 4. Login ke `http://SERVER/sql-ledger/login.pl` dengan `admin@ledger_repo` dan password dari langkah 2.
+
+> **Jangan salin `db/ledger.members` pada alur 5B.** File itu adalah backup members produksi dan tidak boleh otomatis aktif saat clone/fresh install.  
+> Jangan restore ke nama database yang sedang dipakai. Nama `ledger_repo` hanya contoh; jika memakai nama lain, sesuaikan perintah dan login (`admin@<nama_db>`).
 
 ## 6. Kredensial
 
@@ -104,13 +116,13 @@ admin.pl
 
 login.pl  (fresh install)
   URL      : http://SERVER/sql-ledger/login.pl
-  User     : (dibuat di Add User)
-  Password : (dibuat di Add User)
+  User     : admin@<nama_dataset>
+  Password : (field Password saat Add Dataset)
 
 login.pl  (restore repo)
   URL      : http://SERVER/sql-ledger/login.pl
   User     : admin@ledger_repo
-  Password : (Admin Password saat Add Dataset)
+  Password : (field Password saat Add Dataset)
 
 PostgreSQL
   Host     : localhost  |  Port : 5432
@@ -198,6 +210,9 @@ sudo git reset --hard origin/fixmenu
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+```
+
+```bash
 sudo systemctl restart apache2
 ```
 

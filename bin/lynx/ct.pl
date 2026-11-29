@@ -1287,7 +1287,7 @@ sub list_names {
         $column_data{$_} = "<td align=right>".$form->format_amount(\%myconfig, $ref->{$_}, $form->{precision}, "&nbsp;")."</td>";
       }
 
-      if ($form->{l_isp_status} eq 'Y') {
+      if (($form->{l_isp_status} || '') eq 'Y') {
         my $st = $ref->{isp_status} || 'Aktif';
         my $color = ($st eq 'Suspend') ? '#c00' : '#060';
         $column_data{isp_status} = qq|<td><b style="color:$color">$st</b>&nbsp;</td>|;
@@ -2347,8 +2347,8 @@ sub form_header {
 	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
 	 <td>
 	   <select name=isp_status>
-	     <option value="Aktif"|.($form->{isp_status} eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
-	     <option value="Suspend"|.($form->{isp_status} eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
+	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
+	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
 	   </select>
 	 </td>
 	      </tr>

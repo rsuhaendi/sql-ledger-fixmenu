@@ -475,7 +475,7 @@ sub save {
                      $book, $actual, $diff, '$status', '|.sqlesc($form->{note}).qq|', '|.sqlesc($form->{login}).qq|')|;
   $ok &&= $dbh->do($q);
   if ($ok) {
-    my ($id) = $dbh->selectrow_array(qq|SELECT max(id) FROM cash_recon|);
+    my ($id) = $dbh->selectrow_array(qq|SELECT currval('cash_recon_id_seq')|);
     if ($is_cash) {
       for my $row (@denom_rows) {
         my ($label, $denom, $qty, $amount) = @$row;

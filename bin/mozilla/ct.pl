@@ -120,7 +120,7 @@ sub create_links {
       $label .= " - $price";
       my $option = qq|$_->{id}--$label|;
       $form->{selectpackage} .= "$option\n";
-      $form->{package_part_id_selected} = $option if $form->{package_part_id} && $_->{id} == $form->{package_part_id};
+      $form->{package_part_id_selected} = $_->{id} if $form->{package_part_id} && $_->{id} == $form->{package_part_id};
       my $bw = '';
       if ($_->{description} && $_->{description} =~ /(\d+(?:[.,]\d+)?)/) {
         $bw = $1; $bw =~ s/,/./g;
@@ -132,7 +132,8 @@ sub create_links {
 
     # Jika paket sudah dipilih, isi Biaya Bulanan & Bandwidth dari paket saat ini.
     if ($form->{package_part_id}) {
-      $form->{package_part_id_selected} ||= $form->{package_part_id};
+      $form->{package_part_id} =~ s/--.*//;
+      $form->{package_part_id_selected} = $form->{package_part_id};
       for (@{ $form->{all_package} }) {
         if ($_->{id} == $form->{package_part_id}) {
           $form->{monthly_fee} = $form->format_amount(\%myconfig, $_->{sellprice}, 2);

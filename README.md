@@ -167,11 +167,15 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 ## 9. CashFlow (Rekonsiliasi)
 
-CashFlow adalah **satu halaman saja**. Klik **Cash → CashFlow** langsung masuk ke halaman itu. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Result/Input tersendiri.
+Klik **Cash → CashFlow** langsung masuk ke **halaman Detail CashFlow**. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Result/Input tersendiri.
 
-Halaman tunggal ini berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali.
+Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, tombol **Update** (hitung ulang) dan **Simpan**. Setelah disimpan, halaman yang sama ditampilkan kembali. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
 
-Baris tombol mengikuti tampilan referensi: **Edit Uang Fisik**, **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**. Semua aksi masih terjadi **di halaman yang sama** (panel tersembunyi / `window.print`). **Tambah Penerimaan** membuka menu **Cash → Receipts** (`cp.pl?action=payments&type=receipt`); **Tambah Pengeluaran** masih membuka form AP bawaan.
+Baris tombol mengikuti tampilan referensi: **Edit Uang Fisik**, **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**.
+
+- **Lacak Selisih**, **History**, **Lacak Kelebihan Pembayaran**, dan **Lacak Kekurangan Bayar** sekarang membuka **halaman tersendiri**; masing-masing punya tombol **Kembali ke Detail**.
+- **Print** memakai `window.print()` (tetap di halaman yang sama).
+- **Tambah Penerimaan** membuka menu **Cash → Receipts** (`cp.pl?action=payments&type=receipt`); **Tambah Pengeluaran** masih membuka form AP bawaan.
 
 ### Konsep: Kas Aktual bukan akun GL
 
@@ -189,7 +193,7 @@ Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu
 
 1. Klik **Cash → CashFlow** di menu → langsung masuk ke satu halaman CashFlow.
 2. Isi tanggal, jumlah tiap pecahan uang, dan catatan bila perlu.
-3. Total **Kas Aktual**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis di halaman yang sama.
+3. Total **Kas Fisik**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis; tombol **Update** menjalankan hitung ulang tanpa menyimpan.
 4. Klik **Simpan** → data tersimpan dan halaman yang sama ditampilkan kembali dengan data terakhir.
 
 Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**. Semua tanggal (judul, periode, catatan waktu input) memakai format tanggal dari **Preferences → dateformat**; tidak ada lagi tanggal bergaya Inggris seperti `Mon Nov 30 ...`.

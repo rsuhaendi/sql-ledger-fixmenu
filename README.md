@@ -171,7 +171,7 @@ Klik **Cash → CashFlow** langsung masuk ke **halaman Detail CashFlow**. Menu *
 
 Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setiap kali halaman dibuka (termasuk setelah Simpan), **hanya kolom Jumlah yang dikosongkan** — tanpa angka 0 dan tanpa isian lama. **Kolom Hasil tetap menampilkan jumlah pecahan tersimpan**, dan **kolom Subtotal** menampilkan nilai pecahan tersimpan; begitu pula Subtotal Uang Koin/Kertas dan Total Kas Fisik. Tidak ada kalkulasi otomatis saat halaman dimuat; isian Jumlah/Hasil/Subtotal diperbarui hanya setelah Anda mengetik jumlah. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
 
-Warna status: **OK hijau**, **SELISIH merah** bila 1015 lebih kecil dari Kas Fisik, **SELISIH orange** bila 1015 lebih besar dari Kas Fisik. Nilai **Selisih** selalu merah.
+Warna status: **OK hijau**, **SELISIH orange** bila Kas Fisik lebih besar dari 1015, **SELISIH merah** bila Kas Fisik lebih kecil dari 1015. Nilai **Selisih** selalu merah.
 
 Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, dan **Simpan**.
 

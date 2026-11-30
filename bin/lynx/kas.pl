@@ -306,13 +306,13 @@ sub view {
   my $status_live = $r->{id}
     ? ((abs($diff_live) < 0.005) ? 'OK' : 'SELISIH')
     : 'BELUM DIHITUNG';
-  # Warna status: OK hijau; SELISIH merah bila 1015 < fisik (lebih),
-  # orange bila 1015 > fisik (kurang). Belum dihitung = orange.
+  # Warna status: OK hijau; SELISIH orange bila fisik > 1015 (lebih),
+  # merah bila fisik < 1015 (kurang). Belum dihitung = orange.
   my $status_color;
   if (!$r->{id})                 { $status_color = '#ff8c00' }
   elsif ($status_live eq 'OK')   { $status_color = '#0a7d12' }
-  elsif ($diff_live > 0)         { $status_color = '#c00' }
-  else                           { $status_color = '#ff8c00' }
+  elsif ($diff_live > 0)         { $status_color = '#ff8c00' }
+  else                           { $status_color = '#c00' }
 
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
 
@@ -572,7 +572,7 @@ function hitung() {
   var statusText = ($is_new && total === 0) ? 'BELUM DIHITUNG'
     : (Math.abs(diff) < 0.005 ? 'OK' : 'SELISIH');
   var statusColor = ($is_new && total === 0) ? '#ff8c00'
-    : (diff > 0.005 ? '#c00' : (diff < -0.005 ? '#ff8c00' : '#0a7d12'));
+    : (diff > 0.005 ? '#ff8c00' : (diff < -0.005 ? '#c00' : '#0a7d12'));
   set('status_view', statusText, statusColor);
 }
 </script>

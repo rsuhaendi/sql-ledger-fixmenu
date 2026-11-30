@@ -415,8 +415,9 @@ sub view {
   # Hanya kolom Jumlah yang dikosongkan. Kolom Hasil menampilkan jumlah
   # tersimpan dan kolom Subtotal menampilkan nilai pecahan tersimpan.
   my $qty_rows = '';
-  # Kolom isian dikunci sampai tombol Edit ditekan.
-  my $qty_attrs = ' readonly onChange="hitung()" autocomplete="off" style="background:#f0f0f0"';
+  # Kolom isian benar-benar nonaktif (tidak bisa diklik/ditgetik) sampai
+  # tombol Edit ditekan.
+  my $qty_attrs = ' disabled onChange="hitung()" autocomplete="off" style="background:#f0f0f0;pointer-events:none"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
@@ -566,7 +567,11 @@ function bukaEdit() {
   var s = document.getElementById('saveBtn'); if (s) { s.style.display = 'inline'; }
   for (var i = 0; i < denoms.length; i++) {
     var q = document.main['qty_' + i];
-    if (q) { q.readOnly = false; q.style.background = ''; }
+    if (q) {
+      q.disabled = false;
+      q.style.background = '';
+      q.style.pointerEvents = '';
+    }
   }
   document.main.qty_0.focus();
 }

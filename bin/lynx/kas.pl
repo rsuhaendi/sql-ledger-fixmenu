@@ -164,8 +164,11 @@ sub save {
   my $desc = $FISIK_DESC;
   my $cmp = compare_accno($accno);
 
+  # Tanggal diambil otomatis dari hari ini. Halaman CashFlow sengaja
+  # tidak menampilkan input tanggal karena dianggap tidak penting.
+  $form->{recondate} = $form->current_date(\%myconfig);
   my $date_num = $form->datetonum(\%myconfig, $form->{recondate});
-  $form->isblank('recondate', $locale->text('Tanggal wajib diisi!')) unless $date_num;
+  $form->error('Tanggal tidak valid!') unless $date_num;
   my $date_sql = sql_date($date_num);
 
   # Simpan hanya boleh terjadi setelah tombol Edit dibuka dan ada jumlah
@@ -405,10 +408,6 @@ sub view {
     : '-';
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
-  my $recondate_disp = $form->{recondate};
-  $recondate_disp = $form->format_date($myconfig{dateformat}, $r->{rdnum})
-    if !$recondate_disp && $r->{rdnum};
-  $recondate_disp = $form->current_date(\%myconfig) unless $recondate_disp;
   my $denoms_js = join(',', map { $_->[1] } @DENOMS);
   my $is_new = $r->{id} ? 0 : 1;
 
@@ -487,7 +486,6 @@ sub view {
 <input type=hidden name=editmode id=editmode value="0">
 
 <table width=100% border=0 cellpadding=2>
-  <tr><th align=right>Tanggal</th><td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($recondate_disp).qq|">|.&js_calendar("main", "recondate").qq|</td></tr>
   <tr><th align=right>|.htmlescape($book_label).qq|</th><td><b>|.&{$fmt}($book_live).qq|</b></td></tr>
   <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>$init_actual</span></b></td></tr>
   <tr><th align=right>Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>

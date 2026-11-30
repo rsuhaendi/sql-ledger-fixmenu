@@ -148,6 +148,19 @@ Tambahkan ke crontab (jalankan tiap hari pukul 00:00):
 0 0 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
+Untuk memantau antreannya, buka menu **AR → Reports → Transactions Cron Invoice**.
+
+Halaman ini menampilkan siklus yang akan/sudah ditagih dengan kolom **Cycle, Customer, Address, Site, Salesperson, Jenis, Paket, Amount, Status, Invoice**. Filter yang tersedia:
+
+- **Dari / Sampai** — default `Sampai` adalah hari ini, sama dengan batas cron. Kosongkan untuk melihat semua siklus.
+- **Customer** — pencarian nama atau nomor customer.
+- **Jenis Pembayaran** — Semua / Prabayar / Pascabayar.
+- **Status ISP** — Aktif (default, sesuai cron) / Suspend / Semua.
+- **Tagihan** — Belum ditagih (default) / Sudah ditagih / Semua.
+- **Salesperson** — filter berdasarkan salesperson customer.
+
+Baris **Belum** berarti siklus belum punya invoice (`ar.billing_cycle` kosong); baris **Sudah** menautkan ke invoice yang sudah dibuat.
+
 ## 8. Manajemen Status Customer (Aktif / Suspend)
 
 Status customer diatur di form **Edit Customer → field Status**:

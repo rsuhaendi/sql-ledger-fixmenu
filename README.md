@@ -217,6 +217,7 @@ Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pemba
 - Checkbox **Include in Report** kini juga punya **Site** dan **Status ISP** (khusus sisi customer / AR).
 - **Site** diambil dari `customer.site`; **Status ISP** dari `customer.isp_status`, tampil sebagai **Aktif** (hijau) atau **Suspend** (merah).
 - Keduanya bisa dicentang bersama kolom lain. Sisi **AP / vendor** sengaja tidak mendapat dua kolom ini.
+- Saat form dibuka, checkbox **Address**, **Site**, **Status ISP**, dan **Salesperson** sudah **tercentang** secara default di sisi AR. Sisi AP tidak berubah.
 
 ### Konsep: Kas Aktual bukan akun GL
 

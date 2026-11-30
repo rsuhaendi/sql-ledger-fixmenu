@@ -1540,6 +1540,9 @@ sub yes {
 
 sub search {
 
+  # Default kolom yang dicentang di AR Transactions. AP sengaja tidak diubah.
+  my $ar_default = ($form->{ARAP} eq 'AR') ? ' checked' : '';
+
   $form->create_links($form->{ARAP}, \%myconfig, $form->{vc});
   
   $form->{"select$form->{ARAP}"} = "\n";
@@ -1645,7 +1648,7 @@ sub search {
 	</tr>
 |;
 
-    $l_employee = qq|<input name="l_employee" class=checkbox type=checkbox value=Y> $employeelabel|;
+    $l_employee = qq|<input name="l_employee" class=checkbox type=checkbox value=Y$ar_default> $employeelabel|;
 
   }
 
@@ -1748,8 +1751,8 @@ sub search {
   my $l_site = '';
   my $l_ispstatus = '';
   if ($form->{vc} eq 'customer') {
-    $l_site = qq|<input name="l_site" class=checkbox type=checkbox value=Y> |.$locale->text('Site');
-    $l_ispstatus = qq|<input name="l_ispstatus" class=checkbox type=checkbox value=Y> Status ISP|;
+    $l_site = qq|<input name="l_site" class=checkbox type=checkbox value=Y$ar_default> |.$locale->text('Site');
+    $l_ispstatus = qq|<input name="l_ispstatus" class=checkbox type=checkbox value=Y$ar_default> Status ISP|;
   }
 
   @f = ();
@@ -1764,7 +1767,7 @@ sub search {
   push @f, $l_customernumber if $l_customernumber;
   push @f, $l_vendornumber if $l_vendornumber;
   push @f, qq|<input name="l_taxnumber" class=checkbox type=checkbox value=Y>$vctaxnumber|;
-  push @f, qq|<input name="l_address" class=checkbox type=checkbox value=Y> |.$locale->text('Address');
+  push @f, qq|<input name="l_address" class=checkbox type=checkbox value=Y$ar_default> |.$locale->text('Address');
   push @f, $l_site if $l_site;
   push @f, $l_ispstatus if $l_ispstatus;
   push @f, qq|<input name="l_city" class=checkbox type=checkbox value=Y> |.$locale->text('City');

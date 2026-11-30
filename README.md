@@ -173,7 +173,7 @@ Halaman Detail berisi hitungan uang fisik per pecahan, catatan, status **OK/SELI
 
 **Setiap Simpan selalu membuat baris baru** di `cash_recon`, jadi halaman **History** bertambah dan data lama tidak tertimpa. Catatan yang diketik tersimpan di baris tersebut dan bisa dilihat di History.
 
-Klik **Edit** untuk membuka kolom isian: kolom Jumlah menjadi bisa diketik dan tombolnya berubah menjadi **Simpan**. Klik **Simpan** untuk menyimpan. Simpan ditolak bila kolom isian belum dibuka lewat **Edit** atau semua jumlah masih kosong, sehingga klik tidak sengaja tidak akan menulis saldo fisik 0.
+Klik **Edit** untuk membuka kolom isian: kolom Jumlah diisi ulang dengan jumlah lama, menjadi bisa diketik, dan tombolnya berubah menjadi **Simpan**. Total dihitung ulang dari semua baris lama, jadi mengubah satu baris tidak menghilangkan baris lain. **Baris yang tidak disentuh ikut tersimpan** (mewarisi jumlah lama); cukup ubah baris yang perlu diperbarui. Simpan ditolak bila kolom isian belum dibuka lewat **Edit** atau belum ada jumlah yang diubah, sehingga klik tidak sengaja tidak akan menulis saldo fisik 0.
 
 Tabel **Saldo GL** menampilkan akun 1010–1015 secara berurutan: Bank BCA (1010), Bank Mandiri (1011), a/c DANA (1012), Kas Umar (1013), Kas B'Opi (1014), Kas Rupiah (1015).
 

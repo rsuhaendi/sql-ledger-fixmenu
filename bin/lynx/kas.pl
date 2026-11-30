@@ -175,10 +175,15 @@ sub save {
   # yang benar-benar diisi. Mencegah simpan tidak sengaja menjadi 0 semua.
   $form->error('Buka kolom isian dulu dengan tombol Edit!')
     unless int($form->{editmode} || 0) == 1;
+  $form->error('Ubah jumlah uang fisik dulu sebelum menyimpan!')
+    unless int($form->{changed} || 0) == 1;
+
+  # Baris yang tidak disentuh mewarisi jumlah dari record yang sedang dilihat.
+  # Jadi mengisi satu baris tidak menghapus baris lain.
   my $filled = 0;
   for my $i (0 .. $#DENOMS) {
     my $v = $form->{"qty_$i"};
-    $filled++ if defined($v) && $v ne '';
+    $filled++ if (defined($v) && $v ne '') || int($form->{"base_qty_$i"} || 0);
   }
   $form->error('Isi jumlah uang fisik dulu sebelum menyimpan!') unless $filled;
 
@@ -192,7 +197,10 @@ sub save {
   if ($is_cash) {
     for my $i (0 .. $#DENOMS) {
       my ($label, $denom) = @{ $DENOMS[$i] };
-      my $qty = int($form->{"qty_$i"} || 0);
+      my $v = $form->{"qty_$i"};
+      my $qty = (defined($v) && $v ne '')
+        ? int($v)
+        : int($form->{"base_qty_$i"} || 0);
       $qty = 0 if $qty < 0;
       $actual += $qty * $denom;
       push @denom_rows, [$label, $denom, $qty, $qty * $denom];
@@ -411,6 +419,15 @@ sub view {
   my $denoms_js = join(',', map { $_->[1] } @DENOMS);
   my $is_new = $r->{id} ? 0 : 1;
 
+  # Nilai lama dibawa sebagai hidden supaya baris yang tidak diedit tetap
+  # ikut tersimpan saat Simpan.
+  my $base_hidden = '';
+  for my $i (0 .. $#DENOMS) {
+    my ($label) = @{ $DENOMS[$i] };
+    my $bq = int($stored_qty{$label} || 0);
+    $base_hidden .= qq|<input type=hidden name=base_qty_$i value="$bq">|;
+  }
+
   # Ringkasan selalu memakai data tersimpan; tidak ada hitung() otomatis
   # yang bisa mengisi kembali kolom Jumlah/Hasil dari angka lama.
   my ($init_koin, $init_kertas) = (0, 0);
@@ -483,6 +500,8 @@ sub view {
 <input type=hidden name=id value="$id">
 <input type=hidden name=book_balance value="$book_live">
 <input type=hidden name=editmode id=editmode value="0">
+<input type=hidden name=changed id=changed value="0">
+$base_hidden
 
 <table width=100% border=0 cellpadding=2>
   <tr><th align=right>Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
@@ -512,20 +531,27 @@ var denoms = [$denoms_js];
 function fmt2(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function bukaEdit() {
   document.getElementById('editmode').value = '1';
+  document.getElementById('changed').value = '0';
   var e = document.getElementById('editBtn'); if (e) { e.style.display = 'none'; }
   var s = document.getElementById('saveBtn'); if (s) { s.style.display = 'inline'; }
   for (var i = 0; i < denoms.length; i++) {
     var q = document.main['qty_' + i];
+    var b = document.main['base_qty_' + i];
     if (q) {
+      // Isi ulang jumlah lama supaya total tidak hanya menghitung satu baris.
+      q.value = (b && b.value !== '0') ? b.value : '';
       q.disabled = false;
       q.style.background = '';
       q.style.pointerEvents = '';
     }
   }
+  hitung(-1);
   document.main.qty_0.focus();
 }
 function hitung(idx) {
   var total = 0, koin = 0, kertas = 0;
+  var semua = (typeof idx === 'undefined' \|\| idx < 0);
+  if (!semua) { document.getElementById('changed').value = '1'; }
   for (var i = 0; i < denoms.length; i++) {
     var raw = (document.main['qty_' + i].value + '').replace(/[^0-9.-]/g, '');
     var q = (raw === '') ? 0 : parseFloat(raw);
@@ -533,8 +559,9 @@ function hitung(idx) {
     var sub = q * denoms[i];
     total += sub;
     if (i < 2) { koin += sub; } else { kertas += sub; }
-    // Hanya baris yang disentuh yang diubah. Baris lain dibiarkan apa adanya.
-    if (idx === i) {
+    // Saat Edit dibuka, semua baris disegarkan. Saat user mengetik, hanya
+    // baris yang disentuh yang diubah agar baris lain tidak tertimpa 0.
+    if (semua \|\| idx === i) {
       var e = document.getElementById('qty_echo_' + i);
       var a = document.getElementById('amount_' + i);
       if (e) { e.textContent = (raw === '') ? '' : String(q); }

@@ -339,8 +339,8 @@ sub view {
   }
 
   # Outstanding AR & AP
-  my ($outstanding_ar, $ar_total, $ar_paid) = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(a.amount - a.paid), 0), COALESCE(SUM(a.amount), 0), COALESCE(SUM(a.paid), 0)
+  my $outstanding_ar = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount - a.paid), 0)
     FROM ar a JOIN customer c ON (c.id = a.customer_id)
     WHERE a.approved = '1' AND a.paid != a.amount
       AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|);
@@ -352,8 +352,12 @@ sub view {
     SELECT COALESCE(SUM(paid - amount), 0) FROM ap WHERE approved = '1' AND amount > 0 AND paid > amount|);
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
-  my $ar_omset = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(amount), 0) FROM ar WHERE approved = '1'
+  # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved
+  # dalam periode. Sebelumnya Paid hanya mengambil invoice belum lunas dan
+  # customer non-Suspend, sehingga bisa 0 padahal Revenue > 0.
+  my ($ar_omset, $ar_paid) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(amount), 0), COALESCE(SUM(paid), 0)
+    FROM ar WHERE approved = '1'
     AND transdate >= date '$period_start_sql' AND transdate <= date '$period_end_sql'|);
 
   # Ringkasan pelanggan aktif/suspend
@@ -363,7 +367,7 @@ sub view {
   $dbh->disconnect;
 
   my $balancing  = $tot_akhir - $outstanding_ap;
-  my $ar_progress = ($ar_total > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_total) * 100) : "0.00%";
+  my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
   my $balance_rows_html = join("\n      ", map {

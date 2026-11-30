@@ -332,12 +332,12 @@ sub view {
     { accno => '1010', label => 'Bank BCA' },
     { accno => '1011', label => 'Bank Mandiri' },
     { accno => '1012', label => 'a/c DANA' },
-    { accno => '1015', label => 'Kas Rupiah' },
-    { accno => '1014', label => "Kas B'Opi" },
     { accno => '1013', label => 'Kas Umar' },
+    { accno => '1014', label => "Kas B'Opi" },
+    { accno => '1015', label => 'Kas Rupiah' },
   );
   my @bal_rows;
-  for my $a (@VIEW_ACCOUNTS) {
+  for my $a (sort { $a->{accno} <=> $b->{accno} } @VIEW_ACCOUNTS) {
     my $b = period_balance($dbh, $a->{accno}, $r->{rdnum}) || {};
     my $awal = $b->{saldo_awal} || 0;
     my $masuk = $b->{pemasukan} || 0;

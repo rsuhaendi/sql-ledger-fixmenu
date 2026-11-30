@@ -198,8 +198,10 @@ sub save {
     for my $i (0 .. $#DENOMS) {
       my ($label, $denom) = @{ $DENOMS[$i] };
       my $v = $form->{"qty_$i"};
-      my $qty = (defined($v) && $v ne '')
-        ? int($v)
+      # Baris yang sengaja dikosongkan (chg_i=1) menjadi 0. Baris yang tidak
+      # disentuh mewarisi nilai lama.
+      my $qty = int($form->{"chg_$i"} || 0)
+        ? ((defined($v) && $v ne '') ? int($v) : 0)
         : int($form->{"base_qty_$i"} || 0);
       $qty = 0 if $qty < 0;
       $actual += $qty * $denom;
@@ -386,11 +388,11 @@ sub view {
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty = '';
-    # Baris yang tidak diisi (qty 0) sengaja ditampilkan kosong.
-    my $hasil_init = (defined($stored_qty{$label}) && $stored_qty{$label} != 0)
-      ? int($stored_qty{$label}) : '';
-    my $amount_init = (defined($stored_amt{$label}) && $stored_amt{$label} != 0)
-      ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0") : '';
+    # Kosong dibaca sebagai 0, jadi Hasil/Subtotal tetap menampilkan angka 0.
+    my $hasil_init = defined($stored_qty{$label}) ? int($stored_qty{$label}) : 0;
+    my $amount_init = defined($stored_amt{$label})
+      ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
+      : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
@@ -426,6 +428,7 @@ sub view {
     my ($label) = @{ $DENOMS[$i] };
     my $bq = int($stored_qty{$label} || 0);
     $base_hidden .= qq|<input type=hidden name=base_qty_$i value="$bq">|;
+    $base_hidden .= qq|<input type=hidden name=chg_$i id=chg_$i value="0">|;
   }
 
   # Ringkasan selalu memakai data tersimpan; tidak ada hitung() otomatis
@@ -539,7 +542,7 @@ function bukaEdit() {
     var b = document.main['base_qty_' + i];
     if (q) {
       // Isi ulang jumlah lama supaya total tidak hanya menghitung satu baris.
-      q.value = (b && b.value !== '0') ? b.value : '';
+      q.value = b ? b.value : '0';
       q.disabled = false;
       q.style.background = '';
       q.style.pointerEvents = '';
@@ -551,7 +554,11 @@ function bukaEdit() {
 function hitung(idx) {
   var total = 0, koin = 0, kertas = 0;
   var semua = (typeof idx === 'undefined' \|\| idx < 0);
-  if (!semua) { document.getElementById('changed').value = '1'; }
+  if (!semua) {
+    document.getElementById('changed').value = '1';
+    var c = document.getElementById('chg_' + idx);
+    if (c) { c.value = '1'; }
+  }
   for (var i = 0; i < denoms.length; i++) {
     var raw = (document.main['qty_' + i].value + '').replace(/[^0-9.-]/g, '');
     var q = (raw === '') ? 0 : parseFloat(raw);
@@ -564,8 +571,8 @@ function hitung(idx) {
     if (semua \|\| idx === i) {
       var e = document.getElementById('qty_echo_' + i);
       var a = document.getElementById('amount_' + i);
-      if (e) { e.textContent = (raw === '') ? '' : String(q); }
-      if (a) { a.textContent = (raw === '') ? '' : fmt2(sub); }
+      if (e) { e.textContent = String(q); }
+      if (a) { a.textContent = fmt2(sub); }
     }
   }
   var book = parseFloat((document.main.book_balance.value + '').replace(/[^0-9.-]/g, '') \|\| 0);

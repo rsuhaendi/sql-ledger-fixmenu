@@ -514,7 +514,7 @@ $base_hidden
 </table>
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-  <colgroup><col style="width:60%"><col style="width:13%"><col style="width:13%"><col style="width:14%"></colgroup>
+  <colgroup><col style="width:66%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>
   <tr><th class=listtop colspan=4 align=left>Hitungan Fisik</th></tr>
   <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
   $qty_rows

@@ -1,12 +1,12 @@
 #!/usr/bin/env perl
 #=====================================================================
-# SQL-Ledger - Antrean Cron Invoice ISP
+# SQL-Ledger - Status Cron (Antrean Invoice ISP)
 #
-# Menu: AR -> Reports -> Transactions Cron Invoice
+# Menu: AR -> Reports -> Status Cron
 #
 # Menampilkan siklus tagihan yang akan/ sudah dibuat oleh
-# bin/generate-invoice-cron.pl, lengkap dengan filter periode, customer,
-# jenis pembayaran, status ISP, status tagihan, dan salesperson.
+# bin/generate-invoice-cron.pl. Gaya filter mengikuti halaman
+# AR -> Reports -> Transactions.
 #=====================================================================
 
 require "$form->{path}/js.pl";
@@ -48,7 +48,8 @@ sub fmt_date {
   return $form->format_date($df, "$y$m$d");
 }
 
-sub search { &report }
+sub search    { &report }
+sub continue  { &report }
 
 sub report {
 
@@ -60,6 +61,26 @@ sub report {
   unless ($submitted) {
     $form->{todate} = $form->current_date(\%myconfig) unless $form->{todate};
   }
+
+  my @column_index = qw(cycle name address site salesperson billing_type part amount status inv);
+  my %column_label = (
+    cycle       => 'Cycle',
+    name        => 'Customer',
+    address     => 'Address',
+    site        => 'Site',
+    salesperson => 'Salesperson',
+    billing_type=> 'Jenis',
+    part        => 'Paket',
+    amount      => 'Amount',
+    status      => 'Status',
+    inv         => 'Invoice',
+  );
+  my %column_align = (amount => 'right');
+
+  for my $c (@column_index) {
+    $form->{"l_$c"} = 'Y' unless $submitted;
+  }
+  my @selected = grep { $form->{"l_$_"} } @column_index;
 
   my $from_sql = sql_date($form->datetonum(\%myconfig, $form->{fromdate}));
   my $to_sql   = sql_date($form->datetonum(\%myconfig, $form->{todate}));
@@ -102,7 +123,14 @@ sub report {
     my $c = sqlesc($form->{customer_search});
     push @where, qq{(s.name ILIKE '%$c%' OR s.customernumber ILIKE '%$c%')};
   }
-
+  if ($form->{part_description}) {
+    my $v = sqlesc($form->{part_description});
+    push @where, qq{s.part_description ILIKE '%$v%'};
+  }
+  if ($form->{invnumber}) {
+    my $v = sqlesc($form->{invnumber});
+    push @where, qq{a.invnumber ILIKE '%$v%'};
+  }
   if ($form->{employee_id}) {
     push @where, q{s.employee_id = }.int($form->{employee_id});
   }
@@ -160,15 +188,10 @@ sub report {
     push @rows, $r;
   }
   $sth->finish;
-
-  my $employee_options = qq{<option value="">-- Semua --</option>\n};
-  for my $e (@$employees) {
-    my $sel = ($form->{employee_id} && $form->{employee_id} == $e->{id}) ? ' selected' : '';
-    $employee_options .= qq{<option value="$e->{id}"$sel>}.htmlescape($e->{name}).qq{</option>\n};
-  }
+  $dbh->disconnect;
 
   my $sel = sub {
-    my ($name, $value, @opts) = @_;
+    my ($name, @opts) = @_;
     my $out = qq{<select name="$name">};
     for my $o (@opts) {
       my ($v, $label) = @$o;
@@ -178,114 +201,194 @@ sub report {
     return $out.qq{</select>};
   };
 
-  $form->header;
-  if ($form->{menubar}) {
-    require "$form->{path}/menu.pl";
-    &menubar;
+  my $employee_options = qq{<option value="">-- Semua --</option>};
+  for my $e (@$employees) {
+    my $s = ($form->{employee_id} && $form->{employee_id} == $e->{id}) ? ' selected' : '';
+    $employee_options .= qq{<option value="$e->{id}"$s>}.htmlescape($e->{name}).qq{</option>};
   }
-  &calendar;
 
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], ($form->{precision} || 2), '&nbsp;') };
   my $hidden = '<input type=hidden name=path value="'.htmlescape($form->{path}).'">'
-             . '<input type=hidden name=login value="'.htmlescape($form->{login}).'">';
+             . '<input type=hidden name=login value="'.htmlescape($form->{login}).'">'
+             . '<input type=hidden name=submitted value="1">';
 
+  # Header tabel mengikuti kolom yang dicentang.
+  my $headers = '';
+  for my $c (@selected) {
+    my $a = $column_align{$c} || 'left';
+    $headers .= qq{<th class=listheading align=$a>}.htmlescape($column_label{$c}).qq{</th>};
+  }
+
+  # Baris data.
   my $rows_html = '';
   my $i = 0;
   for my $r (@rows) {
     $i++; $i %= 2;
-    my $cycle = fmt_date($r->{cycle_iso});
     my $billed = $r->{ar_id} ? 1 : 0;
-    my $status = $billed
-      ? qq{<b style="color:#0a7d12">Sudah</b>}
-      : qq{<b style="color:#ff8c00">Belum</b>};
-    my $inv = $billed
-      ? qq{<a href="is.pl?action=edit&id=$r->{ar_id}&path=$p&login=$lg">}.htmlescape($r->{invnumber}).qq{</a>}
-      : '&nbsp;';
-    $rows_html .= qq|
-  <tr class=listrow$i>
-    <td nowrap>|.htmlescape($cycle).qq|</td>
-    <td><a href="ct.pl?action=edit&db=customer&id=$r->{customer_id}&path=$p&login=$lg">|.htmlescape($r->{name}).qq|</a></td>
-    <td>|.htmlescape($r->{address}).qq|</td>
-    <td>|.htmlescape($r->{site}).qq|</td>
-    <td>|.htmlescape($r->{salesperson}).qq|</td>
-    <td>|.htmlescape($r->{billing_type}).qq|</td>
-    <td>|.htmlescape($r->{part_description}).qq|</td>
-    <td align=right>|.&{$fmt}($r->{amount}).qq|</td>
-    <td>$status</td>
-    <td>$inv</td>
-  </tr>|;
+    my %cd = (
+      cycle       => htmlescape(fmt_date($r->{cycle_iso})),
+      name        => '<a href="ct.pl?action=edit&db=customer&id='.$r->{customer_id}
+                     .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>',
+      address     => htmlescape($r->{address}),
+      site        => htmlescape($r->{site}),
+      salesperson => htmlescape($r->{salesperson}),
+      billing_type=> htmlescape($r->{billing_type}),
+      part        => htmlescape($r->{part_description}),
+      amount      => &{$fmt}($r->{amount}),
+      status      => $billed
+                     ? '<b style="color:#0a7d12">Sudah</b>'
+                     : '<b style="color:#ff8c00">Belum</b>',
+      inv         => $billed
+                     ? '<a href="is.pl?action=edit&id='.$r->{ar_id}
+                       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{invnumber}).'</a>'
+                     : '&nbsp;',
+    );
+    $rows_html .= qq{  <tr class=listrow$i>};
+    for my $c (@selected) {
+      my $a = $column_align{$c} || 'left';
+      $rows_html .= qq{<td align=$a>}.($cd{$c} // '&nbsp;').qq{</td>};
+    }
+    $rows_html .= qq{</tr>};
   }
-  $rows_html = qq{  <tr class=listrow1><td colspan=10>Tidak ada data.</td></tr>} unless @rows;
+  $rows_html = qq{  <tr class=listrow1><td colspan=}.scalar(@selected).qq{>Tidak ada data.</td></tr>} unless @rows;
+
+  # Baris total.
+  my $total_html = '';
+  if (grep { $_ eq 'amount' } @selected) {
+    my $idx = 0;
+    $idx++ while $selected[$idx] ne 'amount';
+    my $before = $idx;
+    my $after  = scalar(@selected) - $idx - 1;
+    $total_html = qq{<tr class=listtotal>};
+    $total_html .= qq{<td class=listtotal colspan=$before align=right><b>TOTAL</b></td>} if $before;
+    $total_html .= qq{<td class=listtotal align=right><b>}.&{$fmt}($total).qq{</b></td>};
+    $total_html .= qq{<td class=listtotal colspan=$after>&nbsp;</td>} if $after;
+    $total_html .= qq{</tr>};
+  } else {
+    $total_html = qq{<tr class=listtotal><td class=listtotal colspan=}.scalar(@selected)
+                  .qq{ align=right><b>TOTAL: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
+  }
+
+  # Checkbox "Include in Report" ala AR Transactions.
+  my @f;
+  for my $c (@column_index) {
+    my $checked = $form->{"l_$c"} ? ' checked' : '';
+    push @f, qq{<input name="l_$c" class=checkbox type=checkbox value=Y$checked> $column_label{$c}};
+  }
+  my $checkbox_rows = '';
+  while (@f) {
+    $checkbox_rows .= qq{<tr>};
+    for (1 .. 5) {
+      my $x = shift @f // '';
+      $checkbox_rows .= qq{<td nowrap>$x</td>};
+    }
+    $checkbox_rows .= qq{</tr>};
+  }
+
+  $form->header;
+  &calendar;
 
   print qq|
 <body>
-<form method=post name=main action="$form->{script}">
-<input type=hidden name=action value="report">
-<input type=hidden name=submitted value="1">
+<form method=post name="main" action="$form->{script}">
 $hidden
 <table width=100%>
-  <tr><th class=listtop>AR - Transactions Cron Invoice - Antrean Tagih ISP</th></tr>
+  <tr><th class=listtop>AR - Status Cron - Antrean Tagih ISP</th></tr>
   <tr height="5"></tr>
-</table>
-
-<table width=100% border=0 cellpadding=2>
   <tr>
-    <td nowrap><b>Dari</b><br><input name=fromdate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{fromdate}).qq|">|.&js_calendar('main', 'fromdate').qq|</td>
-    <td nowrap><b>Sampai</b><br><input name=todate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{todate}).qq|">|.&js_calendar('main', 'todate').qq|</td>
-    <td nowrap><b>Customer</b><br><input name=customer_search size=18 value="|.htmlescape($form->{customer_search}).qq|"></td>
-    <td nowrap><b>Jenis Pembayaran</b><br>|
-    .$sel->('billing_type', $form->{billing_type},
-            ['all', 'Semua'], ['Prabayar', 'Prabayar'], ['Pascabayar', 'Pascabayar']).qq|</td>
-    <td nowrap><b>Status ISP</b><br>|
-    .$sel->('isp_status', $form->{isp_status},
-            ['Aktif', 'Aktif'], ['Suspend', 'Suspend'], ['all', 'Semua']).qq|</td>
-    <td nowrap><b>Tagihan</b><br>|
-    .$sel->('billed_status', $form->{billed_status},
-            ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
-    <td nowrap><b>Salesperson</b><br><select name=employee_id>$employee_options</select></td>
-    <td nowrap>&nbsp;<br><input class=submit type=submit value="Tampilkan"></td>
+    <td>
+      <table>
+        <tr valign=top>
+          <td>
+            <table>
+              <tr>
+                <th align=right nowrap>Customer</th>
+                <td colspan=3><input name=customer_search size=30 value="|.htmlescape($form->{customer_search}).qq|"></td>
+              </tr>
+              <tr>
+                <th align=right nowrap>From</th>
+                <td colspan=3 nowrap><input name=fromdate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{fromdate}).qq|">|.&js_calendar('main', 'fromdate').qq|<b>To</b> <input name=todate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{todate}).qq|">|.&js_calendar('main', 'todate').qq|</td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Jenis Pembayaran</th>
+                <td colspan=3>|
+                .$sel->('billing_type',
+                        ['all', 'Semua'], ['Prabayar', 'Prabayar'], ['Pascabayar', 'Pascabayar']).qq|</td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Status ISP</th>
+                <td colspan=3>|
+                .$sel->('isp_status',
+                        ['Aktif', 'Aktif'], ['Suspend', 'Suspend'], ['all', 'Semua']).qq|</td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Tagihan</th>
+                <td colspan=3>|
+                .$sel->('billed_status',
+                        ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
+              </tr>
+            </table>
+          </td>
+          <td>
+            <table>
+              <tr>
+                <th align=right nowrap>Salesperson</th>
+                <td><select name=employee_id>$employee_options</select></td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Paket</th>
+                <td><input name=part_description size=30 value="|.htmlescape($form->{part_description}).qq|"></td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Invoice Number</th>
+                <td><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"></td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
   </tr>
+  <tr>
+    <td>
+      <table>
+        <tr>
+          <th align=right nowrap>Include in Report</th>
+          <td>
+            <table width=100%>
+              $checkbox_rows
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr><td><hr size=3 noshade></td></tr>
 </table>
 
-<p style="margin:4pt 0">Filter <b>Sampai</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan untuk melihat semua siklus.</p>
-
-<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-  <colgroup>
-    <col style="width:9%"><col style="width:13%"><col style="width:19%"><col style="width:9%">
-    <col style="width:12%"><col style="width:8%"><col style="width:12%"><col style="width:8%">
-    <col style="width:6%"><col style="width:4%">
-  </colgroup>
-  <tr class=listheading>
-    <th class=listheading align=left>Cycle</th>
-    <th class=listheading align=left>Customer</th>
-    <th class=listheading align=left>Address</th>
-    <th class=listheading align=left>Site</th>
-    <th class=listheading align=left>Salesperson</th>
-    <th class=listheading align=left>Jenis</th>
-    <th class=listheading align=left>Paket</th>
-    <th class=listheading align=right>Amount</th>
-    <th class=listheading align=left>Status</th>
-    <th class=listheading align=left>Invoice</th>
-  </tr>
-  $rows_html
+<input type=hidden name=action value=continue>
+<input class=submit type=submit name=action value="Continue">
+</form>
 |;
 
-  print qq|
-  <tr class=listtotal>
-    <td class=listtotal colspan=7 align=right><b>TOTAL</b></td>
-    <td class=listtotal align=right><b>|.&{$fmt}($total).qq|</b></td>
-    <td class=listtotal colspan=2>&nbsp;</td>
-  </tr>
-</table>
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
 
-<p>
-<a href="$form->{script}?action=search&path=$p&login=$lg"><input class=submit type=button value="Reset Filter"></a>
-</form>
+  print qq|
+<p style="margin:4pt 0">Filter <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan untuk melihat semua siklus. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
+
+<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
+  <tr class=listheading>
+    $headers
+  </tr>
+  $rows_html
+  $total_html
+</table>
 </body>
 </html>
 |;
-
-  $dbh->disconnect;
 }

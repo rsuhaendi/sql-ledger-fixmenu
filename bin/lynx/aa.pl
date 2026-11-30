@@ -1736,6 +1736,13 @@ sub search {
   }
 
   
+  my $l_site = '';
+  my $l_ispstatus = '';
+  if ($form->{vc} eq 'customer') {
+    $l_site = qq|<input name="l_site" class=checkbox type=checkbox value=Y> |.$locale->text('Site');
+    $l_ispstatus = qq|<input name="l_ispstatus" class=checkbox type=checkbox value=Y> Status ISP|;
+  }
+
   @f = ();
   push @f, qq|<input name="l_runningnumber" class=checkbox type=checkbox value=Y> |.$locale->text('No.');
   push @f, qq|<input name="l_id" class=checkbox type=checkbox value=Y> |.$locale->text('ID');
@@ -1749,6 +1756,8 @@ sub search {
   push @f, $l_vendornumber if $l_vendornumber;
   push @f, qq|<input name="l_taxnumber" class=checkbox type=checkbox value=Y>$vctaxnumber|;
   push @f, qq|<input name="l_address" class=checkbox type=checkbox value=Y> |.$locale->text('Address');
+  push @f, $l_site if $l_site;
+  push @f, $l_ispstatus if $l_ispstatus;
   push @f, qq|<input name="l_city" class=checkbox type=checkbox value=Y> |.$locale->text('City');
   push @f, qq|<input name="l_zipcode" class=checkbox type=checkbox value=Y> |.$locale->text('Zipcode');
   push @f, qq|<input name="l_country" class=checkbox type=checkbox value=Y> |.$locale->text('Country');
@@ -2063,7 +2072,7 @@ sub transactions {
   }
 
 
-  @columns = $form->sort_columns(qw(transdate id invnumber ordnumber ponumber description name customernumber vendornumber taxnumber address city zipcode country netamount tax amount paid paymentaccount paymentmethod due curr datepaid duedate memo notes till employee warehouse shippingpoint shipvia waybill dcn paymentdiff department));
+  @columns = $form->sort_columns(qw(transdate id invnumber ordnumber ponumber description name customernumber vendornumber taxnumber address site ispstatus city zipcode country netamount tax amount paid paymentaccount paymentmethod due curr datepaid duedate memo notes till employee warehouse shippingpoint shipvia waybill dcn paymentdiff department));
   unshift @columns, "runningnumber";
 
   @column_index = qw(delete);
@@ -2123,6 +2132,8 @@ sub transactions {
   $column_data{$namefld} = "<th><a class=listheading href=$href&sort=$namefld>$namenumber</a></th>";
   $column_data{taxnumber} = "<th><a class=listheading href=$href&sort=taxnumber>$vcnumber</th>";
   $column_data{address} = "<th class=listheading>" . $locale->text('Address') . "</th>";
+  $column_data{site} = "<th><a class=listheading href=$href&sort=site>" . $locale->text('Site') . "</a></th>";
+  $column_data{ispstatus} = "<th class=listheading>Status ISP</th>";
   $column_data{city} = "<th><a class=listheading href=$href&sort=city>" . $locale->text('City') . "</th>";
   $column_data{zipcode} = "<th><a class=listheading href=$href&sort=zipcode>" . $locale->text('Zipcode') . "</th>";
   $column_data{country} = "<th><a class=listheading href=$href&sort=country>" . $locale->text('Country') . "</th>";
@@ -2282,7 +2293,12 @@ sub transactions {
     
     for (qw(notes description memo)) { $ref->{$_} =~ s/\r?\n/<br>/g }
     for (qw(transdate datepaid duedate)) { $column_data{$_} = "<td nowrap>$ref->{$_}&nbsp;</td>" }
-    for (qw(department ordnumber ponumber notes warehouse shippingpoint shipvia waybill employee till source memo description projectnumber taxnumber address city zipcode country dcn paymentaccount paymentmethod)) { $column_data{$_} = "<td>$ref->{$_}&nbsp;</td>" }
+    for (qw(department ordnumber ponumber notes warehouse shippingpoint shipvia waybill employee till source memo description projectnumber taxnumber address site ispstatus city zipcode country dcn paymentaccount paymentmethod)) { $column_data{$_} = "<td>$ref->{$_}&nbsp;</td>" }
+    if ($form->{vc} eq 'customer') {
+      $column_data{ispstatus} = (lc($ref->{ispstatus} || '') eq 'suspend')
+        ? '<td><b style="color:#d00000">Suspend</b></td>'
+        : '<td><b style="color:#0a7d12">Aktif</b></td>';
+    }
     $column_data{$namefld} = "<td>$ref->{$namefld}&nbsp;</td>";
     
     if ($ref->{paymentdiff} <= 0) {

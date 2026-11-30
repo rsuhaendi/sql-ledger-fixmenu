@@ -212,6 +212,12 @@ Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pemba
 - Halaman **Lacak Kelebihan Pembayaran** dan **Lacak Kekurangan Bayar** memakai kolom **Address | Site | Salesperson** yang sama pada bagian **AR (pelanggan)**. Bagian **AP (supplier)** sengaja tidak diubah.
 - **Monitoring Summary**: **Revenue**, **Paid**, dan **Progress** dihitung dari AR yang di-approve **pada periode yang sama**, sehingga invoice lunas ikut dihitung. **Outstanding AR** tetap berasal dari invoice belum lunas dengan customer non-Suspend.
 
+### AR → Reports → Transactions
+
+- Checkbox **Include in Report** kini juga punya **Site** dan **Status ISP** (khusus sisi customer / AR).
+- **Site** diambil dari `customer.site`; **Status ISP** dari `customer.isp_status`, tampil sebagai **Aktif** (hijau) atau **Suspend** (merah).
+- Keduanya bisa dicentang bersama kolom lain. Sisi **AP / vendor** sengaja tidak mendapat dua kolom ini.
+
 ### Konsep: Kas Aktual bukan akun GL
 
 Akun **1010–1015** adalah akun **pembukuan GL**. CashFlow menambahkan entitas tersendiri bernama **Kas Aktual (hitung fisik)** yang **bukan bagian dari chart of accounts**. Entitas ini berisi hitungan uang fisik per pecahan, lalu dibandingkan dengan saldo GL **1015 Kas Rupiah** untuk menentukan **OK** atau **SELISIH**. Jadi nilai aktual dan nilai pembukuan adalah dua hal yang terpisah.

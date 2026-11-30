@@ -843,6 +843,11 @@ sub transactions {
     $acc_trans_join .= qq|)|;
   }
     
+  # Site dan Status ISP hanya ada di customer; untuk vendor dikosongkan.
+  my $isp_cols = ($form->{vc} eq 'customer')
+    ? ', vc.site, vc.isp_status AS ispstatus'
+    : ", NULL AS site, NULL AS ispstatus";
+
   my $query = qq|SELECT a.id, a.invnumber, a.ordnumber, a.transdate,
                  a.duedate, ($taxfld) * $ml AS tax,
                  a.amount, ($paid) AS paid,
@@ -856,6 +861,7 @@ sub transactions {
                  a.datepaid - a.duedate AS paymentdiff,
                  ad.address1, ad.address2, ad.city, ad.zipcode, ad.country,
                  c.description AS paymentaccount, vc.taxnumber
+                 $isp_cols
                  $acc_trans_flds
                  FROM $table a
                  JOIN $form->{vc} vc ON (a.$form->{vc}_id = vc.id)

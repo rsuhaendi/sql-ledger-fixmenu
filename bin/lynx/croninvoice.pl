@@ -62,7 +62,7 @@ sub report {
     $form->{todate} = $form->current_date(\%myconfig) unless $form->{todate};
   }
 
-  my @column_index = qw(cycle name address site salesperson billing_type part amount status inv);
+  my @column_index = qw(cycle name address site salesperson billing_type isp part amount status inv);
   my %column_label = (
     cycle       => 'Cycle',
     name        => 'Customer',
@@ -70,9 +70,10 @@ sub report {
     site        => 'Site',
     salesperson => 'Salesperson',
     billing_type=> 'Jenis',
+    isp         => 'Status ISP',
     part        => 'Paket',
     amount      => 'Amount',
-    status      => 'Status',
+    status      => 'Status Tagihan',
     inv         => 'Invoice',
   );
   my %column_align = (amount => 'right');
@@ -168,7 +169,8 @@ sub report {
         ) AS g(n)
     )
     SELECT s.customer_id, s.name, s.customernumber, s.address, s.site,
-           s.salesperson, s.billing_type, s.part_description, s.sellprice AS amount,
+           s.salesperson, s.billing_type, s.isp_status,
+           s.part_description, s.sellprice AS amount,
            to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
            a.id AS ar_id, a.invnumber
       FROM cycles s
@@ -235,6 +237,9 @@ sub report {
       site        => htmlescape($r->{site}),
       salesperson => htmlescape($r->{salesperson}),
       billing_type=> htmlescape($r->{billing_type}),
+      isp         => (lc($r->{isp_status} || '') eq 'suspend')
+                     ? '<b style="color:#d00000">Suspend</b>'
+                     : '<b style="color:#0a7d12">Aktif</b>',
       part        => htmlescape($r->{part_description}),
       amount      => &{$fmt}($r->{amount}),
       status      => $billed
@@ -379,7 +384,7 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0">Filter <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan untuk melihat semua siklus. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
+<p style="margin:4pt 0">Filter <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <tr class=listheading>

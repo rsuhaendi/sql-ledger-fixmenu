@@ -150,7 +150,12 @@ Tambahkan ke crontab (jalankan tiap hari pukul 00:00):
 
 Untuk memantau antreannya, buka menu **AR → Reports → Status Cron**.
 
-Gaya filter mengikuti halaman **AR → Reports → Transactions**: form filter di bagian atas, tombol **Continue**, serta checkbox **Include in Report** untuk memilih kolom yang tampil. Kolom yang bisa dicentang: **Cycle, Customer, Address, Site, Salesperson, Jenis, Paket, Amount, Status, Invoice**.
+Gaya filter mengikuti halaman **AR → Reports → Transactions**: form filter di bagian atas, tombol **Continue**, serta checkbox **Include in Report** untuk memilih kolom yang tampil. Kolom yang bisa dicentang: **Cycle, Customer, Address, Site, Salesperson, Jenis, Status ISP, Paket, Amount, Status Tagihan, Invoice**.
+
+- **Status ISP** menampilkan `Aktif` (hijau) atau `Suspend` (merah) sesuai field Status di Edit Customer.
+- **Status Tagihan** menampilkan `Belum` (belum punya invoice) atau `Sudah` (sudah ada invoice, bisa diklik).
+
+Perhatikan: filter **Status ISP** defaultnya **Aktif**, mengikuti perilaku cron yang melewati customer Suspend. Pilih **Semua** bila ingin melihat juga customer Suspend beserta invoice yang sudah dibuat untuknya.
 
 Filter yang tersedia:
 

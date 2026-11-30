@@ -162,6 +162,19 @@ CREATE TABLE customer (
   remittancevoucher bool,
   prepayment_accno_id int
 );
+
+CREATE TABLE customer_isp_status_history (
+  id int DEFAULT nextval('id'),
+  customer_id int NOT NULL,
+  status varchar(32) NOT NULL,
+  changed_at timestamp NOT NULL DEFAULT now(),
+  login text,
+  resume_date date,
+  PRIMARY KEY (id)
+);
+CREATE INDEX customer_isp_status_history_customer_idx
+  ON customer_isp_status_history (customer_id, changed_at DESC);
+GRANT ALL ON customer_isp_status_history TO "sql-ledger";
 --
 CREATE TABLE parts (
   id int DEFAULT nextval('id'),

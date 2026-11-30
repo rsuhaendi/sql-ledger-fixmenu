@@ -191,7 +191,16 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 > psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
 > ```
 >
-> Kolom `billing_resume` ditambahkan oleh `sql/Pg-upgrade-all-custom.sql` (aman dijalankan berulang kali).
+> Kolom `billing_resume` dan tabel `customer_isp_status_history` ditambahkan oleh `sql/Pg-upgrade-all-custom.sql` (aman dijalankan berulang kali).
+
+### Customers → Reports → History Suspend
+
+Menu **Customers → Reports → History Suspend** menampilkan riwayat perubahan Status ISP lengkap dengan **tanggal dan jam** (`Waktu`), Customer, **Address**, Site, Salesperson, Status, **Awal Siklus**, dan Petugas yang mengubah.
+
+- Filter: **Customer** (nama/nomor), **From / To** (tanggal), dan **Status** (Semua / Suspend / Aktif).
+- Baris **Suspend** merah, **Aktif** hijau.
+- **Awal Siklus** diisi otomatis saat reaktivasi, yaitu **tanggal 1 bulan berjalan** saat status diubah ke Aktif (bukan tanggal reaktivasi persis; tanggal/jam reaktivasi ada di kolom **Waktu**). Siklus sebelum tanggal itu tidak ditagih. Contoh: diaktifkan kembali 30 Nov 2026 → Awal Siklus **11-01-2026**, dan invoice Nov tetap ditagih.
+- Riwayat hanya mulai tercatat sejak fitur ini aktif; perubahan lama sebelum migrasi tidak bisa direkonstruksi.
 
 ## 9. CashFlow (Rekonsiliasi)
 

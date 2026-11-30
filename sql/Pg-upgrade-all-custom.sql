@@ -24,6 +24,20 @@ UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
 -- Awal siklus tagih setelah reaktivasi dari Suspend.
 -- Siklus sebelum tanggal ini sengaja dilewati (layanan mati), tidak di-backfill.
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_resume date;
+
+-- Riwayat perubahan Status ISP (Suspend / Aktif) lengkap dengan waktu.
+CREATE TABLE IF NOT EXISTS customer_isp_status_history (
+  id int DEFAULT nextval('id'),
+  customer_id int NOT NULL,
+  status varchar(32) NOT NULL,
+  changed_at timestamp NOT NULL DEFAULT now(),
+  login text,
+  resume_date date,
+  PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS customer_isp_status_history_customer_idx
+  ON customer_isp_status_history (customer_id, changed_at DESC);
+GRANT ALL ON customer_isp_status_history TO "sql-ledger";
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;

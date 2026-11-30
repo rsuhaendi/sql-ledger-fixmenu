@@ -353,13 +353,17 @@ sub save {
   # Reaktivasi Suspend -> Aktif: awal siklus digeser ke awal bulan berjalan.
   # Siklus yang lewat saat layanan mati sengaja tidak di-backfill cron.
   my $resume_now = 0;
+  my $status_changed = 0;
+  my $new_status = $form->{isp_status} || 'Aktif';
   if ($form->{db} eq 'customer') {
     my $cid = ($form->{id} || 0) * 1;
     if ($cid) {
       my ($old_status) = $dbh->selectrow_array(
         qq|SELECT coalesce(isp_status, 'Aktif') FROM customer WHERE id = $cid|);
-      my $new_status = $form->{isp_status} || 'Aktif';
+      $status_changed = 1 if (($old_status || '') ne $new_status);
       $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
+    } else {
+      $status_changed = 1; # customer baru: catat status awal
     }
   }
 
@@ -741,6 +745,17 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
   $form->add_shipto($dbh, $form->{id});
 
   $form->save_reference($dbh, $form->{db});
+
+  # Catat riwayat Status ISP (waktu Suspend / Aktif kembali) untuk report.
+  if ($status_changed && $form->{db} eq 'customer' && $form->{id}) {
+    my $resume_sql = $resume_now ? "date_trunc('month', current_date)::date" : 'NULL';
+    my $query_hist = qq|
+      INSERT INTO customer_isp_status_history
+              (customer_id, status, changed_at, login, resume_date)
+      VALUES ($form->{id}, |.$dbh->quote($new_status).qq|, now(),
+              |.$dbh->quote($form->{login} // '').qq|, $resume_sql)|;
+    $dbh->do($query_hist) || $form->dberror($query_hist);
+  }
 
   my $rc = $dbh->commit;
   

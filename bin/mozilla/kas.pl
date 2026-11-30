@@ -371,16 +371,18 @@ sub view {
   # tersimpan dan kolom Subtotal menampilkan nilai pecahan tersimpan.
   my $qty_rows = '';
   # Kolom isian benar-benar nonaktif (tidak bisa diklik/ditgetik) sampai
-  # tombol Edit ditekan.
-  my $qty_attrs = ' disabled onChange="hitung()" autocomplete="off" style="background:#f0f0f0;pointer-events:none"';
+  # tombol Edit ditekan. hitung() dipanggil dengan index baris yang diubah
+  # supaya baris lain tidak ikut tertimpa 0.
+  my $qty_attrs = ' disabled autocomplete="off" style="background:#f0f0f0;pointer-events:none"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
     my $qty = '';
-    my $hasil_init = defined($stored_qty{$label}) ? int($stored_qty{$label}) : '';
-    my $amount_init = defined($stored_amt{$label})
-      ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
-      : '';
+    # Baris yang tidak diisi (qty 0) sengaja ditampilkan kosong.
+    my $hasil_init = (defined($stored_qty{$label}) && $stored_qty{$label} != 0)
+      ? int($stored_qty{$label}) : '';
+    my $amount_init = (defined($stored_amt{$label}) && $stored_amt{$label} != 0)
+      ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0") : '';
     my $is_koin = ($label =~ /^Koin/);
     $is_koin ? $qk++ : $qt++;
     my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
@@ -388,7 +390,7 @@ sub view {
     $qty_rows .= qq|
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
-          <td><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty"$qty_attrs></td>
+          <td><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
           <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
@@ -522,16 +524,22 @@ function bukaEdit() {
   }
   document.main.qty_0.focus();
 }
-function hitung() {
+function hitung(idx) {
   var total = 0, koin = 0, kertas = 0;
   for (var i = 0; i < denoms.length; i++) {
-    var q = parseFloat((document.main['qty_' + i].value + '').replace(/[^0-9.-]/g, ''));
+    var raw = (document.main['qty_' + i].value + '').replace(/[^0-9.-]/g, '');
+    var q = (raw === '') ? 0 : parseFloat(raw);
     if (isNaN(q)) { q = 0; }
     var sub = q * denoms[i];
     total += sub;
     if (i < 2) { koin += sub; } else { kertas += sub; }
-    var e = document.getElementById('qty_echo_' + i); if (e) { e.textContent = String(q); }
-    var a = document.getElementById('amount_' + i); if (a) { a.textContent = fmt2(sub); }
+    // Hanya baris yang disentuh yang diubah. Baris lain dibiarkan apa adanya.
+    if (idx === i) {
+      var e = document.getElementById('qty_echo_' + i);
+      var a = document.getElementById('amount_' + i);
+      if (e) { e.textContent = (raw === '') ? '' : String(q); }
+      if (a) { a.textContent = (raw === '') ? '' : fmt2(sub); }
+    }
   }
   var book = parseFloat((document.main.book_balance.value + '').replace(/[^0-9.-]/g, '') \|\| 0);
   var diff = total - book;

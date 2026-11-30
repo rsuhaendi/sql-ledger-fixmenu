@@ -616,6 +616,7 @@ sub invoices_due {
 
   @column_index = ();
   push @column_index, qw(detail name);
+  push @column_index, qw(site salesperson) if $form->{vc} eq 'customer';
   push @column_index, "$form->{vc}number";
   push @column_index, qw(amount due checked paid memo source);
   push @column_index, "language" if $form->{selectlanguage};
@@ -644,6 +645,10 @@ sub invoices_due {
   $column_data{detail} = qq|<th></th>|;
   $column_data{"$form->{vc}number"} = qq|<th>$vcnumber</th>|;
   $column_data{name} = qq|<th>$vcname</th>|;
+  if ($form->{vc} eq 'customer') {
+    $column_data{site} = qq|<th>Address Site</th>|;
+    $column_data{salesperson} = qq|<th>Sales Person</th>|;
+  }
   $column_data{amount} = qq|<th>|.$locale->text('Amount')."</th>";
   $column_data{due} = qq|<th>|.$locale->text('Due')."</th>";
   $column_data{paid} = qq|<th>|.$locale->text('Paid')."</th>";
@@ -676,7 +681,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due site salesperson));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -692,6 +697,10 @@ sub invoices_due {
 
     $column_data{"$form->{vc}number"} = qq|<td>$form->{"$form->{vc}number_$i"}</td>|;
     $column_data{name} = qq|<td>$form->{"name_$i"}</td>|;
+    if ($form->{vc} eq 'customer') {
+      $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;
+      $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
+    }
     
     $column_data{memo} = qq|<td align=center><input name="memo_$i" size=20 value="|.$form->quote($form->{"memo_$i"}).qq|"></td>|;
     $column_data{source} = qq|<td align=center><input name="source_$i" size=10 value="|.$form->quote($form->{"source_$i"}).qq|"></td>|;
@@ -938,6 +947,7 @@ sub update_payments {
       $form->{"id_$i"} .= "$ref->{id} ";
 
       $form->{"name_$i"} = $ref->{name};
+      for (qw(site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
 
       $sameid = $ref->{"$form->{vc}_id"};

@@ -179,7 +179,7 @@ Warna status: **OK hijau**, **SELISIH orange** bila Kas Fisik lebih besar dari 1
 
 Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, dan **Edit / Simpan**.
 
-- **Lacak Selisih**, **History**, **Lacak Kelebihan Pembayaran**, dan **Lacak Kekurangan Bayar** sekarang membuka **halaman tersendiri**; masing-masing punya tombol **Kembali ke Detail**.
+- **Lacak Selisih**, **History**, **Lacak Kelebihan Pembayaran**, dan **Lacak Kekurangan Bayar** sekarang membuka **halaman tersendiri**; masing-masing punya tombol **Kembali** dengan label yang seragam.
 - **Print** memakai `window.print()` (tetap di halaman yang sama).
 - **Tambah Penerimaan** membuka menu **Cash → Receipts** (`cp.pl?action=payments&type=receipt`); **Tambah Pengeluaran** masih membuka form AP bawaan.
 

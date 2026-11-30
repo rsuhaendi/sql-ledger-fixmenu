@@ -674,7 +674,7 @@ sub history {
   $rows
 </table>
 <p>
-<a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="&lt;- Kembali ke Detail"></a>
+<a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="Kembali"></a>
 </body>
 </html>
 |;
@@ -814,7 +814,7 @@ sub trace {
   <tr><th align=right>Selisih</th><td align=left><b style="color:$diff_color">|.$fmt->($diff).qq|</b></td></tr>
 </table>
 <p>
-<a href="$form->{script}?action=view&id=$id&path=$p&login=$lg"><input class=submit type="button" value="&lt;- Kembali ke Detail"></a>
+<a href="$form->{script}?action=view&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Kembali"></a>
 </body>
 </html>
 |;
@@ -893,7 +893,7 @@ sub overpay {
   my $recon_id = int($form->{recon_id} || $form->{id} || 0);
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
-  my $back_btn = qq|<a href="$form->{script}?action=view&id=$recon_id&path=$p&login=$lg"><input class=submit type="button" value="&lt;- Kembali ke Detail"></a>|;
+  my $back_btn = qq|<a href="$form->{script}?action=view&id=$recon_id&path=$p&login=$lg"><input class=submit type="button" value="Kembali"></a>|;
   my $alt_btn = qq|<a href="$form->{script}?action=underpay&type=all|.($recon_id?"&recon_id=$recon_id":'').qq|&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kekurangan Bayar"></a>|;
   $form->header;
   print qq|<body>$body<p>$back_btn $alt_btn</body></html>|;
@@ -915,7 +915,7 @@ sub underpay {
   my $recon_id = int($form->{recon_id} || $form->{id} || 0);
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
-  my $back_btn = qq|<a href="$form->{script}?action=view&id=$recon_id&path=$p&login=$lg"><input class=submit type="button" value="&lt;- Kembali ke Detail"></a>|;
+  my $back_btn = qq|<a href="$form->{script}?action=view&id=$recon_id&path=$p&login=$lg"><input class=submit type="button" value="Kembali"></a>|;
   my $alt_btn = qq|<a href="$form->{script}?action=overpay&type=all|.($recon_id?"&recon_id=$recon_id":'').qq|&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kelebihan Pembayaran"></a>|;
   $form->header;
   print qq|<body>$body<p>$back_btn $alt_btn</body></html>|;

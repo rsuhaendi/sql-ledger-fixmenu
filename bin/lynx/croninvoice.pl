@@ -59,7 +59,9 @@ sub report {
   $form->{billing_type}  = 'all' unless defined $form->{billing_type};
 
   unless ($submitted) {
-    $form->{todate} = $form->current_date(\%myconfig) unless $form->{todate};
+    my $today = $form->current_date(\%myconfig);
+    $form->{fromdate} = $today unless $form->{fromdate};
+    $form->{todate}   = $today unless $form->{todate};
   }
 
   my @column_index = qw(cycle name address site salesperson billing_type isp part amount status inv);
@@ -384,7 +386,7 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0">Filter <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
+<p style="margin:4pt 0">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <tr class=listheading>

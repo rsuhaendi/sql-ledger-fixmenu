@@ -160,7 +160,7 @@ Perhatikan: filter **Status ISP** defaultnya **Aktif**, mengikuti perilaku cron 
 Filter yang tersedia:
 
 - **Customer** — pencarian nama atau nomor customer.
-- **From / To** — default `To` adalah hari ini, sama dengan batas cron. Kosongkan untuk melihat semua siklus.
+- **From / To** — keduanya defaultnya hari ini, sama dengan batas cron. Kosongkan **From** untuk melihat semua siklus sampai **To**, atau kosongkan keduanya untuk melihat semua siklus.
 - **Jenis Pembayaran** — Semua / Prabayar / Pascabayar.
 - **Status ISP** — Aktif (default, sesuai cron) / Suspend / Semua.
 - **Tagihan** — Belum ditagih (default) / Sudah ditagih / Semua.

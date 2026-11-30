@@ -383,7 +383,7 @@ sub view {
   # Kolom isian benar-benar nonaktif (tidak bisa diklik/ditgetik) sampai
   # tombol Edit ditekan. hitung() dipanggil dengan index baris yang diubah
   # supaya baris lain tidak ikut tertimpa 0.
-  my $qty_attrs = ' disabled autocomplete="off" style="background:#f0f0f0;pointer-events:none"';
+  my $qty_attrs = ' disabled autocomplete="off" style="width:100%;box-sizing:border-box;background:#f0f0f0;pointer-events:none"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
@@ -400,7 +400,7 @@ sub view {
     $qty_rows .= qq|
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
-          <td><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
+          <td align=right><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
           <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
@@ -471,7 +471,8 @@ sub view {
 
 <p style="margin:2pt 0"><b>$cs_total Customers &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
 
-<table width=100% border=0 cellpadding=2 style="margin-bottom:6px">
+<table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
+  <colgroup><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:14%"></colgroup>
   <tr><th class=listtop colspan=8 align=left>Monitoring Summary</th></tr>
   <tr class=listheading>
     <th class=listheading align=center>Difference AR</th>

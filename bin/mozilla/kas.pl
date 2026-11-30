@@ -840,10 +840,10 @@ sub _overpay_underpay_section {
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
 
-  # Sama seperti Cash -> Receipts: halaman Lacak Kekurangan Bayar (AR)
-  # menampilkan Address | Site | Salesperson. Kelebihan Bayar dan AP
-  # sengaja tidak diubah.
-  my $show_extra = ($type eq 'ar' && $mode eq 'under') ? 1 : 0;
+  # Sama seperti Cash -> Receipts: bagian AR pada halaman Lacak Kelebihan
+  # Bayar dan Lacak Kekurangan Bayar menampilkan
+  # Address | Site | Salesperson. Bagian AP sengaja tidak diubah.
+  my $show_extra = ($type eq 'ar') ? 1 : 0;
   my ($extra_fields, $extra_join) = ('', '');
   if ($show_extra) {
     $extra_fields = ", concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address, vc.site, COALESCE(emp.name, cemp.name) AS salesperson";

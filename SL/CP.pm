@@ -502,19 +502,22 @@ sub get_openinvoices {
 		   
   }
   
-  # Kolom tambahan untuk halaman Cash -> Receipts: site pelanggan dan
-  # salesperson yang tercatat di invoice (ar.employee_id).
-  my ($site_field, $sales_field, $employee_join) = ('', '', '');
+  # Kolom tambahan untuk halaman Cash -> Receipts: alamat dan site pelanggan,
+  # serta salesperson yang tercatat di invoice (ar.employee_id).
+  my ($address_field, $site_field, $sales_field, $extra_join) = ('', '', '', '');
   if ($form->{vc} eq 'customer') {
+    $address_field = "concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,";
     $site_field = 'vc.site,';
     $sales_field = 'COALESCE(e.name, ce.name) AS salesperson,';
-    $employee_join = qq|LEFT JOIN employee e ON (e.id = a.employee_id)
+    $extra_join = qq|LEFT JOIN address addr ON (addr.trans_id = vc.id)
+		 LEFT JOIN employee e ON (e.id = a.employee_id)
 		 LEFT JOIN employee ce ON (ce.id = vc.employee_id)|;
   }
 
   my $datepaid = ($form->{datepaid}) ? "date '$form->{datepaid}'" : 'current_date';
   my $query = qq|SELECT DISTINCT a.id, a.invnumber, a.transdate, a.duedate,
                  a.description AS invdescription,
+		 $address_field
 		 $site_field
 		 $sales_field
 		 a.amount, a.paid, a.curr, vc.$form->{vc}number, vc.name,
@@ -528,7 +531,7 @@ sub get_openinvoices {
 		 FROM acc_trans ac
 		 JOIN $form->{arap} a ON (a.id = ac.trans_id)
 		 JOIN $form->{vc} vc ON (vc.id = a.$form->{vc}_id)
-		 $employee_join
+		 $extra_join
 		 JOIN chart ch ON (ch.id = ac.chart_id)
 		 LEFT JOIN exchangerate ex ON (ex.curr = vc.curr AND ex.transdate = a.transdate)
 		 $where|;

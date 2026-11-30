@@ -646,13 +646,12 @@ sub history {
         <td><b style="color:$status_color">|.htmlescape($r->{status}).qq|</b></td>
         <td>|.htmlescape($r->{entered_by}).qq|</td>
         <td>|.htmlescape($r->{note}).qq|</td>
-        <td><a href="$form->{script}?action=view&id=|.$r->{id}.qq|&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|">Detail</a></td>
       </tr>|;
   }
   $sth->finish;
   $dbh->disconnect;
 
-  $rows = $rows || qq|<tr><td colspan=9>Belum ada data rekonsiliasi.</td></tr>|;
+  $rows = $rows || qq|<tr><td colspan=8>Belum ada data rekonsiliasi.</td></tr>|;
 
   $form->header;
   print qq|
@@ -671,7 +670,6 @@ sub history {
     <th class=listheading align=left>Status</th>
     <th class=listheading align=left>Input oleh</th>
     <th class=listheading align=left>Catatan</th>
-    <th class=listheading align=center></th>
   </tr>
   $rows
 </table>

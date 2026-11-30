@@ -464,7 +464,7 @@ sub view {
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
   <tr class=listheading><th class=listheading colspan=5 align=left>Saldo GL - |.htmlescape($period_text).qq|</th></tr>
-  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">account</th><th align=right style="color:#336666">Opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
+  <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Account</th><th align=right style="color:#336666">Opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
   $balance_rows_html
   <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
 </table>

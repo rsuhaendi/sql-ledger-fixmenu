@@ -170,7 +170,7 @@ Filter yang tersedia:
 
 Baris **Belum** berarti siklus belum punya invoice (`ar.billing_cycle` kosong); baris **Sudah** menautkan ke invoice yang sudah dibuat.
 
-**Jumlah baris tidak dibatasi** — semua siklus yang cocok dengan filter ditampilkan, dengan baris **TOTAL** di bawah. Gunakan filter periode/customer untuk mempersempit hasil bila data besar.
+**Jumlah baris tidak dibatasi** — semua siklus yang cocok dengan filter ditampilkan, dengan baris **Total** di bawah. Gunakan filter periode/customer untuk mempersempit hasil bila data besar.
 
 ## 8. Manajemen Status Customer (Aktif / Suspend)
 

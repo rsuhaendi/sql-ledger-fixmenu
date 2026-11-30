@@ -269,13 +269,13 @@ sub report {
     my $before = $idx;
     my $after  = scalar(@selected) - $idx - 1;
     $total_html = qq{<tr class=listtotal>};
-    $total_html .= qq{<td class=listtotal colspan=$before align=right><b>TOTAL</b></td>} if $before;
+    $total_html .= qq{<td class=listtotal colspan=$before align=right><b>Total</b></td>} if $before;
     $total_html .= qq{<td class=listtotal align=right><b>}.&{$fmt}($total).qq{</b></td>};
     $total_html .= qq{<td class=listtotal colspan=$after>&nbsp;</td>} if $after;
     $total_html .= qq{</tr>};
   } else {
     $total_html = qq{<tr class=listtotal><td class=listtotal colspan=}.scalar(@selected)
-                  .qq{ align=right><b>TOTAL: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
+                  .qq{ align=right><b>Total: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
   }
 
   # Checkbox "Include in Report" ala AR Transactions.

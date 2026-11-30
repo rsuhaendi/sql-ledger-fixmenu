@@ -291,8 +291,6 @@ sub view {
   my $period_text  = "Periode $period_start s/d $period_end";
 
   my $is_fisik_row = is_fisik($r->{accno});
-  my $book_label   = $is_fisik_row ? '1015 Kas Rupiah' : "$r->{accno} $r->{account_desc}";
-  my $actual_label = $is_fisik_row ? 'Kas Aktual' : "Saldo Aktual $r->{accno} $r->{account_desc}";
   my $header_subject = $is_fisik_row ? $FISIK_DESC : "$r->{accno} $r->{account_desc}";
 
   # Saldo pembukuan GL (informasi) untuk periode berjalan
@@ -419,7 +417,6 @@ sub view {
     if ($label =~ /^Koin/) { $init_koin += $stored_amt{$label} || 0 }
     else                   { $init_kertas += $stored_amt{$label} || 0 }
   }
-  my $init_actual   = &{$fmt}($r->{actual_total});
   my $init_diff     = &{$fmt}($diff_live);
   my $init_koin_s   = &{$fmt}($init_koin);
   my $init_kertas_s = &{$fmt}($init_kertas);
@@ -486,8 +483,6 @@ sub view {
 <input type=hidden name=editmode id=editmode value="0">
 
 <table width=100% border=0 cellpadding=2>
-  <tr><th align=right>|.htmlescape($book_label).qq|</th><td><b>|.&{$fmt}($book_live).qq|</b></td></tr>
-  <tr><th align=right>|.htmlescape($actual_label).qq|</th><td><b><span id=actual_view>$init_actual</span></b></td></tr>
   <tr><th align=right>Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
   <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
   <tr><th align=right>by</th><td>$input_by</td></tr>
@@ -544,7 +539,6 @@ function hitung() {
     var el = document.getElementById(id);
     if (el) { el.textContent = val; if (color) { el.style.color = color; } }
   }
-  set('actual_view', fmt2(total));
   set('selisih_view', fmt2(diff), '#c00');
   set('sub_koin_view', fmt2(koin));
   set('sub_kertas_view', fmt2(kertas));

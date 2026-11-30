@@ -185,6 +185,7 @@ Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pemba
 - **Print** memakai `window.print()` (tetap di halaman yang sama).
 - **Tambah Penerimaan** membuka menu **Cash → Receipts** (`cp.pl?action=payments&type=receipt`); **Tambah Pengeluaran** masih membuka form AP bawaan.
 - Tabel **Invoices** di Cash → Receipts menampilkan kolom tambahan **Address** (gabungan `address1`, `address2`, `city`, `state`, `zipcode`, `country` dari tabel `address` dengan `trans_id = customer.id`), **Site** (dari `customer.site`), dan **Salesperson** (dari `ar.employee_id`, fallback ke `customer.employee_id`). Kolom ini hanya tampil untuk Receipt, bukan Payment/check.
+- Halaman **Lacak Kekurangan Bayar** memakai kolom **Address | Site | Salesperson** yang sama pada bagian **AR (pelanggan)**. Bagian **AP (supplier)** dan halaman **Lacak Kelebihan Pembayaran** sengaja tidak diubah.
 
 ### Konsep: Kas Aktual bukan akun GL
 

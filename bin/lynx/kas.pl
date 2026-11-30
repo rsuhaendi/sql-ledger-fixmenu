@@ -840,8 +840,20 @@ sub _overpay_underpay_section {
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
 
-  my $sth = $dbh->prepare(qq|SELECT t.id, t.invnumber, t.transdate, t.amount, t.paid, t.invoice, vc.name AS vc_name
-                             FROM $table t JOIN $vc vc ON (vc.id = t.$idfield)
+  # Sama seperti Cash -> Receipts: halaman Lacak Kekurangan Bayar (AR)
+  # menampilkan Address | Site | Salesperson. Kelebihan Bayar dan AP
+  # sengaja tidak diubah.
+  my $show_extra = ($type eq 'ar' && $mode eq 'under') ? 1 : 0;
+  my ($extra_fields, $extra_join) = ('', '');
+  if ($show_extra) {
+    $extra_fields = ", concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address, vc.site, COALESCE(emp.name, cemp.name) AS salesperson";
+    $extra_join = qq| LEFT JOIN address addr ON (addr.trans_id = vc.id)
+                      LEFT JOIN employee emp ON (emp.id = t.employee_id)
+                      LEFT JOIN employee cemp ON (cemp.id = vc.employee_id)|;
+  }
+
+  my $sth = $dbh->prepare(qq|SELECT t.id, t.invnumber, t.transdate, t.amount, t.paid, t.invoice, vc.name AS vc_name$extra_fields
+                             FROM $table t JOIN $vc vc ON (vc.id = t.$idfield)$extra_join
                              WHERE t.approved = '1' AND $where_cond
                              ORDER BY t.transdate DESC, t.id DESC|);
   $sth->execute || $form->dberror('SELECT '.$mode.'pay');
@@ -855,25 +867,43 @@ sub _overpay_underpay_section {
     $total += $val;
     my $is_inv = ($r->{invoice} && $r->{invoice} ne '0' && $r->{invoice} ne 'f') ? 1 : 0;
     my $emod = ($type eq 'ap') ? ($is_inv ? 'ir.pl' : 'ap.pl') : ($is_inv ? 'is.pl' : 'ar.pl');
+    my $extra_cells = '';
+    if ($show_extra) {
+      $extra_cells = qq|
+        <td>|.htmlescape($r->{address} || '').qq|</td>
+        <td>|.htmlescape($r->{site} || '').qq|</td>
+        <td>|.htmlescape($r->{salesperson} || '').qq|</td>|;
+    }
     $rows .= qq|
       <tr class=listrow$i>
         <td>|.htmlescape(cf_date($form->datetonum(\%myconfig, $r->{transdate}))).qq|</td>
         <td><a href="$emod?action=edit&id=|.$r->{id}.qq|&path=$p&login=$lg">|.htmlescape($r->{invnumber}).qq|</a></td>
-        <td>|.htmlescape($r->{vc_name}).qq|</td>
+        <td>|.htmlescape($r->{vc_name}).qq|</td>|;
+    $rows .= $extra_cells if $show_extra;
+    $rows .= qq|
         <td align=right>|.&{$fmt}($r->{amount}).qq|</td>
         <td align=right>|.&{$fmt}($r->{paid}).qq|</td>
         <td align=right><b style="color:$color">|.&{$fmt}($val).qq|</b></td>
       </tr>|;
   }
   $sth->finish;
-  $rows = $rows || qq|<tr class=listrow1><td colspan=6>Tidak ada data.</td></tr>|;
+
+  my $colspan = $show_extra ? 9 : 6;
+  $rows = $rows || qq|<tr class=listrow1><td colspan=$colspan>Tidak ada data.</td></tr>|;
+
+  my $colgroup = $show_extra
+    ? '<colgroup><col style="width:10%"><col style="width:11%"><col style="width:13%"><col style="width:20%"><col style="width:11%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:8%"></colgroup>'
+    : '<colgroup><col style="width:19%"><col style="width:16%"><col style="width:27%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup>';
+  my $extra_head = $show_extra
+    ? '<th class=listheading align=left>Address</th><th class=listheading align=left>Site</th><th class=listheading align=left>Salesperson</th>'
+    : '';
 
   return qq|<table width=100%><tr><th class=listtop>$title</th></tr><tr height="5"></tr></table>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-  <colgroup><col style="width:19%"><col style="width:16%"><col style="width:27%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup>
-  <tr class=listheading><th class=listheading align=left>Tanggal</th><th class=listheading align=left>No Invoice</th><th class=listheading align=left>$vc_label</th><th class=listheading align=right>Invoice</th><th class=listheading align=right>Dibayar</th><th class=listheading align=right>$col_label</th></tr>
+  $colgroup
+  <tr class=listheading><th class=listheading align=left>Tanggal</th><th class=listheading align=left>No Invoice</th><th class=listheading align=left>$vc_label</th>$extra_head<th class=listheading align=right>Invoice</th><th class=listheading align=right>Dibayar</th><th class=listheading align=right>$col_label</th></tr>
   $rows
-  <tr class=listtotal><td class=listtotal colspan=6 align=right><b style="color:#fff">|.&{$fmt}($total).qq|</b></td></tr>
+  <tr class=listtotal><td class=listtotal colspan=$colspan align=right><b style="color:#fff">|.&{$fmt}($total).qq|</b></td></tr>
 </table>|;
 }
 

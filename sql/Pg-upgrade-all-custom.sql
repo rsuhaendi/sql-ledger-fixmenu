@@ -21,6 +21,9 @@ ALTER TABLE customer ADD COLUMN IF NOT EXISTS monthly_fee varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
 UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
+-- Awal siklus tagih setelah reaktivasi dari Suspend.
+-- Siklus sebelum tanggal ini sengaja dilewati (layanan mati), tidak di-backfill.
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_resume date;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;

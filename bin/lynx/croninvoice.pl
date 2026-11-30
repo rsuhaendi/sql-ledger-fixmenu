@@ -142,11 +142,12 @@ sub report {
 
   # Sama seperti generate-invoice-cron.pl: cycle pertama = startdate untuk
   # Prabayar, startdate + 1 bulan untuk Pascabayar, lalu tiap bulan.
+  # Setelah reaktivasi dari Suspend, siklus sebelum bulan aktif kembali dilewati.
   my $query = qq{
-    WITH due AS (
+    WITH base AS (
       SELECT c.id AS customer_id, c.name, c.customernumber, c.site,
              c.startdate, c.enddate, c.billing_type, c.employee_id,
-             c.isp_status,
+             c.isp_status, c.billing_resume,
              concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''),
                             NULLIF(addr.city, ''), NULLIF(addr.state, ''),
                             NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,
@@ -154,12 +155,15 @@ sub report {
              p.id AS part_id, p.description AS part_description, p.sellprice,
              (c.startdate
                + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
-                       THEN 0 ELSE 1 END || ' months')::interval)::date AS first_cycle
+                       THEN 0 ELSE 1 END || ' months')::interval)::date AS base_cycle
         FROM customer c
         JOIN parts p ON (p.id = c.package_part_id)
         LEFT JOIN address addr ON (addr.trans_id = c.id)
         LEFT JOIN employee emp ON (emp.id = c.employee_id)
        WHERE c.startdate IS NOT NULL
+    ), due AS (
+      SELECT b.*, GREATEST(b.base_cycle, COALESCE(b.billing_resume, b.base_cycle)) AS first_cycle
+        FROM base b
     ), cycles AS (
       SELECT d.*,
              (d.first_cycle + (g.n || ' months')::interval)::date AS cycle

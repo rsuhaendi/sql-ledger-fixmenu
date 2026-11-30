@@ -350,6 +350,19 @@ sub save {
 
   $form->{db} =~ s/;//g;
 
+  # Reaktivasi Suspend -> Aktif: awal siklus digeser ke awal bulan berjalan.
+  # Siklus yang lewat saat layanan mati sengaja tidak di-backfill cron.
+  my $resume_now = 0;
+  if ($form->{db} eq 'customer') {
+    my $cid = ($form->{id} || 0) * 1;
+    if ($cid) {
+      my ($old_status) = $dbh->selectrow_array(
+        qq|SELECT coalesce(isp_status, 'Aktif') FROM customer WHERE id = $cid|);
+      my $new_status = $form->{isp_status} || 'Aktif';
+      $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
+    }
+  }
+
   # Startdate adalah acuan siklus tagih otomatis, jadi wajib untuk customer.
   # Saat import, error ini ditangkap per baris sehingga baris tersebut dilewati.
   if ($form->{db} eq 'customer' && (! defined $form->{startdate} || $form->{startdate} !~ /\S/)) {
@@ -628,6 +641,7 @@ sub save {
         $network_fields .= "              $f = ".$dbh->quote($val).qq|,\n|;
       }
     }
+    $network_fields .= "              billing_resume = date_trunc('month', current_date)::date,\n" if $resume_now;
   }
 
   $query = qq|UPDATE $form->{db} SET

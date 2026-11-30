@@ -181,6 +181,8 @@ Status customer diatur di form **Edit Customer → field Status**:
 
 Untuk mengaktifkan kembali, cukup ubah Status ke **Aktif** dan simpan.
 
+**Siklus saat layanan mati tidak ditagih.** Saat status diubah dari **Suspend** ke **Aktif**, sistem otomatis mencatat awal siklus baru di awal bulan berjalan (kolom internal `customer.billing_resume`). Cron hanya membuat invoice untuk siklus dari awal bulan itu onward, jadi bulan-bulan saat customer suspend **tidak di-backfill**. Contoh: aktif Jan–Mar, suspend Apr–Mei, aktif lagi Jun → invoice Jan–Mar sudah ada, **Apr–Mei dilewati**, dan cron berikutnya hanya membuat invoice **Jun**.
+
 Di halaman **Search Customer**, tersedia filter **Status ISP** (Semua / Aktif / Suspend)
 untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
@@ -188,6 +190,8 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 > ```bash
 > psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
 > ```
+>
+> Kolom `billing_resume` ditambahkan oleh `sql/Pg-upgrade-all-custom.sql` (aman dijalankan berulang kali).
 
 ## 9. CashFlow (Rekonsiliasi)
 

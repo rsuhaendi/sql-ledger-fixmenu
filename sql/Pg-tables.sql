@@ -140,6 +140,7 @@ CREATE TABLE customer (
   monthly_fee varchar(32),
   billing_type varchar(16),
   isp_status varchar(32),
+  billing_resume date,
   business_id int,
   taxnumber varchar(32),
   sic_code varchar(6),

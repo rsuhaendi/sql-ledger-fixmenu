@@ -93,18 +93,22 @@ my ($paid_accno) = $dbh->selectrow_array(q|
 die "Akun Piutang (AR) belum ada\n" unless $ar_accno;
 
 my $due_query = q{
-  WITH due AS (
+  WITH base AS (
     SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
            c.terms,
            p.id AS part_id, p.description AS part_description, p.sellprice,
            (c.startdate
              + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
-                     THEN 0 ELSE 1 END || ' months')::interval)::date AS first_cycle,
-           c.enddate
+                     THEN 0 ELSE 1 END || ' months')::interval)::date AS base_cycle,
+           c.billing_resume, c.enddate
       FROM customer c
       JOIN parts p ON (p.id = c.package_part_id)
      WHERE c.startdate IS NOT NULL
        AND coalesce(c.isp_status, 'Aktif') != 'Suspend'
+  ), due AS (
+    -- Setelah reaktivasi, siklus sebelum awal bulan aktif kembali dilewati.
+    SELECT b.*, GREATEST(b.base_cycle, COALESCE(b.billing_resume, b.base_cycle)) AS first_cycle
+      FROM base b
   ), cycles AS (
     SELECT d.*,
            (d.first_cycle + (g.n || ' months')::interval)::date AS cycle

@@ -169,7 +169,9 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 Klik **Cash → CashFlow** langsung masuk ke **halaman Detail CashFlow**. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Result/Input tersendiri.
 
-Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Edit** yang berubah menjadi **Simpan**. Setiap kali halaman dibuka (termasuk setelah Simpan), **hanya kolom Jumlah yang dikosongkan dan dinonaktifkan** (`disabled`, tidak bisa diklik/ditgetik) — tanpa angka 0 dan tanpa isian lama. **Kolom Hasil tetap menampilkan jumlah pecahan tersimpan**, dan **kolom Subtotal** menampilkan nilai pecahan tersimpan; begitu pula Subtotal Uang Koin/Kertas dan Total Kas Fisik. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
+Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Edit** yang berubah menjadi **Simpan**. Setiap kali halaman dibuka (termasuk setelah Simpan), **kolom Jumlah dan Catatan dikosongkan**; Jumlah juga dinonaktifkan (`disabled`, tidak bisa diklik/ditgetik) — tanpa angka 0 dan tanpa isian lama. **Kolom Hasil tetap menampilkan jumlah pecahan tersimpan**, dan **kolom Subtotal** menampilkan nilai pecahan tersimpan; begitu pula Subtotal Uang Koin/Kertas dan Total Kas Fisik. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
+
+**Setiap Simpan selalu membuat baris baru** di `cash_recon`, jadi halaman **History** bertambah dan data lama tidak tertimpa. Catatan yang diketik tersimpan di baris tersebut dan bisa dilihat di History.
 
 Klik **Edit** untuk membuka kolom isian: kolom Jumlah menjadi bisa diketik dan tombolnya berubah menjadi **Simpan**. Klik **Simpan** untuk menyimpan. Simpan ditolak bila kolom isian belum dibuka lewat **Edit** atau semua jumlah masih kosong, sehingga klik tidak sengaja tidak akan menulis saldo fisik 0.
 
@@ -200,7 +202,7 @@ Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu
 1. Klik **Cash → CashFlow** di menu → langsung masuk ke satu halaman CashFlow.
 2. Klik **Edit** → kolom Jumlah terbuka dan tombol berubah menjadi **Simpan**.
 3. Isi jumlah tiap pecahan uang, tanggal, dan catatan bila perlu. Total **Kas Fisik**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis saat jumlah diubah.
-4. Klik **Simpan** → data tersimpan dan halaman yang sama ditampilkan kembali dengan kolom Jumlah terkunci kosong serta ringkasan data terakhir.
+4. Klik **Simpan** → data tersimpan sebagai **baris baru** dan halaman yang sama ditampilkan kembali dengan kolom Jumlah/Catatan kosong serta ringkasan data yang baru disimpan.
 
 Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**. Semua tanggal (judul, periode, catatan waktu input) memakai format tanggal dari **Preferences → dateformat**; tidak ada lagi tanggal bergaya Inggris seperti `Mon Nov 30 ...`.
 

@@ -181,50 +181,7 @@ sub save {
 
   my $dbh = $form->dbconnect(\%myconfig);
 
-  my $edit_id = int($form->{id} || 0);
-  if ($edit_id) {
-    my $exists = $dbh->selectrow_array(qq|SELECT id FROM cash_recon WHERE id = $edit_id|);
-    if (!$exists) { $dbh->disconnect; $form->error("Data rekonsiliasi #$edit_id tidak ditemukan!") }
-
-    my $actual = 0;
-    my @denom_rows;
-    if ($is_cash) {
-      for my $i (0 .. $#DENOMS) {
-        my ($label, $denom) = @{ $DENOMS[$i] };
-        my $qty = int($form->{"qty_$i"} || 0);
-        $qty = 0 if $qty < 0;
-        $actual += $qty * $denom;
-        push @denom_rows, [$label, $denom, $qty, $qty * $denom];
-      }
-    }
-
-    my $book = book_balance($dbh, $cmp, $date_sql);
-    my $chart_id = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '|.sqlesc($cmp).qq|'|);
-    my $diff = $actual - $book;
-    my $status = (abs($diff) < 0.005) ? 'OK' : 'SELISIH';
-
-    $dbh->begin_work;
-    my $ok = 1;
-    my $q = qq|UPDATE cash_recon SET recon_date = date '$date_sql', chart_id = $chart_id,
-               accno = '|.sqlesc($accno).qq|', account_desc = '|.sqlesc($desc).qq|',
-               book_balance = $book, actual_total = $actual, selisih = $diff, status = '$status',
-               note = '|.sqlesc($form->{note}).qq|', entered_by = '|.sqlesc($form->{login}).qq|', created_at = now()
-               WHERE id = $edit_id|;
-    $ok &&= $dbh->do($q);
-    $ok &&= $dbh->do(qq|DELETE FROM cash_recon_denom WHERE recon_id = $edit_id|);
-    if ($ok && $is_cash) {
-      for my $row (@denom_rows) {
-        my ($label, $denom, $qty, $amount) = @$row;
-        $ok &&= $dbh->do(qq|INSERT INTO cash_recon_denom (recon_id, label, denomination, qty, amount)
-                             VALUES ($edit_id, '|.sqlesc($label).qq|', $denom, $qty, $amount)|);
-      }
-    }
-    if ($ok) { $dbh->commit } else { $dbh->rollback; $dbh->disconnect; $form->dberror($q) }
-    $dbh->disconnect;
-    $form->{id} = $edit_id;
-    &view;
-    return;
-  }
+  # Setiap Simpan selalu membuat baris baru agar History bertambah.
 
   # INSERT baru
   my $actual = 0;
@@ -267,9 +224,6 @@ sub save {
   $dbh->disconnect;
 
   $form->{id} = $form->{recon_id};
-  if ($form->{id}) {
-    # Setelah simpan, kolom jumlah sengaja dikirim kosong oleh view().
-  }
   &view;
   return;
 }
@@ -539,7 +493,7 @@ sub view {
   <tr><th align=right>Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
   <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
   <tr><th align=right>by</th><td>$input_by</td></tr>
-  <tr><th align=right>Catatan</th><td><input name=note size=64 value="|.htmlescape($r->{note}).qq|"></td></tr>
+  <tr><th align=right>Catatan</th><td><input name=note size=64 autocomplete="off" value=""></td></tr>
 </table>
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">

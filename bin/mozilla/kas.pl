@@ -168,6 +168,17 @@ sub save {
   $form->isblank('recondate', $locale->text('Tanggal wajib diisi!')) unless $date_num;
   my $date_sql = sql_date($date_num);
 
+  # Simpan hanya boleh terjadi setelah tombol Edit dibuka dan ada jumlah
+  # yang benar-benar diisi. Mencegah simpan tidak sengaja menjadi 0 semua.
+  $form->error('Buka kolom isian dulu dengan tombol Edit!')
+    unless int($form->{editmode} || 0) == 1;
+  my $filled = 0;
+  for my $i (0 .. $#DENOMS) {
+    my $v = $form->{"qty_$i"};
+    $filled++ if defined($v) && $v ne '';
+  }
+  $form->error('Isi jumlah uang fisik dulu sebelum menyimpan!') unless $filled;
+
   my $dbh = $form->dbconnect(\%myconfig);
 
   my $edit_id = int($form->{id} || 0);
@@ -404,7 +415,8 @@ sub view {
   # Hanya kolom Jumlah yang dikosongkan. Kolom Hasil menampilkan jumlah
   # tersimpan dan kolom Subtotal menampilkan nilai pecahan tersimpan.
   my $qty_rows = '';
-  my $qty_attrs = ' onChange="hitung()" autocomplete="off"';
+  # Kolom isian dikunci sampai tombol Edit ditekan.
+  my $qty_attrs = ' readonly onChange="hitung()" autocomplete="off" style="background:#f0f0f0"';
   my ($qk, $qt) = (0, 0);
   for my $i (0 .. $#DENOMS) {
     my ($label, $denom) = @{ $DENOMS[$i] };
@@ -420,7 +432,7 @@ sub view {
     $qty_rows .= qq|
         <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
-          <td><input name="qty_$i" class="inputright" size=8 value="$qty"$qty_attrs></td>
+          <td><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
           <td align=right><span id="amount_$i">$amount_init</span></td>
         </tr>|;
@@ -517,6 +529,7 @@ sub view {
 <input type=hidden name=accno value="$FISIK_ACCNO">
 <input type=hidden name=id value="$id">
 <input type=hidden name=book_balance value="$book_live">
+<input type=hidden name=editmode id=editmode value="0">
 
 <table width=100% border=0 cellpadding=2>
   <tr><th align=right>Tanggal</th><td nowrap><input name=recondate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($recondate_disp).qq|">|.&js_calendar("main", "recondate").qq|</td></tr>
@@ -540,14 +553,24 @@ sub view {
 <p>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
-  <td align=right><input class=submit type=submit value="Simpan"></td>
+  <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 
 <script language="JavaScript">
+var denoms = [$denoms_js];
 function fmt2(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function bukaEdit() {
+  document.getElementById('editmode').value = '1';
+  var e = document.getElementById('editBtn'); if (e) { e.style.display = 'none'; }
+  var s = document.getElementById('saveBtn'); if (s) { s.style.display = 'inline'; }
+  for (var i = 0; i < denoms.length; i++) {
+    var q = document.main['qty_' + i];
+    if (q) { q.readOnly = false; q.style.background = ''; }
+  }
+  document.main.qty_0.focus();
+}
 function hitung() {
-  var denoms = [$denoms_js];
   var total = 0, koin = 0, kertas = 0;
   for (var i = 0; i < denoms.length; i++) {
     var q = parseFloat((document.main['qty_' + i].value + '').replace(/[^0-9.-]/g, ''));

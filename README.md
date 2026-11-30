@@ -169,13 +169,15 @@ untuk memudahkan melihat daftar pelanggan yang sedang di-suspend.
 
 Klik **Cash → CashFlow** langsung masuk ke **halaman Detail CashFlow**. Menu **Reports → CashFlow** sudah dihapus; tidak ada halaman Result/Input tersendiri.
 
-Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Simpan**. Setiap kali halaman dibuka (termasuk setelah Simpan), **hanya kolom Jumlah yang dikosongkan** — tanpa angka 0 dan tanpa isian lama. **Kolom Hasil tetap menampilkan jumlah pecahan tersimpan**, dan **kolom Subtotal** menampilkan nilai pecahan tersimpan; begitu pula Subtotal Uang Koin/Kertas dan Total Kas Fisik. Tidak ada kalkulasi otomatis saat halaman dimuat; isian Jumlah/Hasil/Subtotal diperbarui hanya setelah Anda mengetik jumlah. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
+Halaman Detail berisi tanggal, hitungan uang fisik per pecahan, catatan, perbandingan dengan saldo GL **1015 Kas Rupiah**, status **OK/SELISIH**, dan tombol **Edit** yang berubah menjadi **Simpan**. Setiap kali halaman dibuka (termasuk setelah Simpan), **hanya kolom Jumlah yang dikosongkan dan dikunci** — tanpa angka 0 dan tanpa isian lama. **Kolom Hasil tetap menampilkan jumlah pecahan tersimpan**, dan **kolom Subtotal** menampilkan nilai pecahan tersimpan; begitu pula Subtotal Uang Koin/Kertas dan Total Kas Fisik. Baris total dinamakan **Total Kas Fisik**; grup pecahan memakai **Uang Koin** dan **Uang Kertas**.
+
+Klik **Edit** untuk membuka kolom isian: kolom Jumlah menjadi bisa diketik dan tombolnya berubah menjadi **Simpan**. Klik **Simpan** untuk menyimpan. Simpan ditolak bila kolom isian belum dibuka lewat **Edit** atau semua jumlah masih kosong, sehingga klik tidak sengaja tidak akan menulis saldo fisik 0.
 
 Tabel **Saldo GL** menampilkan akun 1010–1015 secara berurutan: Bank BCA (1010), Bank Mandiri (1011), a/c DANA (1012), Kas Umar (1013), Kas B'Opi (1014), Kas Rupiah (1015).
 
 Warna status: **OK hijau**, **SELISIH orange** bila Kas Fisik lebih besar dari 1015, **SELISIH merah** bila Kas Fisik lebih kecil dari 1015. Nilai **Selisih** selalu merah.
 
-Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, dan **Simpan**.
+Baris tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, dan **Edit / Simpan**.
 
 - **Lacak Selisih**, **History**, **Lacak Kelebihan Pembayaran**, dan **Lacak Kekurangan Bayar** sekarang membuka **halaman tersendiri**; masing-masing punya tombol **Kembali ke Detail**.
 - **Print** memakai `window.print()` (tetap di halaman yang sama).
@@ -196,9 +198,9 @@ Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu
 ### Cara pakai
 
 1. Klik **Cash → CashFlow** di menu → langsung masuk ke satu halaman CashFlow.
-2. Isi tanggal, jumlah tiap pecahan uang, dan catatan bila perlu.
-3. Total **Kas Fisik**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis saat jumlah diubah.
-4. Klik **Simpan** → data tersimpan dan halaman yang sama ditampilkan kembali dengan data terakhir.
+2. Klik **Edit** → kolom Jumlah terbuka dan tombol berubah menjadi **Simpan**.
+3. Isi jumlah tiap pecahan uang, tanggal, dan catatan bila perlu. Total **Kas Fisik**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis saat jumlah diubah.
+4. Klik **Simpan** → data tersimpan dan halaman yang sama ditampilkan kembali dengan kolom Jumlah terkunci kosong serta ringkasan data terakhir.
 
 Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**. Semua tanggal (judul, periode, catatan waktu input) memakai format tanggal dari **Preferences → dateformat**; tidak ada lagi tanggal bergaya Inggris seperti `Mon Nov 30 ...`.
 

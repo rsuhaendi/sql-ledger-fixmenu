@@ -204,7 +204,7 @@ Tidak ada dropdown akun dan tidak ada tombol **Input Bank**. CashFlow hanya satu
 3. Isi jumlah tiap pecahan uang dan catatan bila perlu (tanggal otomatis hari ini). Total **Kas Fisik**, **Selisih**, dan status **OK/SELISIH** dihitung otomatis saat jumlah diubah.
 4. Klik **Simpan** → data tersimpan sebagai **baris baru** dan halaman yang sama ditampilkan kembali dengan kolom Jumlah/Catatan kosong serta ringkasan data yang baru disimpan.
 
-Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**. Semua tanggal (judul, periode, catatan waktu input) memakai format tanggal dari **Preferences → dateformat**; tidak ada lagi tanggal bergaya Inggris seperti `Mon Nov 30 ...`.
+Jika belum ada data tersimpan, status menampilkan **BELUM DIHITUNG**. Semua tanggal (judul, periode, catatan waktu input) memakai urutan/pemisah dari **Preferences → dateformat**, tetapi tahun selalu ditampilkan **4 digit** (mis. `11-30-2026`) supaya sama dengan halaman lain; tidak ada lagi tanggal bergaya Inggris seperti `Mon Nov 30 ...`.
 
 ### Migrasi database (wajib dijalankan sekali)
 

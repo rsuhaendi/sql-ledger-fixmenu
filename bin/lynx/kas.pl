@@ -116,6 +116,17 @@ sub fmt_ymd {
   return $n;
 }
 
+# Halaman lain memakai current_date() yang selalu menampilkan tahun 4 digit.
+# CashFlow sebelumnya memakai format_date(dateformat) yang memotong tahun
+# menjadi 2 digit bila dateformat = mm-dd-yy. Samakan ke 4 digit di sini saja
+# tanpa mengubah Preferences/config user.
+sub cf_date {
+  my ($num) = @_;
+  my $df = $myconfig{dateformat} || 'mm-dd-yy';
+  $df =~ s/yy/yyyy/ unless $df =~ /yyyy/;
+  return $form->format_date($df, $num);
+}
+
 sub book_balance {
   my ($dbh, $accno, $date_sql) = @_;
   my $query = qq|SELECT COALESCE(SUM(eff), 0) FROM (
@@ -296,8 +307,8 @@ sub view {
 
   my $period_start_num = period_start($r->{rdnum});
   my $period_end_num   = period_end($r->{rdnum});
-  my $period_start = $form->format_date($myconfig{dateformat}, $period_start_num);
-  my $period_end   = $form->format_date($myconfig{dateformat}, $period_end_num);
+  my $period_start = cf_date($period_start_num);
+  my $period_end   = cf_date($period_end_num);
   my $period_text  = "Periode $period_start s/d $period_end";
 
   my $is_fisik_row = is_fisik($r->{accno});
@@ -410,7 +421,7 @@ sub view {
   if ($r->{id} && $r->{created_num}) {
     my ($cdate, $ctime) = split /\s+/, $r->{created_num}, 2;
     $cdate =~ s/\D//g;
-    $created_disp = $form->format_date($myconfig{dateformat}, $cdate);
+    $created_disp = cf_date($cdate);
     $created_disp .= " $ctime" if $ctime;
   }
   my $input_by = $r->{id}
@@ -458,7 +469,7 @@ sub view {
   print qq|
 <body>
 <table width=100%>
-  <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.$form->format_date($myconfig{dateformat}, $r->{rdnum}).qq|</th></tr>
+  <tr><th class=listtop>CashFlow - Detail - |.htmlescape($header_subject).qq| - |.cf_date($r->{rdnum}).qq|</th></tr>
   <tr height="5"></tr>
 </table>
 
@@ -627,7 +638,7 @@ sub history {
       : "$r->{accno} $r->{account_desc}";
     $rows .= qq|
       <tr class=listrow$i>
-        <td>|.htmlescape($form->format_date($myconfig{dateformat}, $r->{dnum})).qq| |.htmlescape($r->{jam}).qq|</td>
+        <td>|.htmlescape(cf_date($r->{dnum})).qq| |.htmlescape($r->{jam}).qq|</td>
         <td>|.htmlescape($acc_label).qq|</td>
         <td align=right>|.&{$fmt}($r->{book_balance}).qq|</td>
         <td align=right>|.&{$fmt}($r->{actual_total}).qq|</td>
@@ -754,7 +765,7 @@ sub trace {
     if ($eff > 0) { $masuk += $eff } else { $keluar += -$eff }
     my $rclass = 'listrow' . ($n % 2);
     my $tid = $row->{trans_id};
-    my $tgl = $form->format_date($myconfig{dateformat}, $form->datetonum(\%myconfig, $row->{transdate}));
+    my $tgl = cf_date($form->datetonum(\%myconfig, $row->{transdate}));
     my $ket = '';
     $ket .= '<b>'.htmlescape($row->{source}).'</b> ' if $row->{source};
     $ket .= htmlescape($row->{memo}) if $row->{memo};
@@ -776,8 +787,8 @@ sub trace {
   my $saldo_akhir = $saldo_awal + $masuk - $keluar;
   my $diff = $r->{actual_total} - $saldo_akhir;
   my $diff_color = (abs($diff) < 0.005) ? '#0a7d12' : '#c00';
-  my $start_disp = $form->format_date($myconfig{dateformat}, $start);
-  my $end_disp   = $form->format_date($myconfig{dateformat}, period_end($r->{rdnum}));
+  my $start_disp = cf_date($start);
+  my $end_disp   = cf_date(period_end($r->{rdnum}));
 
   $form->header;
   print qq|
@@ -846,7 +857,7 @@ sub _overpay_underpay_section {
     my $emod = ($type eq 'ap') ? ($is_inv ? 'ir.pl' : 'ap.pl') : ($is_inv ? 'is.pl' : 'ar.pl');
     $rows .= qq|
       <tr class=listrow$i>
-        <td>|.htmlescape($form->format_date($myconfig{dateformat}, $form->datetonum(\%myconfig, $r->{transdate}))).qq|</td>
+        <td>|.htmlescape(cf_date($form->datetonum(\%myconfig, $r->{transdate}))).qq|</td>
         <td><a href="$emod?action=edit&id=|.$r->{id}.qq|&path=$p&login=$lg">|.htmlescape($r->{invnumber}).qq|</a></td>
         <td>|.htmlescape($r->{vc_name}).qq|</td>
         <td align=right>|.&{$fmt}($r->{amount}).qq|</td>

@@ -594,6 +594,7 @@ $base_hidden
       <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>
       <tr><td colspan=2><b>Audit  :</b> $input_by</td></tr>
       <tr><td style="width:1%;white-space:nowrap"><b>Catatan:</b></td><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
+      <tr><td></td><td style="padding-top:4px"><input id=editBtn class=submit type=button value="Edit Data" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td></tr>
     </table>
     <p>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
@@ -611,7 +612,7 @@ $base_hidden
 <hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
-  <td align=right nowrap>$btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit Data" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=right nowrap>$btn_hist $btn_print</td>
 </tr></table>
 </form>
 

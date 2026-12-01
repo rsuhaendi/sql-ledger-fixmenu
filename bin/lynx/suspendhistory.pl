@@ -115,7 +115,9 @@ sub report {
              . '<input type=hidden name=submitted value="1">';
 
   my $rows_html = '';
+  my $j = 0;
   for my $r (@rows) {
+    $j++; $j %= 2;
     my $waktu = fmt_date($r->{changed_date}).' '.$r->{changed_time};
     my $status = (lc($r->{status} || '') eq 'suspend')
       ? '<b style="color:#d00000">Suspend</b>'
@@ -124,7 +126,7 @@ sub report {
       ? '<a href="ct.pl?action=edit&db=customer&id='.$r->{customer_id}
         .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>'
       : htmlescape($r->{name});
-    $rows_html .= '<tr class=listrow1>'
+    $rows_html .= '<tr class=listrow'.$j.'>'
       . '<td nowrap>'.htmlescape($waktu).'</td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{address}).'</td>'

@@ -518,27 +518,34 @@ sub view {
 $base_hidden
 
 <table width=100% border=0 cellpadding=4>
-  <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
-  <tr><th align=right style="width:15%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
-  <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
-  <tr><th align=right>by</th><td>$input_by</td></tr>
-  <tr><th align=right>Catatan</th><td><input name=note size=64 autocomplete="off" value="" style="width:50%"></td></tr>
+<tr valign=top>
+  <td width=60% style="padding-right:12px">
+    <table border=0 cellpadding=4 style="width:66.67%">
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
+      <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
+      <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
+      <tr><th align=right>by</th><td>$input_by</td></tr>
+      <tr><th align=right>Catatan</th><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
+    </table>
+  </td>
+  <td width=40%>
+    <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
+      <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
+      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
+      <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
+      $qty_rows
+      <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Uang Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
+      <tr><td colspan=3 align=right><b>Subtotal Uang Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
+      <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
+    </table>
+  </td>
+</tr>
 </table>
 <hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_receive $btn_pay</td>
   <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
-<p>
-<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-  <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
-  <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
-  <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
-  $qty_rows
-  <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Uang Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
-  <tr><td colspan=3 align=right><b>Subtotal Uang Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
-  <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
-</table>
 </form>
 
 <script language="JavaScript">

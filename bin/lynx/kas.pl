@@ -843,7 +843,7 @@ sub _overpay_underpay_section {
   my $vc_label  = ($type eq 'ap') ? 'Supplier' : 'Pelanggan';
   my $type_label= ($type eq 'ap') ? 'AP (supplier)' : 'AR (pelanggan)';
   my $title     = ($mode eq 'over') ? "Kelebihan Pembayaran $type_label" : "Kekurangan Pembayaran $type_label";
-  my $color     = ($mode eq 'over') ? (($type eq 'ap') ? '#ff8c00' : '#0a7d12') : '#c00';
+  my $color     = ($mode eq 'over') ? '#0a7d12' : '#c00';
   my $col_label = ($mode eq 'over') ? 'Lebih Bayar' : 'Kurang Bayar';
   my $where_cond = ($mode eq 'over') ? "t.amount > 0 AND t.paid > t.amount" : "t.amount > 0 AND t.paid > 0 AND t.paid < t.amount";
 
@@ -1039,9 +1039,9 @@ sub payment_errors {
       ? ($is_inv ? 'ir.pl' : 'ap.pl')
       : ($is_inv ? 'is.pl' : 'ar.pl');
     my $status = ($r->{mode} eq 'over')
-      ? '<b style="color:#ff8c00">Lebih</b>'
+      ? '<b style="color:#0a7d12">Lebih</b>'
       : '<b style="color:#c00">Kurang</b>';
-    my $diff_color = ($r->{mode} eq 'over') ? '#ff8c00' : '#c00';
+    my $diff_color = ($r->{mode} eq 'over') ? '#0a7d12' : '#c00';
     if ($r->{mode} eq 'over') { $total_over += $r->{diff} } else { $total_under += $r->{diff} }
 
     $rows_html .= qq|
@@ -1077,7 +1077,7 @@ sub payment_errors {
   <tr height="5"></tr>
 </table>
 
-<p style="margin:4pt 0">Menampilkan transaksi AR/AP yang <b>sudah dibayar</b> tetapi memiliki <b style="color:#c00">kekurangan bayar</b> (underpayment) atau <b style="color:#ff8c00">kelebihan bayar</b> (overpayment). Invoice yang belum dibayar (outstanding) tidak ditampilkan.</p>
+<p style="margin:4pt 0">Menampilkan transaksi AR/AP yang <b>sudah dibayar</b> tetapi memiliki <b style="color:#c00">kekurangan bayar</b> (underpayment) atau <b style="color:#0a7d12">kelebihan bayar</b> (overpayment). Invoice yang belum dibayar (outstanding) tidak ditampilkan.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup>

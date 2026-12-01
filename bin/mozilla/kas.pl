@@ -464,6 +464,36 @@ sub view {
   my $init_total    = &{$fmt}($r->{actual_total});
 
 
+  # History hitung fisik untuk ditampilkan inline.
+  my $hdbh = $form->dbconnect(\%myconfig);
+  my $hsth = $hdbh->prepare(qq|SELECT id,
+                                    to_char(recon_date, 'YYYYMMDD') AS dnum,
+                                    to_char(created_at, 'HH24:MI:SS') AS jam,
+                                    book_balance, actual_total, selisih, status,
+                                    entered_by
+                             FROM cash_recon
+                             ORDER BY recon_date DESC, id DESC
+                             LIMIT 20|);
+  $hsth->execute || $form->dberror('SELECT cash_recon');
+  my $history_rows = '';
+  my $hi = 0;
+  while (my $hr = $hsth->fetchrow_hashref) {
+    $hi++; my $hrclass = ($hi % 2) ? 'listrow0' : 'listrow1';
+    my $hstatus_color = ($hr->{status} eq 'OK') ? '#0a7d12' : '#c00';
+    $history_rows .= qq|
+      <tr class=$hrclass>
+        <td>|.htmlescape($hr->{entered_by}).qq|</td>
+        <td>|.htmlescape(cf_date($hr->{dnum})).qq| |.htmlescape($hr->{jam}).qq|</td>
+        <td align=right>|.$fmt->($hr->{book_balance}).qq|</td>
+        <td align=right>|.$fmt->($hr->{actual_total}).qq|</td>
+        <td align=right>|.$fmt->($hr->{selisih}).qq|</td>
+        <td><b style="color:$hstatus_color">|.htmlescape($hr->{status}).qq|</b></td>
+      </tr>|;
+  }
+  $hsth->finish;
+  $hdbh->disconnect;
+  $history_rows = $history_rows || qq|<tr><td colspan=6>Belum ada data rekonsiliasi.</td></tr>|;
+
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
@@ -520,16 +550,29 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=60% style="padding-right:12px">
-    <table border=0 cellpadding=4 style="width:66.67%">
+  <td width=55% style="padding-right:12px">
+    <table width=100% border=0 cellpadding=2 style="table-layout:auto">
+      <tr><th colspan=6 align=left style="padding:4px 2px;border-bottom:1px solid #999">History Hitungan Fisik</th></tr>
+      <tr class=listheading>
+        <th class=listheading align=left>Input</th>
+        <th class=listheading align=left>Tanggal</th>
+        <th class=listheading align=right>Pembukuan</th>
+        <th class=listheading align=right>Aktual</th>
+        <th class=listheading align=right>Selisih</th>
+        <th class=listheading align=left>Status</th>
+      </tr>
+      $history_rows
+    </table>
+  </td>
+  <td width=45%>
+    <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
       <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
       <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
       <tr><th align=right>by</th><td>$input_by</td></tr>
       <tr><th align=right>Catatan</th><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
     </table>
-  </td>
-  <td width=40%>
+    <p>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>

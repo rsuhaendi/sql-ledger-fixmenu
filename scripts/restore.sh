@@ -30,11 +30,16 @@ chown -R www-data:www-data "$APP_DIR"
 chmod 711 "$APP_DIR/users" "$APP_DIR/templates" "$APP_DIR/spool" || true
 
 # Restore cron: utamakan file /etc/cron.d; fallback ke crontab root lama.
-if [[ -f "$BACKUP_DIR/cron/sql-ledger-isp-invoice" ]]; then
+restored_cron=0
+for cron_file in "$BACKUP_DIR"/cron/sql-ledger-*; do
+  [[ -f "$cron_file" ]] || continue
   install -m 0644 -o root -g root \
-    "$BACKUP_DIR/cron/sql-ledger-isp-invoice" /etc/cron.d/sql-ledger-isp-invoice
-elif [[ -f "$BACKUP_DIR/cron/root.crontab" ]] && \
-     grep -q 'generate-invoice-cron\.pl' "$BACKUP_DIR/cron/root.crontab"; then
+    "$cron_file" "/etc/cron.d/$(basename "$cron_file")"
+  restored_cron=1
+done
+
+if [[ $restored_cron -eq 0 && -f "$BACKUP_DIR/cron/root.crontab" ]] && \
+   grep -q 'generate-invoice-cron\.pl' "$BACKUP_DIR/cron/root.crontab"; then
   tmp_cron="$(mktemp)"
   crontab -u root -l > "$tmp_cron" 2>/dev/null || : > "$tmp_cron"
   grep -v 'generate-invoice-cron\.pl' "$tmp_cron" > "$tmp_cron.new" || true

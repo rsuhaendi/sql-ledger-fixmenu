@@ -30,9 +30,10 @@ if crontab -u root -l > "$DEST/cron/root.crontab" 2>/dev/null; then
 else
   rm -f "$DEST/cron/root.crontab"
 fi
-if [[ -f /etc/cron.d/sql-ledger-isp-invoice ]]; then
-  cp -a /etc/cron.d/sql-ledger-isp-invoice "$DEST/cron/"
-fi
+for cron_file in /etc/cron.d/sql-ledger-*; do
+  [[ -f "$cron_file" ]] || continue
+  cp -a "$cron_file" "$DEST/cron/"
+done
 
 chmod -R go-rwx "$DEST"
 echo "Backup created: $DEST"

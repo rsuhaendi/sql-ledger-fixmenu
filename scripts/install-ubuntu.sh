@@ -48,7 +48,11 @@ sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" |
   sudo -u postgres psql -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\" ENCODING 'UTF8' TEMPLATE template0;"
 
 if ! bash "$APP_DIR/scripts/install-cron.sh"; then
-  echo "Cron belum dipasang otomatis; periksa pesan di atas." >&2
+  echo "Cron invoice belum dipasang otomatis; periksa pesan di atas." >&2
+fi
+
+if ! DB_NAMES="$DB_NAME" bash "$APP_DIR/scripts/install-backup-cron.sh"; then
+  echo "Cron backup database belum dipasang otomatis; periksa pesan di atas." >&2
 fi
 
 echo

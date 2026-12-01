@@ -212,10 +212,27 @@ Isi backup:
 
 - dump PostgreSQL (`*.dump`);
 - `sql-ledger-app.tar.gz`: `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`;
-- `cron/sql-ledger-isp-invoice`: file cron sistem (jika sudah memakai `/etc/cron.d`);
+- `cron/sql-ledger-*`: file cron sistem (invoice dan backup DB, jika sudah memakai `/etc/cron.d`);
 - `cron/root.crontab`: crontab root lama (jika ada).
 
-Backup berisi kredensial dan harus tetap privat. Restore:
+Backup berisi kredensial dan harus tetap privat.
+
+Backup database otomatis harian:
+
+```bash
+sudo bash /sql-ledger/scripts/install-backup-cron.sh
+```
+
+Default: database `ledger`, setiap hari pukul **02:00 WIB**, retensi **14 hari**, disimpan di `/var/backups/sql-ledger/db/`. Jika dataset bukan `ledger`, beberapa database, atau retensi lain:
+
+```bash
+sudo env DB_NAMES="ledger db-new" KEEP_DAYS=30 \
+  bash /sql-ledger/scripts/install-backup-cron.sh
+```
+
+Log backup: `/var/log/sql-ledger-db-backup.log`.
+
+Restore:
 
 ```bash
 sudo bash /sql-ledger/scripts/restore.sh /var/backups/sql-ledger/<tanggal-jam>

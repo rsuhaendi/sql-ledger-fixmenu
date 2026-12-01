@@ -530,11 +530,11 @@ $base_hidden
   <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
   <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
   $qty_rows
-  <tr><td colspan=3 align=right><b>Subtotal Uang Koin</b></td><td align=right><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
+  <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Uang Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
   <tr><td colspan=3 align=right><b>Subtotal Uang Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
   <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
 </table>
-<p>
+<hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_receive $btn_pay</td>
   <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>

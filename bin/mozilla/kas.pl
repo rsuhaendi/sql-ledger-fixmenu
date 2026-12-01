@@ -415,11 +415,9 @@ sub view {
       ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
       : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
-    $is_koin ? $qk++ : $qt++;
-    my $rclass = 'listrow' . (($is_koin ? $qk : $qt) % 2);
-    $qty_rows .= qq|<tr class=listsubtotal><td class=listsubtotal colspan=4 align=left><b>|.($is_koin ? 'Uang Koin' : 'Uang Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
+    $qty_rows .= qq|<tr><td colspan=4 align=left><b>|.($is_koin ? 'Uang Koin' : 'Uang Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
     $qty_rows .= qq|
-        <tr class=$rclass>
+        <tr>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td align=right><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
@@ -529,12 +527,12 @@ $base_hidden
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup><col style="width:74%"><col style="width:6%"><col style="width:6%"><col style="width:14%"></colgroup>
-  <tr><th class=listtop colspan=4 align=left>Hitungan Fisik</th></tr>
-  <tr class=listheading><th class=listheading align=right>Nilai</th><th class=listheading align=right>Jumlah</th><th class=listheading align=right>Hasil</th><th class=listheading align=right>Subtotal</th></tr>
+  <tr><th colspan=4 align=left>Hitungan Fisik</th></tr>
+  <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
   $qty_rows
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Koin</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
-  <tr class=listsubtotal><td class=listsubtotal colspan=3 align=right style="font-weight:bold"><b>Subtotal Uang Kertas</b></td><td class=listsubtotal align=right style="font-weight:bold"><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
-  <tr class=listtotal><td class=listtotal colspan=3 align=right style="font-weight:bold"><b>Total Kas Fisik</b></td><td class=listtotal align=right style="font-weight:bold"><b><span id=total_view>$init_total</span></b></td></tr>
+  <tr><td colspan=3 align=right><b>Subtotal Uang Koin</b></td><td align=right><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
+  <tr><td colspan=3 align=right><b>Subtotal Uang Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
+  <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
 </table>
 <p>
 <table width=100%><tr>

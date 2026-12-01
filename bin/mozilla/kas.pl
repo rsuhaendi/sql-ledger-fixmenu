@@ -521,7 +521,7 @@ $base_hidden
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=60% style="padding-right:12px">
-    <table border=0 cellpadding=4 style="width:33.33%">
+    <table border=0 cellpadding=4 style="width:66.67%">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
       <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
       <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>

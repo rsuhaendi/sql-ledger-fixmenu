@@ -107,12 +107,20 @@ sub check_all {
 function CheckAll() {
 
   var frm = document.forms[0]
+  if (!frm) return;
   var el = frm.elements
   var re = /$match/;
 
+  // Cari checkbox "Select All" secara aman
+  var allbox = frm.elements['allbox'];
+  if (!allbox) allbox = frm.allbox;
+  var checked = (allbox && allbox.checked) ? true : false;
+
   for (i = 0; i < el.length; i++) {
-    if (el[i].type == 'checkbox' && re.test(el[i].name)) {
-      el[i].checked = frm.${checkbox}.checked
+    if (el[i].type == 'checkbox' && el[i].name && re.test(el[i].name)) {
+      if (el[i].name != 'allbox') {
+        el[i].checked = checked
+      }
     }
   }
 }

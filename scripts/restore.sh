@@ -2,15 +2,60 @@
 set -euo pipefail
 
 # Restore SQL-Ledger backup created by scripts/backup.sh
-# Usage: sudo bash scripts/restore.sh /var/backups/sql-ledger/YYYYMMDD-HHMMSS
+# Usage:
+#   sudo bash scripts/restore.sh /var/backups/sql-ledger/YYYYMMDD-HHMMSS
+#   sudo bash scripts/restore.sh /mnt/nas-db-sql/full/YYYYMMDD-HHMMSS
+#   sudo bash scripts/restore.sh latest
 
 APP_DIR="${APP_DIR:-/sql-ledger}"
 DB_NAME="${DB_NAME:-ledger}"
 DB_ROLE="${DB_ROLE:-sql-ledger}"
 BACKUP_DIR="${1:-}"
 
+resolve_latest() {
+  local base d
+  for base in /mnt/nas-db-sql/full /var/backups/sql-ledger; do
+    [[ -d "$base" ]] || continue
+    while IFS= read -r d; do
+      [[ -n "$d" ]] || continue
+      d="${d%/}"
+      if [[ -f "$d/${DB_NAME}.dump" && -f "$d/sql-ledger-app.tar.gz" ]]; then
+        echo "$d"
+        return 0
+      fi
+    done < <(ls -1dt "$base"/*/ 2>/dev/null)
+  done
+  return 1
+}
+
+if [[ "$BACKUP_DIR" == "latest" || "$BACKUP_DIR" == "latest-full" ]]; then
+  BACKUP_DIR="$(resolve_latest || true)"
+  if [[ -z "$BACKUP_DIR" ]]; then
+    echo "Backup full terbaru tidak ditemukan di /mnt/nas-db-sql/full atau /var/backups/sql-ledger" >&2
+    exit 1
+  fi
+  echo "Menggunakan backup terbaru: $BACKUP_DIR"
+fi
+
+# Jika diberi folder induk, pilih backup full terbaru di dalamnya.
+if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" && ! -f "$BACKUP_DIR/${DB_NAME}.dump" ]]; then
+  picked=""
+  while IFS= read -r d; do
+    [[ -n "$d" ]] || continue
+    d="${d%/}"
+    if [[ -f "$d/${DB_NAME}.dump" && -f "$d/sql-ledger-app.tar.gz" ]]; then
+      picked="$d"
+      break
+    fi
+  done < <(ls -1dt "$BACKUP_DIR"/*/ 2>/dev/null)
+  if [[ -n "$picked" ]]; then
+    BACKUP_DIR="$picked"
+    echo "Menggunakan backup terbaru: $BACKUP_DIR"
+  fi
+fi
+
 if [[ -z "$BACKUP_DIR" || ! -d "$BACKUP_DIR" ]]; then
-  echo "Usage: sudo bash scripts/restore.sh /path/to/backup-dir" >&2
+  echo "Usage: sudo bash scripts/restore.sh /path/to/backup-dir|latest" >&2
   exit 1
 fi
 
@@ -19,11 +64,36 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
+if [[ ! -f "$BACKUP_DIR/${DB_NAME}.dump" || ! -f "$BACKUP_DIR/sql-ledger-app.tar.gz" ]]; then
+  echo "Backup tidak valid: $BACKUP_DIR" >&2
+  echo "Butuh ${DB_NAME}.dump dan sql-ledger-app.tar.gz" >&2
+  exit 1
+fi
+
 systemctl stop apache2 || true
 
 sudo -u postgres dropdb --if-exists "$DB_NAME"
 sudo -u postgres createdb -O "$DB_ROLE" -E UTF8 -T template0 "$DB_NAME"
-sudo -u postgres pg_restore -d "$DB_NAME" --no-owner --role="$DB_ROLE" "$BACKUP_DIR/${DB_NAME}.dump"
+
+# pg_restore berjalan sebagai postgres; salin dump ke file temp yang bisa dibaca
+# bila sumber backup ada di mount NAS dengan permission ketat.
+DUMP_SRC="$BACKUP_DIR/${DB_NAME}.dump"
+DUMP_FILE="$DUMP_SRC"
+DUMP_TMP=""
+if ! sudo -u postgres test -r "$DUMP_SRC"; then
+  DUMP_TMP="$(mktemp /tmp/sql-ledger-restore-XXXXXX.dump)"
+  cp "$DUMP_SRC" "$DUMP_TMP"
+  chown postgres:postgres "$DUMP_TMP"
+  chmod 600 "$DUMP_TMP"
+  DUMP_FILE="$DUMP_TMP"
+fi
+
+cleanup_dump_tmp() { [[ -n "$DUMP_TMP" ]] && rm -f "$DUMP_TMP"; }
+trap cleanup_dump_tmp EXIT
+
+sudo -u postgres pg_restore -d "$DB_NAME" --no-owner --role="$DB_ROLE" "$DUMP_FILE"
+cleanup_dump_tmp
+trap - EXIT
 
 tar -xzf "$BACKUP_DIR/sql-ledger-app.tar.gz" -C "$APP_DIR"
 chown -R www-data:www-data "$APP_DIR"

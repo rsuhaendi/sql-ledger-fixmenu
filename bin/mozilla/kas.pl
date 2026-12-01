@@ -1067,7 +1067,7 @@ sub payment_errors {
     <tr class=listtotal>
       <td class=listtotal colspan=9 align=right><b>Total Kekurangan / Kelebihan</b></td>
       <td class=listtotal>&nbsp;</td>
-      <td class=listtotal align=right><b style="color:#c00">|.&{$fmt}($total_under).qq|</b> / <b style="color:#ff8c00">|.&{$fmt}($total_over).qq|</b></td>
+      <td class=listtotal align=right><b style="color:#fff">|.&{$fmt}($total_under).qq|</b> / <b style="color:#fff">|.&{$fmt}($total_over).qq|</b></td>
     </tr>|;
 
   $form->header;

@@ -380,7 +380,7 @@ sub view {
     my $i = $_ + 1;
     my $rclass = ($i % 2) ? 'listrow0' : 'listrow1';
     my $br = $bal_rows[$_];
-    qq|<tr class=$rclass><th align=left>|.htmlescape($br->{label}).qq|</th><td align=right>|.$fmt->($br->{awal}).qq|</td><td align=right>|.$fmt->($br->{masuk}).qq|</td><td align=right>|.$fmt->($br->{keluar}).qq|</td><td align=right><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
+    qq|<tr class=$rclass><th align=left>|.htmlescape($br->{label}).qq|</th><td align=right>|.$fmt->($br->{awal}).qq|</td><td align=right>|.$fmt->($br->{masuk}).qq|</td><td align=right><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
   } 0 .. $#bal_rows);
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.
@@ -414,7 +414,7 @@ sub view {
       ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
       : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
-    $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px"><b>|.($is_koin ? 'Uang Koin' : 'Uang Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
+    $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px"><b>|.($is_koin ? 'Koin' : 'Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
     $qty_rows .= qq|
         <tr>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
@@ -462,12 +462,47 @@ sub view {
   my $init_kertas_s = &{$fmt}($init_kertas);
   my $init_total    = &{$fmt}($r->{actual_total});
 
+  # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir Hari Ini
+  my @now_today = localtime;
+  my $today_sql = sprintf('%04d-%02d-%02d', $now_today[5]+1900, $now_today[4]+1, $now_today[3]);
+  my $mdbh = $form->dbconnect(\%myconfig);
+  my $msth = $mdbh->prepare(qq|
+    SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
+    FROM acc_trans ac
+    JOIN chart ch ON (ch.id = ac.chart_id)
+    WHERE ac.approved = '1'
+      AND ac.transdate = date '$today_sql'
+    ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
+    LIMIT 10|);
+  $msth->execute || $form->dberror('SELECT acc_trans mutasi hari ini');
+  my $mutasi_rows = '';
+  my $mi = 0;
+  while (my $mr = $msth->fetchrow_hashref) {
+    $mi++; my $mrclass = ($mi % 2) ? 'listrow0' : 'listrow1';
+    my $ket = '';
+    $ket .= '<b>'.htmlescape($mr->{source}).'</b> ' if $mr->{source};
+    $ket .= htmlescape($mr->{memo}) if $mr->{memo};
+    $ket = '&nbsp;' unless $ket;
+    my $amt = $mr->{amount} || 0;
+    my $amt_color = ($amt < 0) ? '#c00' : '#0a7d12';
+    my $tgl = cf_date($form->datetonum(\%myconfig, $mr->{transdate}));
+    $mutasi_rows .= qq|
+      <tr class=$mrclass>
+        <td nowrap>$tgl</td>
+        <td>|.htmlescape($mr->{accno}.' '.$mr->{description}).qq|</td>
+        <td>$ket</td>
+        <td align=right><span style="color:$amt_color">|.$fmt->($amt).qq|</span></td>
+      </tr>|;
+  }
+  $msth->finish;
+  $mdbh->disconnect;
+  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=4>Belum ada mutasi hari ini.</td></tr>|;
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
-  my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
-  my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Pengeluaran"></a>|;
+  my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
+  my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="+ Pengeluaran"></a>|;
 
   $form->{title} = 'CashFlow';
   $form->header;
@@ -480,22 +515,28 @@ sub view {
 
 <p style="margin:2pt 0"><b>$cs_total Customers &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
 
-<table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-  <colgroup><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
-  <tr><th class=listtop colspan=5 align=left>Monitoring Summary</th></tr>
-  <tr class=listheading>
-    <th class=listheading align=center>Revenue</th>
-    <th class=listheading align=center>Paid</th>
-    <th class=listheading align=center>Progress</th>
-    <th class=listheading align=center>Outstanding AP</th>
-    <th class=listheading align=center>Balancing</th>
-  </tr>
-  <tr class=listrow0>
-    <td align=right><b style="color:#0000cc">|.$fmt->($ar_omset).qq|</b></td>
-    <td align=right><b style="color:#0a7d12">|.$fmt->($ar_paid).qq|</b></td>
-    <td align=right><b style="color:#800080">$ar_progress</b></td>
-    <td align=right><b style="color:#c00">|.$fmt->($outstanding_ap).qq|</b></td>
-    <td align=right><b style="color:#c00">|.$fmt->($balancing).qq|</b></td>
+<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
+  <tr>
+    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+      <div style="font-size:11px; color:#666; font-weight:bold">Revenue</div>
+      <div style="font-size:18px; font-weight:bold; color:#0000cc; margin-top:4px">|.$fmt->($ar_omset).qq|</div>
+    </td>
+    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+      <div style="font-size:11px; color:#666; font-weight:bold">Paid</div>
+      <div style="font-size:18px; font-weight:bold; color:#0a7d12; margin-top:4px">|.$fmt->($ar_paid).qq|</div>
+    </td>
+    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+      <div style="font-size:11px; color:#666; font-weight:bold">Progress</div>
+      <div style="font-size:18px; font-weight:bold; color:#800080; margin-top:4px">$ar_progress</div>
+    </td>
+    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+      <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP</div>
+      <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap).qq|</div>
+    </td>
+    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+      <div style="font-size:11px; color:#666; font-weight:bold">Balancing</div>
+      <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($balancing).qq|</div>
+    </td>
   </tr>
 </table>
 
@@ -512,39 +553,44 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=58% style="padding-right:16px">
+  <td width=60% style="padding-right:16px">
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-      <tr class=listheading><th class=listheading colspan=5 align=left>Saldo GL - |.htmlescape($period_text).qq|</th></tr>
-      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Account</th><th align=right style="color:#336666">Opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
+      <tr class=listheading><th class=listheading colspan=4 align=left>SALDO GL - Periode |.htmlescape($period_text).qq|</th></tr>
+      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Account</th><th align=right style="color:#336666">Opening</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Ending</th></tr>
       $balance_rows_html
-      <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
+      <tr class=listtotal><th class=listtotal align=left>TOTAL</th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
+    </table>
+    <br>
+    <table width=100% border=0 cellpadding=2 style="table-layout:auto">
+      <tr class=listheading><th class=listheading colspan=4 align=left>Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
+      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Tanggal</th><th align=left style="color:#336666">Akun</th><th align=left style="color:#336666">Keterangan</th><th align=right style="color:#336666">Jumlah</th></tr>
+      $mutasi_rows
     </table>
   </td>
-  <td width=42%>
+  <td width=40%>
     <table width=100% border=0 cellpadding=4>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
-      <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
-      <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
-      <tr><th align=right>by</th><td>$input_by</td></tr>
-      <tr><th align=right>Catatan</th><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">STATUS HITUNGAN TERHADAP SALDO GL</th></tr>
+      <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>
+      <tr><td colspan=2><b>Audit  :</b> $input_by</td></tr>
+      <tr><td colspan=2><b>Catatan:</b> <input name=note size=32 autocomplete="off" value="" style="width:70%;box-sizing:border-box"></td></tr>
     </table>
     <p>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
-      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
-      <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
+      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">HITUNGAN FISIK</th></tr>
+      <tr><th align=right>Pecahan</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
       $qty_rows
-      <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Uang Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
-      <tr><td colspan=3 align=right><b>Subtotal Uang Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
-      <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
+      <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
+      <tr><td colspan=3 align=right><b>Subtotal Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
+      <tr><td colspan=3 align=right><b>TOTAL KAS FISIK</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
     </table>
   </td>
 </tr>
 </table>
 <hr size=3 noshade>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_receive $btn_pay</td>
-  <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
+  <td align=right nowrap>$btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit Data" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 

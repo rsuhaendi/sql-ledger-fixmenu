@@ -415,8 +415,9 @@ sub view {
       : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
     $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px">|.($is_koin ? '<img src="images/koin.png" alt="Koin" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Koin</span>' : '<img src="images/kertas.png" alt="Kertas" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Kertas</span>').qq|</td></tr>| if $i == 0 || $i == 2;
+    my $rclass = ($i % 2) ? 'listrow1' : 'listrow0';
     $qty_rows .= qq|
-        <tr>
+        <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td align=right><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
@@ -500,7 +501,9 @@ sub view {
   }
   $mdbh->disconnect;
   my $mutasi_rows = '';
+  my $mi = 0;
   for my $mr (@$mrows) {
+    $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
     my $mtid = $mr->{trans_id};
     my $ket = '';
     $ket .= '<b>'.htmlescape($mr->{source}).'</b> ' if $mr->{source};
@@ -512,7 +515,7 @@ sub view {
     $ket = '&nbsp;' unless $ket;
     my $tlink = $mlink{$mtid} ? qq|<a href="$mlink{$mtid}&path=$p&login=$lg">$mtid</a>| : htmlescape($mtid);
     $mutasi_rows .= qq|
-      <tr>
+      <tr class=$mrclass>
         <td align=center>$tlink</td>
         <td>$ket</td>
       </tr>|;

@@ -415,7 +415,7 @@ sub view {
       ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
       : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
-    $qty_rows .= qq|<tr><td colspan=4 align=left><b>|.($is_koin ? 'Uang Koin' : 'Uang Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
+    $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px"><b>|.($is_koin ? 'Uang Koin' : 'Uang Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
     $qty_rows .= qq|
         <tr>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
@@ -527,7 +527,7 @@ $base_hidden
 <p>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup><col style="width:74%"><col style="width:6%"><col style="width:6%"><col style="width:14%"></colgroup>
-  <tr><th colspan=4 align=left>Hitungan Fisik</th></tr>
+  <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
   <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
   $qty_rows
   <tr><td colspan=3 align=right><b>Subtotal Uang Koin</b></td><td align=right><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>

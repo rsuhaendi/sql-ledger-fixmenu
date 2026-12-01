@@ -1039,8 +1039,8 @@ sub payment_errors {
       ? ($is_inv ? 'ir.pl' : 'ap.pl')
       : ($is_inv ? 'is.pl' : 'ar.pl');
     my $status = ($r->{mode} eq 'over')
-      ? '<b style="color:#ff8c00">Kelebihan Bayar</b>'
-      : '<b style="color:#c00">Kekurangan Bayar</b>';
+      ? '<b style="color:#ff8c00">Lebih</b>'
+      : '<b style="color:#c00">Kurang</b>';
     my $diff_color = ($r->{mode} eq 'over') ? '#ff8c00' : '#c00';
     if ($r->{mode} eq 'over') { $total_over += $r->{diff} } else { $total_under += $r->{diff} }
 
@@ -1055,8 +1055,8 @@ sub payment_errors {
         <td>|.htmlescape($r->{salesperson}).qq|</td>
         <td align=right>|.&{$fmt}($r->{amount}).qq|</td>
         <td align=right>|.&{$fmt}($r->{paid}).qq|</td>
-        <td align=right><b style="color:$diff_color">|.&{$fmt}($r->{diff}).qq|</b></td>
         <td>$status</td>
+        <td align=right><b style="color:$diff_color">|.&{$fmt}($r->{diff}).qq|</b></td>
       </tr>|;
   }
 
@@ -1065,8 +1065,8 @@ sub payment_errors {
   my $total_html = qq|
     <tr class=listtotal>
       <td class=listtotal colspan=9 align=right><b>Total Kekurangan / Kelebihan</b></td>
-      <td class=listtotal align=right><b style="color:#c00">|.&{$fmt}($total_under).qq|</b> / <b style="color:#ff8c00">|.&{$fmt}($total_over).qq|</b></td>
       <td class=listtotal>&nbsp;</td>
+      <td class=listtotal align=right><b style="color:#c00">|.&{$fmt}($total_under).qq|</b> / <b style="color:#ff8c00">|.&{$fmt}($total_over).qq|</b></td>
     </tr>|;
 
   $form->header;
@@ -1083,7 +1083,7 @@ sub payment_errors {
   <colgroup>
     <col style="width:8%"><col style="width:9%"><col style="width:4%"><col style="width:12%">
     <col style="width:16%"><col style="width:8%"><col style="width:9%">
-    <col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:10%">
+    <col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:8%">
   </colgroup>
   <tr class=listheading>
     <th class=listheading align=left>Tanggal</th>
@@ -1095,8 +1095,8 @@ sub payment_errors {
     <th class=listheading align=left>Salesperson</th>
     <th class=listheading align=right>Invoice</th>
     <th class=listheading align=right>Dibayar</th>
-    <th class=listheading align=right>Selisih</th>
     <th class=listheading align=left>Status</th>
+    <th class=listheading align=right>Selisih</th>
   </tr>
   $rows_html
   $total_html

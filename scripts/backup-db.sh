@@ -53,9 +53,11 @@ done
 # Salin opsional ke NAS/share yang sudah di-mount.
 # NAS_DIR bisa mount point atau subfolder di dalam mount point aktif.
 # NAS_REQUIRED=1 akan menggagalkan script bila salin ke NAS gagal.
+# NAS_KEEP_COUNT=1 hanya menyimpan 1 backup terbaru di NAS (override NAS_KEEP_DAYS).
 NAS_DIR="${NAS_DIR:-}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-$KEEP_DAYS}"
+NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"
 if [[ -n "$NAS_DIR" ]]; then
   nas_mount=""
   if command -v findmnt >/dev/null 2>&1; then
@@ -72,8 +74,17 @@ if [[ -n "$NAS_DIR" ]]; then
     nas_dest="$NAS_DIR/$(basename "$DEST")"
     if mkdir -p "$nas_dest" && cp -a "$DEST"/. "$nas_dest"/; then
       echo "OK NAS -> $nas_dest"
-      find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
-        -exec rm -rf {} + 2>/dev/null || true
+      if [[ -n "$NAS_KEEP_COUNT" && "$NAS_KEEP_COUNT" =~ ^[0-9]+$ && "$NAS_KEEP_COUNT" -gt 0 ]]; then
+        # Simpan N backup terbaru; hapus sisanya, kecuali backup yang baru disalin.
+        mapfile -t nas_old < <(ls -1dt "$NAS_DIR"/*/ 2>/dev/null | tail -n +"$((NAS_KEEP_COUNT + 1))")
+        for d in "${nas_old[@]}"; do
+          [[ "${d%/}" == "$nas_dest" ]] && continue
+          rm -rf "$d"
+        done
+      else
+        find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
+          -exec rm -rf {} + 2>/dev/null || true
+      fi
     else
       echo "PERINGATAN: gagal menyalin backup ke NAS: $NAS_DIR" >&2
       [[ "$NAS_REQUIRED" == "1" ]] && exit 1

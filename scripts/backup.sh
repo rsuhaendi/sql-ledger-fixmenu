@@ -8,6 +8,7 @@ set -euo pipefail
 #   NAS_DIR=/mnt/nas-db-sql/full    salin backup ke mount NAS/share ini
 #   NAS_REQUIRED=0                  1 = gagal jika NAS tidak aktif/gagal salin
 #   NAS_KEEP_DAYS=30                retensi folder backup di NAS
+#   NAS_KEEP_COUNT=1                simpan N backup terbaru di NAS (override days)
 
 APP_DIR="${APP_DIR:-/sql-ledger}"
 DB_NAME="${DB_NAME:-ledger}"
@@ -18,6 +19,7 @@ DEST="$OUT_DIR/$TS"
 NAS_DIR="${NAS_DIR:-}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-30}"
+NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"
 
 mkdir -p "$DEST"
 cd "$APP_DIR"
@@ -61,8 +63,16 @@ if [[ -n "$NAS_DIR" ]]; then
     nas_dest="$NAS_DIR/$(basename "$DEST")"
     if mkdir -p "$nas_dest" && cp -a "$DEST"/. "$nas_dest"/; then
       echo "OK NAS -> $nas_dest"
-      find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
-        -exec rm -rf {} + 2>/dev/null || true
+      if [[ -n "$NAS_KEEP_COUNT" && "$NAS_KEEP_COUNT" =~ ^[0-9]+$ && "$NAS_KEEP_COUNT" -gt 0 ]]; then
+        mapfile -t nas_old < <(ls -1dt "$NAS_DIR"/*/ 2>/dev/null | tail -n +"$((NAS_KEEP_COUNT + 1))")
+        for d in "${nas_old[@]}"; do
+          [[ "${d%/}" == "$nas_dest" ]] && continue
+          rm -rf "$d"
+        done
+      else
+        find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
+          -exec rm -rf {} + 2>/dev/null || true
+      fi
     else
       echo "PERINGATAN: gagal menyalin backup ke NAS: $NAS_DIR" >&2
       [[ "$NAS_REQUIRED" == "1" ]] && exit 1

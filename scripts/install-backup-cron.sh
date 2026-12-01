@@ -7,7 +7,7 @@ set -euo pipefail
 # Env opsional:
 #   CRON_MINUTE=0 CRON_HOUR=2
 #   DB_NAMES="ledger" KEEP_DAYS=14
-#   NAS_DIR=/mnt/nas-db-sql NAS_REQUIRED=0 NAS_KEEP_DAYS=14
+#   NAS_DIR=/mnt/nas-db-sql NAS_REQUIRED=0 NAS_KEEP_DAYS=14 NAS_KEEP_COUNT=1
 
 APP_DIR="${APP_DIR:-/sql-ledger}"
 CRON_MINUTE="${CRON_MINUTE:-0}"
@@ -17,6 +17,7 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 NAS_DIR="${NAS_DIR:-}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-$KEEP_DAYS}"
+NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"
 LOG_FILE="${LOG_FILE:-/var/log/sql-ledger-db-backup.log}"
 CRON_FILE="/etc/cron.d/sql-ledger-db-backup"
 
@@ -33,6 +34,9 @@ fi
 env_line="DB_NAMES=\"$DB_NAMES\" KEEP_DAYS=\"$KEEP_DAYS\""
 if [[ -n "$NAS_DIR" ]]; then
   env_line="$env_line NAS_DIR=\"$NAS_DIR\" NAS_REQUIRED=\"$NAS_REQUIRED\" NAS_KEEP_DAYS=\"$NAS_KEEP_DAYS\""
+  if [[ -n "$NAS_KEEP_COUNT" ]]; then
+    env_line="$env_line NAS_KEEP_COUNT=\"$NAS_KEEP_COUNT\""
+  fi
 fi
 
 cat > "$CRON_FILE" <<EOF
@@ -52,6 +56,10 @@ echo "Jadwal: $CRON_MINUTE $CRON_HOUR * * * (setiap hari)"
 echo "Database: $DB_NAMES"
 echo "Retensi lokal: $KEEP_DAYS hari"
 if [[ -n "$NAS_DIR" ]]; then
-  echo "NAS: $NAS_DIR (NAS_REQUIRED=$NAS_REQUIRED, retensi $NAS_KEEP_DAYS hari)"
+  if [[ -n "$NAS_KEEP_COUNT" ]]; then
+    echo "NAS: $NAS_DIR (NAS_REQUIRED=$NAS_REQUIRED, simpan $NAS_KEEP_COUNT terbaru)"
+  else
+    echo "NAS: $NAS_DIR (NAS_REQUIRED=$NAS_REQUIRED, retensi $NAS_KEEP_DAYS hari)"
+  fi
 fi
 echo "Log: $LOG_FILE"

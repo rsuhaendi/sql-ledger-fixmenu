@@ -517,7 +517,7 @@ sub view {
 <input type=hidden name=changed id=changed value="0">
 $base_hidden
 
-<table border=0 cellpadding=4 style="width:40%">
+<table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=35% style="padding-right:12px">
     <table width=100% border=0 cellpadding=4>

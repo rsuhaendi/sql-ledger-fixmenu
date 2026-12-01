@@ -3611,11 +3611,34 @@ sub delete {
 # $locale->text('Vendor deleted!')
 # $locale->text('Cannot delete vendor!')
 
-  CT->delete(\%myconfig, \%$form);
-  
-  $msg = ucfirst $form->{db};
-  $msg .= " deleted!";
-  $form->redirect($locale->text($msg));
+  # Tampilkan konfirmasi sebelum menghapus, agar tidak terhapus tanpa peringatan.
+  $form->{title} = $locale->text('Confirm!');
+
+  $form->header;
+
+  print qq|
+<body>
+
+<form method="post" name="main" action=$form->{script}>
+
+<h2 class=confirm>$form->{title}</h2>
+
+<h4>|.$locale->text('Are you sure you want to delete this ').$locale->text(ucfirst $form->{db}).qq|?</h4>|;
+
+  $form->{action} = "yes__delete";
+  $form->{delete_mode} = 'single';
+
+  $form->hide_form;
+
+  print qq|
+<p>
+<input name=action class=submit type=submit value="|.$locale->text('Yes, delete').qq|">
+
+</form>
+
+</body>
+</html>
+|;
   
 }
 
@@ -3751,9 +3774,15 @@ sub retrieve_names {
 
 sub yes__delete {
 
-  CT->batch_delete(\%myconfig, \%$form);
-
-  $form->redirect;
+  if (($form->{delete_mode} || '') eq 'single') {
+    CT->delete(\%myconfig, \%$form);
+    my $msg = ucfirst $form->{db};
+    $msg .= " deleted!";
+    $form->redirect($locale->text($msg));
+  } else {
+    CT->batch_delete(\%myconfig, \%$form);
+    $form->redirect;
+  }
 
 }
 

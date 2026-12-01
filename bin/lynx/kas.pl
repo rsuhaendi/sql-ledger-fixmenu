@@ -597,7 +597,7 @@ $base_hidden
     </table>
     <p>
     <table width=100% border=0 cellspacing=0 cellpadding=2 style="table-layout:fixed; border-collapse:collapse">
-      <colgroup><col style="width:44%"><col style="width:8%"><col style="width:17%"><col style="width:31%"></colgroup>
+      <colgroup><col style="width:40%"><col style="width:8%"><col style="width:19%"><col style="width:33%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
       <tr><th align=right>Pecahan</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
       $qty_rows

@@ -519,7 +519,7 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=35% style="padding-right:12px">
+  <td width=60% style="padding-right:12px">
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
       <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
@@ -528,7 +528,7 @@ $base_hidden
       <tr><th align=right>Catatan</th><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
     </table>
   </td>
-  <td width=65%>
+  <td width=40%>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:74%"><col style="width:6%"><col style="width:6%"><col style="width:14%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>

@@ -50,7 +50,30 @@ for db in $DB_NAMES; do
   echo "OK $db -> $DEST/${db}.dump"
 done
 
-# Retensi: hapus folder backup yang lebih lama dari KEEP_DAYS.
+# Salin opsional ke NAS/share yang sudah di-mount.
+# Set NAS_DIR ke direktori mount, mis. /mnt/nas-backup-db-sql.
+# NAS_REQUIRED=1 akan menggagalkan script bila salin ke NAS gagal.
+NAS_DIR="${NAS_DIR:-}"
+NAS_REQUIRED="${NAS_REQUIRED:-0}"
+NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-$KEEP_DAYS}"
+if [[ -n "$NAS_DIR" ]]; then
+  if ! mountpoint -q "$NAS_DIR"; then
+    echo "PERINGATAN: NAS_DIR bukan mount point aktif: $NAS_DIR" >&2
+    [[ "$NAS_REQUIRED" == "1" ]] && exit 1
+  else
+    nas_dest="$NAS_DIR/$(basename "$DEST")"
+    if mkdir -p "$nas_dest" && cp -a "$DEST"/. "$nas_dest"/; then
+      echo "OK NAS -> $nas_dest"
+      find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
+        -exec rm -rf {} + 2>/dev/null || true
+    else
+      echo "PERINGATAN: gagal menyalin backup ke NAS: $NAS_DIR" >&2
+      [[ "$NAS_REQUIRED" == "1" ]] && exit 1
+    fi
+  fi
+fi
+
+# Retensi lokal: hapus folder backup yang lebih lama dari KEEP_DAYS.
 find "$OUT_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" \
   -exec rm -rf {} +
 

@@ -570,7 +570,7 @@ $base_hidden
   </td>
   <td width=40%>
     <table width=100% border=0 cellpadding=4>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">STATUS HITUNGAN TERHADAP SALDO GL</th></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>
       <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>
       <tr><td colspan=2><b>Audit  :</b> $input_by</td></tr>
       <tr><td colspan=2><b>Catatan:</b> <input name=note size=32 autocomplete="off" value="" style="width:70%;box-sizing:border-box"></td></tr>
@@ -578,7 +578,7 @@ $base_hidden
     <p>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
-      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">HITUNGAN FISIK</th></tr>
+      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
       <tr><th align=right>Pecahan</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
       $qty_rows
       <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>

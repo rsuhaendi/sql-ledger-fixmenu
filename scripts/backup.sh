@@ -23,5 +23,16 @@ tar -czf "$DEST/sql-ledger-app.tar.gz" \
   --exclude='*.log' \
   sql-ledger.conf users templates spool menu.ini config scripts sql
 
+# Cron backup: file sistem /etc/cron.d dan crontab root (format lama).
+mkdir -p "$DEST/cron"
+if crontab -u root -l > "$DEST/cron/root.crontab" 2>/dev/null; then
+  :
+else
+  rm -f "$DEST/cron/root.crontab"
+fi
+if [[ -f /etc/cron.d/sql-ledger-isp-invoice ]]; then
+  cp -a /etc/cron.d/sql-ledger-isp-invoice "$DEST/cron/"
+fi
+
 chmod -R go-rwx "$DEST"
 echo "Backup created: $DEST"

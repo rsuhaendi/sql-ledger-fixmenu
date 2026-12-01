@@ -2,8 +2,9 @@
 #=====================================================================
 # Tagih otomatis paket internet SQL-Ledger (fork)
 #
-# Dipanggil dari cron setiap hari pukul 00:00 (= 24:00):
-#   0 0 * * * cd /sql-ledger && ./bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
+# Dipasang oleh scripts/install-cron.sh sebagai /etc/cron.d/sql-ledger-isp-invoice.
+# Default: setiap hari pukul 23:00 WIB.
+#   0 23 * * * root cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 #
 # Opsi:
 #   --login=admin@ledger   login/config yang dipakai (default admin@ledger)

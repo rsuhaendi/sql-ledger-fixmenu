@@ -29,5 +29,20 @@ tar -xzf "$BACKUP_DIR/sql-ledger-app.tar.gz" -C "$APP_DIR"
 chown -R www-data:www-data "$APP_DIR"
 chmod 711 "$APP_DIR/users" "$APP_DIR/templates" "$APP_DIR/spool" || true
 
+# Restore cron: utamakan file /etc/cron.d; fallback ke crontab root lama.
+if [[ -f "$BACKUP_DIR/cron/sql-ledger-isp-invoice" ]]; then
+  install -m 0644 -o root -g root \
+    "$BACKUP_DIR/cron/sql-ledger-isp-invoice" /etc/cron.d/sql-ledger-isp-invoice
+elif [[ -f "$BACKUP_DIR/cron/root.crontab" ]] && \
+     grep -q 'generate-invoice-cron\.pl' "$BACKUP_DIR/cron/root.crontab"; then
+  tmp_cron="$(mktemp)"
+  crontab -u root -l > "$tmp_cron" 2>/dev/null || : > "$tmp_cron"
+  grep -v 'generate-invoice-cron\.pl' "$tmp_cron" > "$tmp_cron.new" || true
+  grep 'generate-invoice-cron\.pl' "$BACKUP_DIR/cron/root.crontab" >> "$tmp_cron.new" || true
+  crontab -u root "$tmp_cron.new"
+  rm -f "$tmp_cron" "$tmp_cron.new"
+fi
+systemctl restart cron 2>/dev/null || true
+
 systemctl start apache2
 echo "Restore complete. Ctrl+F5 in browser."

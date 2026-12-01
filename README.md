@@ -18,11 +18,11 @@ Fresh install tetap bersih. Backup produksi disimpan terpisah di `db/` dan **tid
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y apache2 postgresql postgresql-contrib \
+sudo apt-get install -y apache2 postgresql postgresql-contrib cron \
   perl libdbi-perl libdbd-pg-perl git \
   texlive-latex-base texlive-latex-extra texlive-fonts-recommended
 sudo a2enmod cgi
-sudo systemctl enable --now apache2 postgresql
+sudo systemctl enable --now apache2 postgresql cron
 ```
 
 ## 2. Clone dan permission
@@ -142,11 +142,25 @@ perl bin/generate-invoice-cron.pl --dry-run
 perl bin/generate-invoice-cron.pl --login=admin@nama_dataset --dry-run
 ```
 
-Contoh crontab harian pukul 23:00 WIB:
+Pasang cron sebagai file sistem `/etc/cron.d/sql-ledger-isp-invoice`:
+
+```bash
+sudo bash /sql-ledger/scripts/install-cron.sh
+```
+
+Default jadwalnya setiap hari pukul **23:00 WIB**. Untuk mengganti jam:
+
+```bash
+sudo env CRON_HOUR=0 CRON_MINUTE=0 bash /sql-ledger/scripts/install-cron.sh
+```
+
+Isi file cron setelah terpasang:
 
 ```cron
-0 23 * * * cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
+0 23 * * * root cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
+
+`install-cron.sh` menolak memasang jika masih ada baris `generate-invoice-cron.pl` di crontab root, supaya invoice tidak dibuat dua kali. Hapus baris lama dengan `crontab -u root -e` bila pindah dari crontab root ke `/etc/cron.d`. Helper `scripts/install-ubuntu.sh` juga memanggil installer cron ini.
 
 Pantau antrean di **AR → Reports → Status Cron**. Filter utama: Customer, From/To, Jenis Pembayaran, Status ISP, Tagihan, Salesperson, Paket, dan Invoice Number. Kolom bisa dipilih lewat **Include in Report**; jumlah baris tidak dibatasi dan ada baris **Total**.
 
@@ -185,7 +199,31 @@ Tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran*
 - Receipts dan halaman Lacak Kelebihan/Kekurangan Pembayaran menampilkan **Address | Site | Salesperson** untuk AR. Bagian AP tidak diubah.
 - **AR → Reports → Transactions** punya checkbox **Site** dan **Status ISP**; **Address**, **Site**, **Status ISP**, dan **Salesperson** tercentang default di sisi AR.
 
-## 10. Update aplikasi
+## 10. Backup dan restore
+
+Backup menyimpan database, aplikasi, konfigurasi, dan cron dalam satu folder:
+
+```bash
+sudo bash /sql-ledger/scripts/backup.sh
+# Hasil: /var/backups/sql-ledger/<tanggal-jam>/
+```
+
+Isi backup:
+
+- dump PostgreSQL (`*.dump`);
+- `sql-ledger-app.tar.gz`: `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`;
+- `cron/sql-ledger-isp-invoice`: file cron sistem (jika sudah memakai `/etc/cron.d`);
+- `cron/root.crontab`: crontab root lama (jika ada).
+
+Backup berisi kredensial dan harus tetap privat. Restore:
+
+```bash
+sudo bash /sql-ledger/scripts/restore.sh /var/backups/sql-ledger/<tanggal-jam>
+```
+
+Restore menghentikan Apache, mengembalikan database, aplikasi, dan cron, lalu menyalakan Apache kembali.
+
+## 11. Update aplikasi
 
 ```bash
 cd /sql-ledger

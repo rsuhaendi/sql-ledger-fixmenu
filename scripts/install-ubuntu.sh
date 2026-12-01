@@ -18,7 +18,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 apt-get update
-apt-get install -y apache2 postgresql postgresql-contrib \
+apt-get install -y apache2 postgresql postgresql-contrib cron \
   perl libdbi-perl libdbd-pg-perl libmail-sendmail-perl \
   texlive-latex-base texlive-latex-extra texlive-fonts-recommended \
   texlive-lang-other texlive-xetex fonts-dejavu git
@@ -46,6 +46,10 @@ sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | gr
   sudo -u postgres psql -c "CREATE ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$DB_PASS';"
 sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 || \
   sudo -u postgres psql -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\" ENCODING 'UTF8' TEMPLATE template0;"
+
+if ! bash "$APP_DIR/scripts/install-cron.sh"; then
+  echo "Cron belum dipasang otomatis; periksa pesan di atas." >&2
+fi
 
 echo
 echo "Install done."

@@ -611,7 +611,7 @@ $base_hidden
 <hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
-  <td align=right nowrap>$btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit Data" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=right nowrap>$btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 

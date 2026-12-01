@@ -513,7 +513,7 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=55% style="padding-right:12px">
+  <td width=58% style="padding-right:16px">
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
       <tr class=listheading><th class=listheading colspan=5 align=left>Saldo GL - |.htmlescape($period_text).qq|</th></tr>
       <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Account</th><th align=right style="color:#336666">Opening Balance</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending Balance</th></tr>
@@ -521,7 +521,7 @@ $base_hidden
       <tr class=listtotal><th class=listtotal align=left></th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
     </table>
   </td>
-  <td width=45%>
+  <td width=42%>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
       <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>

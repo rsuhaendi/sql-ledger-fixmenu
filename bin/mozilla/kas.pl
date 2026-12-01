@@ -476,19 +476,16 @@ sub view {
                              LIMIT 20|);
   $hsth->execute || $form->dberror('SELECT cash_recon');
   my $history_rows = '';
-  my $hi = 0;
   while (my $hr = $hsth->fetchrow_hashref) {
-    $hi++; my $hrclass = ($hi % 2) ? 'listrow0' : 'listrow1';
     my $hstatus_color = ($hr->{status} eq 'OK') ? '#0a7d12' : '#c00';
-    my $hacc = is_fisik($hr->{accno}) ? $FISIK_DESC : "$hr->{accno} $hr->{account_desc}";
     $history_rows .= qq|
-      <tr class=$hrclass>
+      <tr>
+        <td>|.htmlescape($hr->{entered_by}).qq|</td>
         <td>|.htmlescape(cf_date($hr->{dnum})).qq| |.htmlescape($hr->{jam}).qq|</td>
         <td align=right>|.$fmt->($hr->{book_balance}).qq|</td>
         <td align=right>|.$fmt->($hr->{actual_total}).qq|</td>
         <td align=right>|.$fmt->($hr->{selisih}).qq|</td>
         <td><b style="color:$hstatus_color">|.htmlescape($hr->{status}).qq|</b></td>
-        <td>|.htmlescape($hr->{entered_by}).qq|</td>
       </tr>|;
   }
   $hsth->finish;
@@ -553,13 +550,13 @@ $base_hidden
   <td width=55% style="padding-right:12px">
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
       <tr><th colspan=6 align=left style="padding:4px 2px;border-bottom:1px solid #999">History Hitungan Fisik</th></tr>
-      <tr class=listheading>
-        <th class=listheading align=left>Tanggal / Jam</th>
-        <th class=listheading align=right>Pembukuan</th>
-        <th class=listheading align=right>Aktual</th>
-        <th class=listheading align=right>Selisih</th>
-        <th class=listheading align=left>Status</th>
-        <th class=listheading align=left>Input</th>
+      <tr>
+        <th align=left>Input</th>
+        <th align=left>Tanggal</th>
+        <th align=right>Pembukuan</th>
+        <th align=right>Aktual</th>
+        <th align=right>Selisih</th>
+        <th align=left>Status</th>
       </tr>
       $history_rows
     </table>

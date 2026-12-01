@@ -346,10 +346,6 @@ sub view {
       AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|);
   my $outstanding_ap = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|);
-  my $over_ar = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(paid - amount), 0) FROM ar WHERE approved = '1' AND amount > 0 AND paid > amount|);
-  my $over_ap = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(paid - amount), 0) FROM ap WHERE approved = '1' AND amount > 0 AND paid > amount|);
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
   # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved
@@ -495,11 +491,9 @@ sub view {
 <p style="margin:2pt 0"><b>$cs_total Customers &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-  <colgroup><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:14%"></colgroup>
-  <tr><th class=listtop colspan=8 align=left>Monitoring Summary</th></tr>
+  <colgroup><col style="width:17%"><col style="width:17%"><col style="width:16%"><col style="width:16%"><col style="width:17%"><col style="width:17%"></colgroup>
+  <tr><th class=listtop colspan=6 align=left>Monitoring Summary</th></tr>
   <tr class=listheading>
-    <th class=listheading align=center>Difference AR</th>
-    <th class=listheading align=center>Difference AP</th>
     <th class=listheading align=center>|.htmlescape($ar_omset_label).qq|</th>
     <th class=listheading align=center>Revenue</th>
     <th class=listheading align=center>Paid</th>
@@ -508,9 +502,7 @@ sub view {
     <th class=listheading align=center>Balancing</th>
   </tr>
   <tr class=listrow0>
-    <td align=right><b style="color:#0a7d12">|.$fmt->($over_ar).qq|</b></td>
-    <td align=right><b style="color:#ff8c00">|.$fmt->($over_ap).qq|</b></td>
-    <td align=right><b style="color:#c00">|.$fmt->($outstanding_ar).qq|</b></td>
+    <td align=right><b style="color:#808080">|.$fmt->($outstanding_ar).qq|</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($ar_omset).qq|</b></td>
     <td align=right><b style="color:#0a7d12">|.$fmt->($ar_paid).qq|</b></td>
     <td align=right><b style="color:#800080">$ar_progress</b></td>

@@ -413,7 +413,7 @@ sub view {
       ? $form->format_amount(\%myconfig, $stored_amt{$label}, 2, "0")
       : $form->format_amount(\%myconfig, 0, 2, "0");
     my $is_koin = ($label =~ /^Koin/);
-    $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px"><b>|.($is_koin ? 'Koin' : 'Kertas').qq|</b></td></tr>| if $i == 0 || $i == 2;
+    $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px; font-size:16px">|.($is_koin ? '🪙 <span style="font-size:12px;font-weight:bold">Koin</span>' : '💵 <span style="font-size:12px;font-weight:bold">Kertas</span>').qq|</td></tr>| if $i == 0 || $i == 2;
     $qty_rows .= qq|
         <tr>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>

@@ -494,17 +494,17 @@ sub view {
   <colgroup><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
   <tr><th class=listtop colspan=5 align=left>Monitoring Summary</th></tr>
   <tr class=listheading>
-    <th class=listheading align=center>|.htmlescape($ar_omset_label).qq|</th>
     <th class=listheading align=center>Revenue</th>
     <th class=listheading align=center>Paid</th>
     <th class=listheading align=center>Progress</th>
+    <th class=listheading align=center>Outstanding AP</th>
     <th class=listheading align=center>Balancing</th>
   </tr>
   <tr class=listrow0>
-    <td align=right><b style="color:#808080">|.$fmt->($outstanding_ar).qq|</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($ar_omset).qq|</b></td>
     <td align=right><b style="color:#0a7d12">|.$fmt->($ar_paid).qq|</b></td>
     <td align=right><b style="color:#800080">$ar_progress</b></td>
+    <td align=right><b style="color:#c00">|.$fmt->($outstanding_ap).qq|</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($balancing).qq|</b></td>
   </tr>
 </table>

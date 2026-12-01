@@ -466,37 +466,66 @@ sub view {
   my @now_today = localtime;
   my $today_sql = sprintf('%04d-%02d-%02d', $now_today[5]+1900, $now_today[4]+1, $now_today[3]);
   my $mdbh = $form->dbconnect(\%myconfig);
-  my $msth = $mdbh->prepare(qq|
+  my $mrows = $mdbh->selectall_arrayref(qq|
     SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
     FROM acc_trans ac
     JOIN chart ch ON (ch.id = ac.chart_id)
     WHERE ac.approved = '1'
       AND ac.transdate = date '$today_sql'
     ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
-    LIMIT 10|);
-  $msth->execute || $form->dberror('SELECT acc_trans mutasi hari ini');
+    LIMIT 10|, { Slice => {} });
+  my %mopp;
+  my @mids = map { $_->{trans_id} } @$mrows;
+  if (@mids) {
+    my $min = join(',', map { int($_) } @mids);
+    my $mo = $mdbh->selectall_arrayref(qq|
+        SELECT ac2.trans_id, ch2.accno, ch2.description, ac2.amount
+        FROM acc_trans ac2 JOIN chart ch2 ON (ch2.id = ac2.chart_id)
+        WHERE ac2.trans_id IN ($min)
+        ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
+    for (@$mo) { push @{ $mopp{$_->{trans_id}} }, $_ }
+  }
+  my %mlink;
+  if (@mids) {
+    my $min = join(',', map { int($_) } @mids);
+    for (@{ $mdbh->selectall_arrayref("SELECT id, invoice FROM ar WHERE id IN ($min)", { Slice => {} }) }) {
+      $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "is.pl?action=edit&id=$_->{id}" : "ar.pl?action=edit&id=$_->{id}";
+    }
+    for (@{ $mdbh->selectall_arrayref("SELECT id, invoice FROM ap WHERE id IN ($min)", { Slice => {} }) }) {
+      $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
+    }
+    for (@{ $mdbh->selectall_arrayref("SELECT id FROM gl WHERE id IN ($min)", { Slice => {} }) }) {
+      $mlink{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
+    }
+  }
+  $mdbh->disconnect;
   my $mutasi_rows = '';
   my $mi = 0;
-  while (my $mr = $msth->fetchrow_hashref) {
+  for my $mr (@$mrows) {
     $mi++; my $mrclass = ($mi % 2) ? 'listrow0' : 'listrow1';
+    my $mtid = $mr->{trans_id};
     my $ket = '';
     $ket .= '<b>'.htmlescape($mr->{source}).'</b> ' if $mr->{source};
     $ket .= htmlescape($mr->{memo}) if $mr->{memo};
+    if ($mopp{$mtid}) {
+      my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
+      $ket .= ($ket ? '<br>' : '') . '<span style="color:#555">'.$mo2.'</span>';
+    }
     $ket = '&nbsp;' unless $ket;
     my $amt = $mr->{amount} || 0;
     my $amt_color = ($amt < 0) ? '#c00' : '#0a7d12';
     my $tgl = cf_date($form->datetonum(\%myconfig, $mr->{transdate}));
+    my $tlink = $mlink{$mtid} ? qq|<a href="$mlink{$mtid}&path=$p&login=$lg">$mtid</a>| : htmlescape($mtid);
     $mutasi_rows .= qq|
       <tr class=$mrclass>
         <td nowrap>$tgl</td>
-        <td>|.htmlescape($mr->{accno}.' '.$mr->{description}).qq|</td>
+        <td align=center>-</td>
+        <td align=center>$tlink</td>
         <td>$ket</td>
         <td align=right><span style="color:$amt_color">|.$fmt->($amt).qq|</span></td>
       </tr>|;
   }
-  $msth->finish;
-  $mdbh->disconnect;
-  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=4>Belum ada mutasi hari ini.</td></tr>|;
+  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=5>Belum ada mutasi hari ini.</td></tr>|;
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
@@ -562,8 +591,8 @@ $base_hidden
     </table>
     <br>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-      <tr class=listheading><th class=listheading colspan=4 align=left>Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
-      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Tanggal</th><th align=left style="color:#336666">Akun</th><th align=left style="color:#336666">Keterangan</th><th align=right style="color:#336666">Jumlah</th></tr>
+      <tr class=listheading><th class=listheading colspan=5 align=left>Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
+      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Tanggal</th><th align=center style="color:#336666">Jam</th><th align=center style="color:#336666">Trans</th><th align=left style="color:#336666">Keterangan</th><th align=right style="color:#336666">Jumlah</th></tr>
       $mutasi_rows
     </table>
   </td>

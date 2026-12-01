@@ -201,7 +201,9 @@ Tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran*
 
 ## 10. Backup dan restore
 
-Backup menyimpan database, aplikasi, konfigurasi, dan cron dalam satu folder:
+### 10.1 Backup penuh (DB + Aplikasi + Konfigurasi + Cron)
+
+Backup penuh menyimpan seluruh konfigurasi dan data agar bisa dipulihkan ke keadaan sebelumnya.
 
 ```bash
 sudo bash /sql-ledger/scripts/backup.sh
@@ -210,35 +212,63 @@ sudo bash /sql-ledger/scripts/backup.sh
 
 Isi backup:
 
-- dump PostgreSQL (`*.dump`);
-- `sql-ledger-app.tar.gz`: `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`;
-- `cron/sql-ledger-*`: file cron sistem (invoice dan backup DB, jika sudah memakai `/etc/cron.d`);
-- `cron/root.crontab`: crontab root lama (jika ada).
+- `ledger.dump` — dump PostgreSQL format custom.
+- `sql-ledger-app.tar.gz` — `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`.
+- `cron/` — file sistem `/etc/cron.d/sql-ledger-*` dan `cron/root.crontab` (jika ada).
 
-Backup berisi kredensial dan harus tetap privat.
+Backup disimpan di `/var/backups/sql-ledger/<tanggal-jam>/`. Isi bersifat sensitif; jangan bagikan ke publik.
 
-Backup database otomatis harian:
+**Opsional: salin ke NAS Synology**
 
 ```bash
-sudo bash /sql-ledger/scripts/install-backup-cron.sh
+sudo env NAS_DIR=/mnt/nas-db-sql/full NAS_REQUIRED=0 NAS_KEEP_DAYS=30 NAS_KEEP_COUNT=1 \
+  bash /sql-ledger/scripts/backup.sh
 ```
 
-Default: database `ledger`, setiap hari pukul **02:00 WIB**, retensi **14 hari**, disimpan di `/var/backups/sql-ledger/db/`. Jika dataset bukan `ledger`, beberapa database, atau retensi lain:
+Jika `NAS_DIR` diisi dan mount point NAS aktif (`/mnt/nas-db-sql`), backup penuh akan disalin ke NAS. `NAS_KEEP_COUNT=1` menyimpan hanya 1 backup terbaru di NAS (lainnya otomatis dihapus). `NAS_REQUIRED=1` akan gagal jika NAS tidak aktif.
+
+### 10.2 Backup database harian (otomatis)
+
+Backup database dibuat otomatis tiap hari pukul **02:00 WIB** melalui cron.
 
 ```bash
-sudo env DB_NAMES="ledger db-new" KEEP_DAYS=30 \
+sudo env DB_NAMES="ledger" KEEP_DAYS=14 NAS_DIR=/mnt/nas-db-sql/db NAS_REQUIRED=0 NAS_KEEP_DAYS=14 NAS_KEEP_COUNT=1 \
   bash /sql-ledger/scripts/install-backup-cron.sh
 ```
 
-Log backup: `/var/log/sql-ledger-db-backup.log`.
+Hasil:
 
-Restore:
+- Lokal: `/var/backups/sql-ledger/db/<tanggal-jam>/ledger.dump`
+- NAS: `/mnt/nas-db-sql/db/<tanggal-jam>/ledger.dump`
+- Retensi: 14 hari di lokal, **1 terbaru** di NAS (`NAS_KEEP_COUNT=1`).
+- Log: `/var/log/sql-ledger-db-backup.log`.
+
+### 10.3 Restore
+
+```bash
+sudo bash /sql-ledger/scripts/restore.sh latest
+```
+
+Atau restore dari folder spesifik:
 
 ```bash
 sudo bash /sql-ledger/scripts/restore.sh /var/backups/sql-ledger/<tanggal-jam>
+# atau dari NAS:
+sudo bash /sql-ledger/scripts/restore.sh /mnt/nas-db-sql/full/<tanggal-jam>
 ```
 
-Restore menghentikan Apache, mengembalikan database, aplikasi, dan cron, lalu menyalakan Apache kembali.
+Script akan:
+
+1. Memilih backup terbaru jika argumen `latest`.
+2. Menghentikan Apache.
+3. Menyimpan dump ke file temp (kalo sumber dari mount NAS/CIFS punya permission ketat).
+4. `dropdb` → `createdb` → `pg_restore` ke database `ledger`.
+5. Extract `sql-ledger-app.tar.gz` kembali ke `/sql-ledger`.
+6. Restore konfigurasi cron dari backup.
+7. Menjalankan Apache kembali.
+8. Pesan akhir: `Ctrl+F5 di browser`.
+
+**Catatan:** Restore akan Menimpa data database dan file aplikasi. Pastikan tidak ada transaksi sedang dibaca sebelum restore.
 
 ## 11. Update aplikasi
 

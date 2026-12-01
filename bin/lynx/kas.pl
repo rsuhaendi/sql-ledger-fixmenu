@@ -537,23 +537,23 @@ sub view {
 
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>
-    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Revenue</div>
       <div style="font-size:18px; font-weight:bold; color:#0000cc; margin-top:4px">|.$fmt->($ar_omset).qq|</div>
     </td>
-    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Paid</div>
       <div style="font-size:18px; font-weight:bold; color:#0a7d12; margin-top:4px">|.$fmt->($ar_paid).qq|</div>
     </td>
-    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Progress</div>
       <div style="font-size:18px; font-weight:bold; color:#800080; margin-top:4px">$ar_progress</div>
     </td>
-    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP</div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap).qq|</div>
     </td>
-    <td style="border:1px solid #ccc; background:#f8f9fa; padding:10px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Balancing</div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($balancing).qq|</div>
     </td>
@@ -573,9 +573,9 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=60% style="padding-right:16px">
+  <td width=60% style="padding-right:0">
     <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #ddd">
-      <tr style="background:#f5f7fa"><th colspan=5 align=left style="padding:8px 6px; border-bottom:1px solid #ddd; font-size:13px">SALDO GL - |.htmlescape($period_text).qq|</th></tr>
+      <tr><th colspan=5 align=left style="padding:6px 4px; border-bottom:1px solid #ddd; font-size:12px; color:#555; font-weight:600">Saldo GL &mdash; |.htmlescape($period_text).qq|</th></tr>
       <tr style="background:#fafafa; color:#555"><th align=left style="padding:6px 4px; border-bottom:1px solid #ddd">Account</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Opening</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Income</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Expense</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Ending</th></tr>
       $balance_rows_html
       <tr style="background:#f5f7fa; border-top:1px solid #ddd"><th align=left style="padding:7px 4px">TOTAL</th><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
@@ -587,7 +587,7 @@ $base_hidden
       $mutasi_rows
     </table>
   </td>
-  <td width=40%>
+  <td width=40% style="padding-left:16px">
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>
       <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>

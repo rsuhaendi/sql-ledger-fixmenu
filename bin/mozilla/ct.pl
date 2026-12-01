@@ -1320,6 +1320,7 @@ sub list_names {
   $ordertype = ($form->{db} eq 'customer') ? 'sales_order' : 'purchase_order';
   $quotationtype = ($form->{db} eq 'customer') ? 'sales_quotation' : 'request_quotation';
   $subtotal = 0;
+  my $monthly_fee_total = 0;
 
   $i = 0;
   foreach $ref (@{ $form->{CT} }) {
@@ -1337,6 +1338,7 @@ sub list_names {
     } else {
     
       $i++;
+      $monthly_fee_total += $ref->{monthly_fee} || 0;
       
       $ref->{notes} =~ s/\r?\n/<br>/g;
       for (@column_index) { $column_data{$_} = "<td>$ref->{$_}&nbsp;</td>" }
@@ -1472,6 +1474,15 @@ sub list_names {
     $sameid = $ref->{id};
     $sameemployee = $ref->{employee};
 
+  }
+
+  if ($form->{l_monthly_fee} eq 'Y') {
+    for (@column_index) { $column_data{$_} = "<td>&nbsp;</td>" }
+    $column_data{monthly_fee} = "<td align=right><b>".$form->format_amount(\%myconfig, $monthly_fee_total, $form->{precision}, "&nbsp;")."</b></td>";
+    $column_data{ndx} = "<td><b>Total</b></td>";
+    print qq|        <tr class=listtotal>\n|;
+    for (@column_index) { print "$column_data{$_}\n" }
+    print qq|        </tr>\n|;
   }
 
   if ($form->{l_subtotal} && $subtotal) {

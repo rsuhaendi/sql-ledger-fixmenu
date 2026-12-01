@@ -417,7 +417,7 @@ sub view {
     $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px">|.($is_koin ? '<img src="images/koin.png" alt="Koin" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Koin</span>' : '<img src="images/kertas.png" alt="Kertas" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Kertas</span>').qq|</td></tr>| if $i == 0 || $i == 2;
     my $rclass = ($i % 2) ? 'listrow1' : 'listrow0';
     $qty_rows .= qq|
-        <tr class=$rclass style="border-bottom:1px solid #fff">
+        <tr class=$rclass>
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td align=right><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>
@@ -600,7 +600,7 @@ $base_hidden
       <tr><td colspan=2><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
     </table>
     <p>
-    <table width=100% border=0 cellspacing=0 cellpadding=2 style="table-layout:fixed; border-collapse:collapse">
+    <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:40%"><col style="width:8%"><col style="width:19%"><col style="width:33%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
       <tr><th align=right>Pecahan</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>

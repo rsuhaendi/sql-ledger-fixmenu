@@ -2245,7 +2245,7 @@ sub ensure_custom_schema {
   my $key = $myconfig->{dbconnect} || '';
   return if $CUSTOM_SCHEMA_CHECKED{$key};
 
-  my $version = '20261129-8';
+  my $version = '20261202-1';
   my $file = 'sql/Pg-upgrade-all-custom.sql';
   return unless -f $file;
 
@@ -2270,7 +2270,14 @@ sub ensure_custom_schema {
         next unless $line =~ /;\s*$/;
 
         $query =~ s/;\s*$//;
-        $dbh->do($query) or die "$file: ".$dbh->errstr;
+        # Jangan biarkan satu statement yang gagal (mis. GRANT pada tabel
+        # yang tidak dimiliki user ini) membatalkan seluruh migrasi dan
+        # meninggalkan marker unset (yang akan mengulang migrasi tiap request).
+        eval { $dbh->do($query) };
+        if ($@) {
+          print STDERR "$file: $@\n";
+          eval { $dbh->rollback };
+        }
         $query = '';
       }
       close $fh;

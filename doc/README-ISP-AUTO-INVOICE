@@ -9,7 +9,7 @@ TAGIH PAKET INTERNET OTOMATIS (SQL-Ledger fork)
      dan pajak 2310 PPn (11%).
 
 2. Migrasi database otomatis terjadi saat halaman SQL-Ledger dibuka
-   (marker defaults.custom_schema_version = 20261129-8). Migration menambah:
+   (marker defaults.custom_schema_version = 20261202-1). Migration menambah:
    - customer.package_part_id
    - ar.billing_cycle + index unik (customer_id, billing_cycle)
    - defaults.isp_package_partsgroup_id (diisi otomatis dari group

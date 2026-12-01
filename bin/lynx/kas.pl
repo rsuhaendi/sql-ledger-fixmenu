@@ -592,7 +592,7 @@ $base_hidden
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>
       <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>
       <tr><td colspan=2><b>Audit  :</b> $input_by</td></tr>
-      <tr><td colspan=2><b>Catatan:</b> <input name=note size=32 autocomplete="off" value="" style="width:70%;box-sizing:border-box"></td></tr>
+      <tr><td style="width:1%;white-space:nowrap"><b>Catatan:</b></td><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
     </table>
     <p>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">

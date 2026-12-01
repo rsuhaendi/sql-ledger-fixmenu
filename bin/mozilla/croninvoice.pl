@@ -118,8 +118,10 @@ sub report {
 
   if (($form->{billed_status} || '') eq 'due') {
     push @where, q{a.id IS NULL};
-    # Customer Suspend dilewati cron invoice; jangan masuk antrian "Belum ditagih".
+    # Customer Suspend dan siklus sebelum billing_resume dilewati cron;
+    # jangan masuk antrian "Belum ditagih".
     push @where, q{coalesce(s.isp_status, 'Aktif') != 'Suspend'};
+    push @where, q{(s.billing_resume IS NULL OR s.cycle >= s.billing_resume)};
   } elsif (($form->{billed_status} || '') eq 'billed') {
     push @where, q{a.id IS NOT NULL};
   }
@@ -194,8 +196,11 @@ sub report {
   my @rows;
   my $total = 0;
   while (my $r = $sth->fetchrow_hashref) {
-    # Customer Suspend dilewati cron; jangan dihitung di total antrian.
-    $total += $r->{amount} || 0 unless (lc($r->{isp_status} || '') eq 'suspend');
+    # Customer Suspend dan siklus sebelum billing_resume dilewati cron;
+    # jangan dihitung di total antrian.
+    my $skipped = (lc($r->{isp_status} || '') eq 'suspend')
+                  || ($r->{billing_resume} && $r->{cycle_iso} lt $r->{billing_resume});
+    $total += $r->{amount} || 0 unless $skipped;
     push @rows, $r;
   }
   $sth->finish;
@@ -253,7 +258,8 @@ sub report {
       amount      => &{$fmt}($r->{amount}),
       status      => $billed
                      ? '<b style="color:#0a7d12">Sudah</b>'
-                     : (lc($r->{isp_status} || '') eq 'suspend')
+                     : ((lc($r->{isp_status} || '') eq 'suspend')
+                        || ($r->{billing_resume} && $r->{cycle_iso} lt $r->{billing_resume}))
                        ? '<b style="color:#808080">Dilewati</b>'
                        : '<b style="color:#ff8c00">Belum</b>',
       inv         => $billed

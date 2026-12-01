@@ -3,6 +3,11 @@ set -euo pipefail
 
 # Backup SQL-Ledger app config, users, templates, spool, and PostgreSQL DB.
 # Run as root or a user with postgres/read access.
+#
+# Env opsional:
+#   NAS_DIR=/mnt/nas-db-sql/full    salin backup ke mount NAS/share ini
+#   NAS_REQUIRED=0                  1 = gagal jika NAS tidak aktif/gagal salin
+#   NAS_KEEP_DAYS=30                retensi folder backup di NAS
 
 APP_DIR="${APP_DIR:-/sql-ledger}"
 DB_NAME="${DB_NAME:-ledger}"
@@ -10,6 +15,9 @@ DB_USER="${DB_USER:-sql-ledger}"
 OUT_DIR="${OUT_DIR:-/var/backups/sql-ledger}"
 TS="$(date +%Y%m%d-%H%M%S)"
 DEST="$OUT_DIR/$TS"
+NAS_DIR="${NAS_DIR:-}"
+NAS_REQUIRED="${NAS_REQUIRED:-0}"
+NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-30}"
 
 mkdir -p "$DEST"
 cd "$APP_DIR"
@@ -35,5 +43,24 @@ for cron_file in /etc/cron.d/sql-ledger-*; do
   cp -a "$cron_file" "$DEST/cron/"
 done
 
+# Salin opsional ke NAS/share yang sudah di-mount.
+if [[ -n "$NAS_DIR" ]]; then
+  if ! mountpoint -q "$NAS_DIR"; then
+    echo "PERINGATAN: NAS_DIR bukan mount point aktif: $NAS_DIR" >&2
+    [[ "$NAS_REQUIRED" == "1" ]] && exit 1
+  else
+    nas_dest="$NAS_DIR/$(basename "$DEST")"
+    if mkdir -p "$nas_dest" && cp -a "$DEST"/. "$nas_dest"/; then
+      echo "OK NAS -> $nas_dest"
+      find "$NAS_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$NAS_KEEP_DAYS" \
+        -exec rm -rf {} + 2>/dev/null || true
+    else
+      echo "PERINGATAN: gagal menyalin backup ke NAS: $NAS_DIR" >&2
+      [[ "$NAS_REQUIRED" == "1" ]] && exit 1
+    fi
+  fi
+fi
+
 chmod -R go-rwx "$DEST"
+[[ -n "$NAS_DIR" && -d "${nas_dest:-}" ]] && chmod -R go-rwx "$nas_dest" 2>/dev/null || true
 echo "Backup created: $DEST"

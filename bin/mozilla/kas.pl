@@ -534,7 +534,7 @@ sub view {
   <tr height="5"></tr>
 </table>
 
-<p style="margin:2pt 0"><b>$cs_total Customers &middot; <span style="color:#0a7d12">$cs_active aktif</span> &middot; <span style="color:#c00">$cs_susp suspend</span></b></p>
+<p style="margin:2pt 0; padding-left:8px"><b>$cs_total Customers, <span style="color:#0a7d12">$cs_active aktif</span>, <span style="color:#c00">$cs_susp suspend</span></b></p>
 
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>

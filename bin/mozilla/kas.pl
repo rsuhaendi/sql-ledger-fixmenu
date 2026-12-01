@@ -417,7 +417,7 @@ sub view {
     $qty_rows .= qq|<tr><td colspan=4 align=left style="padding-top:8px">|.($is_koin ? '<img src="images/koin.png" alt="Koin" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Koin</span>' : '<img src="images/kertas.png" alt="Kertas" style="height:22px;vertical-align:middle"> <span style="font-size:12px;font-weight:bold">Kertas</span>').qq|</td></tr>| if $i == 0 || $i == 2;
     my $rclass = ($i % 2) ? 'listrow1' : 'listrow0';
     $qty_rows .= qq|
-        <tr class=$rclass>
+        <tr class=$rclass style="border-bottom:1px solid #fff">
           <td align=right>|.$form->format_amount(\%myconfig, $denom, 0).qq|</td>
           <td align=right><input id="qty_$i" name="qty_$i" class="inputright" size=8 value="$qty" onChange="hitung($i)"$qty_attrs></td>
           <td align=right><span id="qty_echo_$i">$hasil_init</span></td>

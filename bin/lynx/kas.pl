@@ -356,9 +356,11 @@ sub view {
   # dalam periode. Sebelumnya Paid hanya mengambil invoice belum lunas dan
   # customer non-Suspend, sehingga bisa 0 padahal Revenue > 0.
   my ($ar_omset, $ar_paid) = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(amount), 0), COALESCE(SUM(paid), 0)
-    FROM ar WHERE approved = '1'
-    AND transdate >= date '$period_start_sql' AND transdate <= date '$period_end_sql'|);
+    SELECT COALESCE(SUM(a.amount), 0), COALESCE(SUM(a.paid), 0)
+    FROM ar a JOIN customer c ON (c.id = a.customer_id)
+    WHERE a.approved = '1'
+      AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')
+      AND a.transdate >= date '$period_start_sql' AND a.transdate <= date '$period_end_sql'|);
 
   # Ringkasan pelanggan aktif/suspend
   my $cs_total  = $dbh->selectrow_array(qq|SELECT COUNT(*) FROM customer|) || 0;

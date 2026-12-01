@@ -355,8 +355,15 @@ sub view {
   # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved
   # dalam periode. Sebelumnya Paid hanya mengambil invoice belum lunas dan
   # customer non-Suspend, sehingga bisa 0 padahal Revenue > 0.
-  my ($ar_omset, $ar_paid) = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(a.amount), 0), COALESCE(SUM(a.paid), 0)
+  # Revenue = total biaya bulanan customer aktif (potensi tagihan bulanan),
+  # bukan AR yang sudah terbit. Paid tetap berbasis AR approved periode ini.
+  my $ar_omset = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(monthly_fee::numeric), 0)
+    FROM customer
+    WHERE (isp_status IS NULL OR isp_status != 'Suspend')
+      AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
+  my ($ar_paid) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.paid), 0)
     FROM ar a JOIN customer c ON (c.id = a.customer_id)
     WHERE a.approved = '1'
       AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')

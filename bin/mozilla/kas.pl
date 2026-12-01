@@ -378,9 +378,8 @@ sub view {
 
   my $balance_rows_html = join("\n      ", map {
     my $i = $_ + 1;
-    my $rclass = ($i % 2) ? 'listrow0' : 'listrow1';
     my $br = $bal_rows[$_];
-    qq|<tr class=$rclass><th align=left>|.htmlescape($br->{label}).qq|</th><td align=right>|.$fmt->($br->{awal}).qq|</td><td align=right>|.$fmt->($br->{masuk}).qq|</td><td align=right>|.$fmt->($br->{keluar}).qq|</td><td align=right><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
+    qq|<tr style="border-bottom:1px solid #e5e5e5"><td align=left style="padding:6px 4px">|.htmlescape($br->{label}).qq|</td><td align=right style="padding:6px 4px">|.$fmt->($br->{awal}).qq|</td><td align=right style="padding:6px 4px">|.$fmt->($br->{masuk}).qq|</td><td align=right style="padding:6px 4px">|.$fmt->($br->{keluar}).qq|</td><td align=right style="padding:6px 4px"><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
   } 0 .. $#bal_rows);
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.
@@ -576,11 +575,11 @@ $base_hidden
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=60% style="padding-right:16px">
-    <table width=100% border=0 cellpadding=2 style="table-layout:fixed; margin-bottom:6px">
-      <tr class=listheading><th class=listheading colspan=5 align=left>SALDO GL - Periode |.htmlescape($period_text).qq|</th></tr>
-      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Account</th><th align=right style="color:#336666">Opening</th><th align=right style="color:#336666">Income</th><th align=right style="color:#336666">Expense</th><th align=right style="color:#336666">Ending</th></tr>
+    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #ddd">
+      <tr style="background:#f5f7fa"><th colspan=5 align=left style="padding:8px 6px; border-bottom:1px solid #ddd; font-size:13px">SALDO GL - |.htmlescape($period_text).qq|</th></tr>
+      <tr style="background:#fafafa; color:#555"><th align=left style="padding:6px 4px; border-bottom:1px solid #ddd">Account</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Opening</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Income</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Expense</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Ending</th></tr>
       $balance_rows_html
-      <tr class=listtotal><th class=listtotal align=left>TOTAL</th><td class=listtotal align=right><b>|.$fmt->($tot_awal).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
+      <tr style="background:#f5f7fa; border-top:1px solid #ddd"><th align=left style="padding:7px 4px">TOTAL</th><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 4px"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
     </table>
     <br>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">

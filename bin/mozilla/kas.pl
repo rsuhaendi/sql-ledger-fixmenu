@@ -845,7 +845,7 @@ sub _overpay_underpay_section {
   my $title     = ($mode eq 'over') ? "Kelebihan Pembayaran $type_label" : "Kekurangan Pembayaran $type_label";
   my $color     = ($mode eq 'over') ? (($type eq 'ap') ? '#ff8c00' : '#0a7d12') : '#c00';
   my $col_label = ($mode eq 'over') ? 'Lebih Bayar' : 'Kurang Bayar';
-  my $where_cond = ($mode eq 'over') ? "t.amount > 0 AND t.paid > t.amount" : "t.amount > 0 AND t.paid < t.amount";
+  my $where_cond = ($mode eq 'over') ? "t.amount > 0 AND t.paid > t.amount" : "t.amount > 0 AND t.paid > 0 AND t.paid < t.amount";
 
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
   my $p  = $form->escape($form->{path}, 1);
@@ -982,7 +982,7 @@ sub payment_errors {
       my $type_lbl = ($type eq 'ap') ? 'AP' : 'AR';
       my $where_cond = ($mode eq 'over')
         ? "t.amount > 0 AND t.paid > t.amount"
-        : "t.amount > 0 AND t.paid < t.amount";
+        : "t.amount > 0 AND t.paid > 0 AND t.paid < t.amount";
 
       my ($extra_fields, $extra_join) = ('', '');
       if ($type eq 'ar') {
@@ -1078,7 +1078,7 @@ sub payment_errors {
   <tr height="5"></tr>
 </table>
 
-<p style="margin:4pt 0">Menampilkan transaksi AR/AP yang memiliki <b style="color:#c00">kekurangan bayar</b> (underpayment) atau <b style="color:#ff8c00">kelebihan bayar</b> (overpayment).</p>
+<p style="margin:4pt 0">Menampilkan transaksi AR/AP yang <b>sudah dibayar</b> tetapi memiliki <b style="color:#c00">kekurangan bayar</b> (underpayment) atau <b style="color:#ff8c00">kelebihan bayar</b> (overpayment). Invoice yang belum dibayar (outstanding) tidak ditampilkan.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <colgroup>

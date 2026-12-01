@@ -604,7 +604,7 @@ $base_hidden
       $qty_rows
       <tr><td colspan=3 align=right style="border-top:1px solid #999"><b>Subtotal Koin</b></td><td align=right style="border-top:1px solid #999"><b><span id=sub_koin_view>$init_koin_s</span></b></td></tr>
       <tr><td colspan=3 align=right><b>Subtotal Kertas</b></td><td align=right><b><span id=sub_kertas_view>$init_kertas_s</span></b></td></tr>
-      <tr><td colspan=3 align=right><b>TOTAL KAS FISIK</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
+      <tr><td colspan=3 align=right><b>Total Kas Fisik</b></td><td align=right><b><span id=total_view>$init_total</span></b></td></tr>
     </table>
   </td>
 </tr>

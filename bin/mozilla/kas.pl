@@ -531,7 +531,7 @@ $base_hidden
   </td>
   <td width=40%>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-      <colgroup><col style="width:68%"><col style="width:5%"><col style="width:7%"><col style="width:20%"></colgroup>
+      <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
       <tr><th align=right>Nilai</th><th align=right>Jumlah</th><th align=right>Hasil</th><th align=right>Subtotal</th></tr>
       $qty_rows

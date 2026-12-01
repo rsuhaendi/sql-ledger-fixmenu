@@ -472,8 +472,6 @@ sub view {
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
-  my $btn_over   = qq|<a href="$form->{script}?action=overpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Kelebihan Pembayaran"></a>|;
-  my $btn_under  = qq|<a href="$form->{script}?action=underpay&type=all&recon_id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Kekurangan Bayar"></a>|;
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Pengeluaran"></a>|;
 
@@ -549,7 +547,7 @@ $base_hidden
 </table>
 <p>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_over $btn_under $btn_receive $btn_pay</td>
+  <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_receive $btn_pay</td>
   <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
@@ -962,6 +960,150 @@ sub underpay {
   my $alt_btn = qq|<a href="$form->{script}?action=overpay&type=all|.($recon_id?"&recon_id=$recon_id":'').qq|&path=$p&login=$lg"><input class=submit type="button" value="Lacak Kelebihan Pembayaran"></a>|;
   $form->header;
   print qq|<body>$body<p>$back_btn $alt_btn</body></html>|;
+}
+
+
+sub payment_errors {
+
+  $form->{title} = 'Cash - Payment Errors';
+  my $dbh = $form->dbconnect(\%myconfig);
+
+  my $fmt = sub { $form->format_amount(\%myconfig, $_[0], 2, "0") };
+  my $p  = $form->escape($form->{path}, 1);
+  my $lg = $form->escape($form->{login}, 1);
+
+  my @rows;
+
+  for my $type (qw(ar ap)) {
+    for my $mode (qw(over under)) {
+      my $table    = ($type eq 'ap') ? 'ap' : 'ar';
+      my $idfield  = ($type eq 'ap') ? 'vendor_id' : 'customer_id';
+      my $vc       = ($type eq 'ap') ? 'vendor' : 'customer';
+      my $type_lbl = ($type eq 'ap') ? 'AP' : 'AR';
+      my $where_cond = ($mode eq 'over')
+        ? "t.amount > 0 AND t.paid > t.amount"
+        : "t.amount > 0 AND t.paid < t.amount";
+
+      my ($extra_fields, $extra_join) = ('', '');
+      if ($type eq 'ar') {
+        $extra_fields = ", concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address, vc.site, COALESCE(emp.name, cemp.name) AS salesperson";
+        $extra_join = qq| LEFT JOIN address addr ON (addr.trans_id = vc.id)
+                          LEFT JOIN employee emp ON (emp.id = t.employee_id)
+                          LEFT JOIN employee cemp ON (cemp.id = vc.employee_id)|;
+      }
+
+      my $sth = $dbh->prepare(qq|
+        SELECT t.id, t.invnumber, t.transdate, t.amount, t.paid, t.invoice,
+               vc.name AS vc_name$extra_fields
+          FROM $table t
+          JOIN $vc vc ON (vc.id = t.$idfield)$extra_join
+         WHERE t.approved = '1' AND $where_cond
+         ORDER BY t.transdate DESC, t.id DESC|);
+      $sth->execute || $form->dberror('SELECT payment_errors');
+
+      while (my $r = $sth->fetchrow_hashref) {
+        my $diff = ($mode eq 'over') ? ($r->{paid} - $r->{amount}) : ($r->{amount} - $r->{paid});
+        push @rows, {
+          transdate   => $r->{transdate},
+          invnumber   => $r->{invnumber},
+          id          => $r->{id},
+          invoice     => $r->{invoice},
+          type        => $type_lbl,
+          name        => $r->{vc_name},
+          address     => $r->{address} || '',
+          site        => $r->{site} || '',
+          salesperson => $r->{salesperson} || '',
+          amount      => $r->{amount},
+          paid        => $r->{paid},
+          diff        => $diff,
+          mode        => $mode,
+        };
+      }
+      $sth->finish;
+    }
+  }
+
+  $dbh->disconnect;
+
+  @rows = sort {
+    ($a->{mode} cmp $b->{mode}) || ($b->{transdate} cmp $a->{transdate}) || ($b->{id} <=> $a->{id})
+  } @rows;
+
+  my $rows_html = '';
+  my $i = 0;
+  my ($total_under, $total_over) = (0, 0);
+  for my $r (@rows) {
+    $i++; $i %= 2;
+    my $is_inv = ($r->{invoice} && $r->{invoice} ne '0' && $r->{invoice} ne 'f') ? 1 : 0;
+    my $emod = ($r->{type} eq 'AP')
+      ? ($is_inv ? 'ir.pl' : 'ap.pl')
+      : ($is_inv ? 'is.pl' : 'ar.pl');
+    my $status = ($r->{mode} eq 'over')
+      ? '<b style="color:#ff8c00">Kelebihan Bayar</b>'
+      : '<b style="color:#c00">Kekurangan Bayar</b>';
+    my $diff_color = ($r->{mode} eq 'over') ? '#ff8c00' : '#c00';
+    if ($r->{mode} eq 'over') { $total_over += $r->{diff} } else { $total_under += $r->{diff} }
+
+    $rows_html .= qq|
+      <tr class=listrow$i>
+        <td>|.htmlescape(cf_date($form->datetonum(\%myconfig, $r->{transdate}))).qq|</td>
+        <td><a href="$emod?action=edit&id=$r->{id}&path=$p&login=$lg">|.htmlescape($r->{invnumber}).qq|</a></td>
+        <td>|.htmlescape($r->{type}).qq|</td>
+        <td>|.htmlescape($r->{name}).qq|</td>
+        <td>|.htmlescape($r->{address}).qq|</td>
+        <td>|.htmlescape($r->{site}).qq|</td>
+        <td>|.htmlescape($r->{salesperson}).qq|</td>
+        <td align=right>|.&{$fmt}($r->{amount}).qq|</td>
+        <td align=right>|.&{$fmt}($r->{paid}).qq|</td>
+        <td align=right><b style="color:$diff_color">|.&{$fmt}($r->{diff}).qq|</b></td>
+        <td>$status</td>
+      </tr>|;
+  }
+
+  $rows_html = qq|<tr class=listrow1><td colspan=11>Tidak ada kesalahan pembayaran.</td></tr>| unless @rows;
+
+  my $total_html = qq|
+    <tr class=listtotal>
+      <td class=listtotal colspan=9 align=right><b>Total Kekurangan / Kelebihan</b></td>
+      <td class=listtotal align=right><b style="color:#c00">|.&{$fmt}($total_under).qq|</b> / <b style="color:#ff8c00">|.&{$fmt}($total_over).qq|</b></td>
+      <td class=listtotal>&nbsp;</td>
+    </tr>|;
+
+  $form->header;
+  print qq|
+<body>
+<table width=100%>
+  <tr><th class=listtop>Cash - Reports - Payment Errors</th></tr>
+  <tr height="5"></tr>
+</table>
+
+<p style="margin:4pt 0">Menampilkan transaksi AR/AP yang memiliki <b style="color:#c00">kekurangan bayar</b> (underpayment) atau <b style="color:#ff8c00">kelebihan bayar</b> (overpayment).</p>
+
+<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
+  <colgroup>
+    <col style="width:8%"><col style="width:9%"><col style="width:4%"><col style="width:12%">
+    <col style="width:16%"><col style="width:8%"><col style="width:9%">
+    <col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:10%">
+  </colgroup>
+  <tr class=listheading>
+    <th class=listheading align=left>Tanggal</th>
+    <th class=listheading align=left>No Invoice</th>
+    <th class=listheading align=left>Tipe</th>
+    <th class=listheading align=left>Nama</th>
+    <th class=listheading align=left>Address</th>
+    <th class=listheading align=left>Site</th>
+    <th class=listheading align=left>Salesperson</th>
+    <th class=listheading align=right>Invoice</th>
+    <th class=listheading align=right>Dibayar</th>
+    <th class=listheading align=right>Selisih</th>
+    <th class=listheading align=left>Status</th>
+  </tr>
+  $rows_html
+  $total_html
+</table>
+</body>
+</html>
+|;
 }
 
 

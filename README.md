@@ -195,10 +195,10 @@ Menu **Cash → CashFlow** langsung membuka satu halaman rekonsiliasi.
 
 Tabel **Saldo GL**: 1010 Bank BCA, 1011 Bank Mandiri, 1012 a/c DANA, 1013 Kas Umar, 1014 Kas B'Opi, 1015 Kas Rupiah.
 
-Tombol: **Lacak Selisih**, **Print**, **History**, **Lacak Kelebihan Pembayaran**, **Lacak Kekurangan Bayar**, **Tambah Penerimaan**, **Tambah Pengeluaran**, **Edit/Simpan**.
+Tombol: **Lacak Selisih**, **Print**, **History**, **Tambah Penerimaan**, **Tambah Pengeluaran**, **Edit/Simpan**.
 
 - **Tambah Penerimaan** → Cash → Receipts; **Tambah Pengeluaran** → form AP.
-- Receipts dan halaman Lacak Kelebihan/Kekurangan Pembayaran menampilkan **Address | Site | Salesperson** untuk AR. Bagian AP tidak diubah.
+- Kesalahan bayar (underpayment/overpayment) dilihat di **Cash → Reports → Payment Errors**; bagian AR menampilkan **Address | Site | Salesperson**. Bagian AP tidak diubah.
 - **AR → Reports → Transactions** punya checkbox **Site** dan **Status ISP**; **Address**, **Site**, **Status ISP**, dan **Salesperson** tercentang default di sisi AR.
 
 ## 10. Backup dan restore

@@ -574,7 +574,7 @@ $base_hidden
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=60% style="padding-right:0">
-    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #ddd">
+    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #ddd; border-radius:8px; border-collapse:separate; overflow:hidden">
       <tr><th colspan=5 align=left style="padding:6px 4px; border-bottom:1px solid #ddd; font-size:12px; color:#555; font-weight:600">Saldo GL &mdash; |.htmlescape($period_text).qq|</th></tr>
       <tr style="background:#fafafa; color:#555"><th align=left style="padding:6px 4px; border-bottom:1px solid #ddd">Account</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Opening</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Income</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Expense</th><th align=right style="padding:6px 4px; border-bottom:1px solid #ddd">Ending</th></tr>
       $balance_rows_html

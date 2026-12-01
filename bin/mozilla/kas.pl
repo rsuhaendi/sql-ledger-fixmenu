@@ -511,17 +511,14 @@ sub view {
       $ket .= ($ket ? '<br>' : '') . '<span style="color:#555">'.$mo2.'</span>';
     }
     $ket = '&nbsp;' unless $ket;
-    my $amt = $mr->{amount} || 0;
-    my $amt_color = ($amt < 0) ? '#c00' : '#0a7d12';
     my $tlink = $mlink{$mtid} ? qq|<a href="$mlink{$mtid}&path=$p&login=$lg">$mtid</a>| : htmlescape($mtid);
     $mutasi_rows .= qq|
       <tr>
         <td align=center>$tlink</td>
         <td>$ket</td>
-        <td align=right><span style="color:$amt_color">|.$fmt->($amt).qq|</span></td>
       </tr>|;
   }
-  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=3>Belum ada mutasi hari ini.</td></tr>|;
+  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=2>Belum ada mutasi hari ini.</td></tr>|;
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
@@ -587,8 +584,8 @@ $base_hidden
     </table>
     <br>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-      <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
-      <tr><th align=center>Trans</th><th align=left>Keterangan</th><th align=right>Jumlah</th></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
+      <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
       $mutasi_rows
     </table>
   </td>

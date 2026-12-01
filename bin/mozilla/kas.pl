@@ -501,7 +501,7 @@ sub view {
     <th class=listheading align=center>Balancing</th>
   </tr>
   <tr class=listrow0>
-    <td align=right><b style="color:#c00">|.$fmt->($ar_omset).qq|</b></td>
+    <td align=right><b style="color:#0000cc">|.$fmt->($ar_omset).qq|</b></td>
     <td align=right><b style="color:#0a7d12">|.$fmt->($ar_paid).qq|</b></td>
     <td align=right><b style="color:#800080">$ar_progress</b></td>
     <td align=right><b style="color:#c00">|.$fmt->($outstanding_ap).qq|</b></td>

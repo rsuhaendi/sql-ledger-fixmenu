@@ -2233,10 +2233,12 @@ sub transactions {
   }
 
   $i = 0;
+  my $all_ids = "";
   foreach $ref (@{ $form->{transactions} }) {
 
     $i++;
     $checked{$i} = ($form->{"checked_$i"}) ? "checked" : "";
+    $all_ids .= "$ref->{id},";
     
     if ($form->{l_subtotal} eq 'Y') {
       if ($sameitem ne $ref->{$form->{sort}}) {
@@ -2351,6 +2353,7 @@ sub transactions {
   }
 
   $form->{rowcount} = $i;
+  $form->{all_ids} = $all_ids;
 
   # print totals
   print qq|
@@ -2453,7 +2456,7 @@ sub transactions {
   $form->{helpref} = $form->escape($form->{helpref},1);
 
   $form->hide_form("$form->{vc}", "$form->{vc}_id");
-  $form->hide_form(qw(rowcount helpref callback path login));
+  $form->hide_form(qw(rowcount helpref callback path login all_ids));
   
   foreach $item (sort { $a->{order} <=> $b->{order} } values %button) {
     print $item->{code};
@@ -2532,6 +2535,15 @@ sub deselect_all { $form->redirect }
 
 
 sub delete_transactions {
+
+  # Fallback: jika allbox (Select All) dipakai, centang semua baris
+  # walau checkbox id_i tidak terkirim (mis. JavaScript tidak jalan).
+  if ($form->{allbox} && $form->{all_ids}) {
+    my @ids = split /,/, $form->{all_ids};
+    for (my $k = 0; $k < $form->{rowcount}; $k++) {
+      $form->{"id_".($k+1)} = $ids[$k] if ($ids[$k] && !$form->{"id_".($k+1)});
+    }
+  }
 
   for (1 .. $form->{rowcount}) {
     if ($form->{"id_$_"}) {

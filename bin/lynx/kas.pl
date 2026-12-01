@@ -463,86 +463,9 @@ sub view {
   my $init_total    = &{$fmt}($r->{actual_total});
 
 
-  # Lacak Selisih (GL) inline untuk periode rekonsiliasi saat ini.
-  my $hdbh = $form->dbconnect(\%myconfig);
-  my $t_accno = compare_accno($r->{accno});
-  my $trace_subject = is_fisik($r->{accno}) ? "$COMPARE_DESC vs $FISIK_DESC" : "$t_accno $r->{account_desc}";
-  my $t_start_sql = sql_date(period_start($r->{rdnum}));
-  my $t_end_sql   = sql_date(period_end($r->{rdnum}));
-  my ($t_saldo_awal) = $hdbh->selectrow_array(qq|SELECT COALESCE(SUM(eff), 0) FROM (
-      SELECT -ac.amount AS eff FROM acc_trans ac JOIN chart ch ON (ch.id = ac.chart_id)
-      WHERE ch.accno = '|.sqlesc($t_accno).qq|' AND ac.approved = '1' AND ac.transdate < date '$t_start_sql'
-    ) sub|);
-  my $trows = $hdbh->selectall_arrayref(qq|
-      SELECT ac.trans_id, ac.transdate, ac.amount, ac.source, ac.memo, -ac.amount AS eff
-      FROM acc_trans ac JOIN chart ch ON (ch.id = ac.chart_id)
-      WHERE ch.accno = '|.sqlesc($t_accno).qq|' AND ac.approved = '1'
-      AND ac.transdate >= date '$t_start_sql' AND ac.transdate <= date '$t_end_sql'
-      ORDER BY ac.transdate, ac.trans_id, ac.chart_id
-    |, { Slice => {} });
-  my %topp; my @tids = map { $_->{trans_id} } @$trows;
-  if (@tids) {
-    my $tin = join(',', map { int($_) } @tids);
-    my $to = $hdbh->selectall_arrayref(qq|
-        SELECT ac2.trans_id, ch2.accno, ch2.description, ac2.amount
-        FROM acc_trans ac2 JOIN chart ch2 ON (ch2.id = ac2.chart_id)
-        WHERE ac2.trans_id IN ($tin) AND ch2.accno <> '|.sqlesc($t_accno).qq|'
-        ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
-    for (@$to) { push @{ $topp{$_->{trans_id}} }, $_ }
-  }
-  my %tlink;
-  if (@tids) {
-    my $tin = join(',', map { int($_) } @tids);
-    for (@{ $hdbh->selectall_arrayref("SELECT id, invoice FROM ar WHERE id IN ($tin)", { Slice => {} }) }) {
-      $tlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "is.pl?action=edit&id=$_->{id}" : "ar.pl?action=edit&id=$_->{id}";
-    }
-    for (@{ $hdbh->selectall_arrayref("SELECT id, invoice FROM ap WHERE id IN ($tin)", { Slice => {} }) }) {
-      $tlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
-    }
-    for (@{ $hdbh->selectall_arrayref("SELECT id FROM gl WHERE id IN ($tin)", { Slice => {} }) }) {
-      $tlink{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
-    }
-  }
-  $hdbh->disconnect;
-
-  my $t_running = $t_saldo_awal;
-  my ($t_masuk, $t_keluar) = (0, 0);
-  my $trace_rows = '';
-  my $tn = 0;
-  for my $trow (@$trows) {
-    $tn++;
-    my $teff = $trow->{eff} || 0;
-    $t_running += $teff;
-    if ($teff > 0) { $t_masuk += $teff } else { $t_keluar += -$teff }
-    my $trclass = 'listrow' . ($tn % 2);
-    my $ttid = $trow->{trans_id};
-    my $ttgl = cf_date($form->datetonum(\%myconfig, $trow->{transdate}));
-    my $tket = '';
-    $tket .= '<b>'.htmlescape($trow->{source}).'</b> ' if $trow->{source};
-    $tket .= htmlescape($trow->{memo}) if $trow->{memo};
-    if ($topp{$ttid}) {
-      my $to2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $topp{$ttid} });
-      $tket .= ($tket ? '<br>' : '') . '<span style="color:#555">'.$to2.'</span>';
-    }
-    $tket = '&nbsp;' unless $tket;
-    my $tlink2 = $tlink{$ttid} ? qq|<a href="$tlink{$ttid}&path=$p&login=$lg">$ttid</a>| : htmlescape($ttid);
-    my $tmasuk_txt = ($teff > 0) ? $fmt->($teff) : '';
-    my $tkeluar_txt = ($teff < 0) ? $fmt->(-$teff) : '';
-    $trace_rows .= qq|
-      <tr class=$trclass>
-        <td nowrap>$ttgl</td><td align=center>$tlink2</td><td>$tket</td>
-        <td align=right>$tmasuk_txt</td><td align=right>$tkeluar_txt</td>
-        <td align=right><b>|.$fmt->($t_running).qq|</b></td>
-      </tr>|;
-  }
-  my $t_saldo_akhir = $t_saldo_awal + $t_masuk - $t_keluar;
-  my $t_start_disp = cf_date(period_start($r->{rdnum}));
-  my $t_end_disp   = cf_date(period_end($r->{rdnum}));
-  $trace_rows = qq|<tr class=listrow0><td>$t_start_disp</td><td>&nbsp;</td><td><b>Saldo Awal</b></td><td>&nbsp;</td><td>&nbsp;</td><td align=right><b>|.$fmt->($t_saldo_awal).qq|</b></td></tr>| . $trace_rows;
-  $trace_rows .= qq|<tr class=listtotal><td colspan=3 align=right><b>JUMLAH PERIODE</b></td><td class=listtotal align=right><b>|.$fmt->($t_masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($t_keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($t_saldo_akhir).qq|</b></td></tr>|;
-
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
+  my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="Tambah Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="Tambah Pengeluaran"></a>|;
 
@@ -596,30 +519,16 @@ $base_hidden
 
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
-  <td width=55% style="padding-right:12px">
-    <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-      <colgroup><col style="width:12%"><col style="width:10%"><col style="width:38%"><col style="width:13%"><col style="width:13%"><col style="width:14%"></colgroup>
-      <tr><th colspan=6 align=left style="padding:4px 2px;border-bottom:1px solid #999">Lacak Selisih - |.htmlescape($trace_subject).qq| ($t_start_disp s.d. $t_end_disp)</th></tr>
-      <tr class=listheading>
-        <th class=listheading align=left>Tanggal</th>
-        <th class=listheading align=center>Trans</th>
-        <th class=listheading align=left>Keterangan</th>
-        <th class=listheading align=right>Masuk</th>
-        <th class=listheading align=right>Keluar</th>
-        <th class=listheading align=right>Saldo</th>
-      </tr>
-      $trace_rows
-    </table>
-  </td>
-  <td width=45%>
-    <table width=100% border=0 cellpadding=4>
+  <td width=60% style="padding-right:12px">
+    <table border=0 cellpadding=4 style="width:66.67%">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Status Hitungan Terhadap Saldo GL</th></tr>
       <tr><th align=right style="width:35%">Selisih</th><td><b><span id=selisih_view style="color:#c00">$init_diff</span></b></td></tr>
       <tr><th align=right>Status</th><td><b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b></td></tr>
       <tr><th align=right>by</th><td>$input_by</td></tr>
       <tr><th align=right>Catatan</th><td><input name=note size=32 autocomplete="off" value="" style="width:100%;box-sizing:border-box"></td></tr>
     </table>
-    <p>
+  </td>
+  <td width=40%>
     <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
       <colgroup><col style="width:42%"><col style="width:8%"><col style="width:15%"><col style="width:35%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Fisik</th></tr>
@@ -634,7 +543,7 @@ $base_hidden
 </table>
 <hr size=3 noshade>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_trace $btn_print $btn_receive $btn_pay</td>
+  <td align=left nowrap>$btn_trace $btn_print $btn_hist $btn_receive $btn_pay</td>
   <td align=right nowrap><input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>

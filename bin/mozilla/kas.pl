@@ -501,9 +501,7 @@ sub view {
   }
   $mdbh->disconnect;
   my $mutasi_rows = '';
-  my $mi = 0;
   for my $mr (@$mrows) {
-    $mi++; my $mrclass = ($mi % 2) ? 'listrow0' : 'listrow1';
     my $mtid = $mr->{trans_id};
     my $ket = '';
     $ket .= '<b>'.htmlescape($mr->{source}).'</b> ' if $mr->{source};
@@ -515,18 +513,15 @@ sub view {
     $ket = '&nbsp;' unless $ket;
     my $amt = $mr->{amount} || 0;
     my $amt_color = ($amt < 0) ? '#c00' : '#0a7d12';
-    my $tgl = cf_date($form->datetonum(\%myconfig, $mr->{transdate}));
     my $tlink = $mlink{$mtid} ? qq|<a href="$mlink{$mtid}&path=$p&login=$lg">$mtid</a>| : htmlescape($mtid);
     $mutasi_rows .= qq|
-      <tr class=$mrclass>
-        <td nowrap>$tgl</td>
-        <td align=center>-</td>
+      <tr>
         <td align=center>$tlink</td>
         <td>$ket</td>
         <td align=right><span style="color:$amt_color">|.$fmt->($amt).qq|</span></td>
       </tr>|;
   }
-  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=5>Belum ada mutasi hari ini.</td></tr>|;
+  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=3>Belum ada mutasi hari ini.</td></tr>|;
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
@@ -592,8 +587,8 @@ $base_hidden
     </table>
     <br>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-      <tr class=listheading><th class=listheading colspan=5 align=left>Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
-      <tr class=listrow1 style="color:#336666"><th align=left style="color:#336666">Tanggal</th><th align=center style="color:#336666">Jam</th><th align=center style="color:#336666">Trans</th><th align=left style="color:#336666">Keterangan</th><th align=right style="color:#336666">Jumlah</th></tr>
+      <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
+      <tr><th align=center>Trans</th><th align=left>Keterangan</th><th align=right>Jumlah</th></tr>
       $mutasi_rows
     </table>
   </td>

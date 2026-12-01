@@ -12,6 +12,7 @@ set -euo pipefail
 DB_NAMES="${DB_NAMES:-ledger}"
 OUT_DIR="${OUT_DIR:-/var/backups/sql-ledger/db}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
+KEEP_COUNT="${KEEP_COUNT:-1}"
 TS="$(date +%Y%m%d-%H%M%S)"
 DEST="$OUT_DIR/$TS"
 
@@ -57,7 +58,7 @@ done
 NAS_DIR="${NAS_DIR:-/mnt/nas-db-sql/db}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-$KEEP_DAYS}"
-NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"
+NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-1}"
 if [[ -n "$NAS_DIR" ]]; then
   nas_mount=""
   if command -v findmnt >/dev/null 2>&1; then
@@ -92,8 +93,17 @@ if [[ -n "$NAS_DIR" ]]; then
   fi
 fi
 
-# Retensi lokal: hapus folder backup yang lebih lama dari KEEP_DAYS.
-find "$OUT_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" \
-  -exec rm -rf {} +
+# Retensi lokal.
+if [[ -n "$KEEP_COUNT" && "$KEEP_COUNT" =~ ^[0-9]+$ && "$KEEP_COUNT" -gt 0 ]]; then
+  mapfile -t old_local < <(ls -1dt "$OUT_DIR"/*/ 2>/dev/null | tail -n +"$((KEEP_COUNT + 1))")
+  for d in "${old_local[@]}"; do
+    [[ "${d%/}" == "$DEST" ]] && continue
+    [[ "$(basename "${d%/}")" =~ ^[0-9]{8}-[0-9]{6}$ ]] || continue
+    rm -rf "$d"
+  done
+else
+  find "$OUT_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" \
+    -exec rm -rf {} +
+fi
 
 echo "Selesai: backup database di $DEST"

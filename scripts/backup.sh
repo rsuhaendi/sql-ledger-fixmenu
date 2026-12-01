@@ -14,12 +14,14 @@ APP_DIR="${APP_DIR:-/sql-ledger}"
 DB_NAME="${DB_NAME:-ledger}"
 DB_USER="${DB_USER:-sql-ledger}"
 OUT_DIR="${OUT_DIR:-/var/backups/sql-ledger}"
+KEEP_DAYS="${KEEP_DAYS:-14}"
+KEEP_COUNT="${KEEP_COUNT:-}"
 TS="$(date +%Y%m%d-%H%M%S)"
 DEST="$OUT_DIR/$TS"
 NAS_DIR="${NAS_DIR:-/mnt/nas-db-sql/full}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-30}"
-NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"
+NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-1}"
 
 mkdir -p "$DEST"
 cd "$APP_DIR"
@@ -78,6 +80,20 @@ if [[ -n "$NAS_DIR" ]]; then
       [[ "$NAS_REQUIRED" == "1" ]] && exit 1
     fi
   fi
+fi
+
+# Retensi lokal.
+if [[ -n "$KEEP_COUNT" && "$KEEP_COUNT" =~ ^[0-9]+$ && "$KEEP_COUNT" -gt 0 ]]; then
+  mapfile -t old_local < <(ls -1dt "$OUT_DIR"/*/ 2>/dev/null | tail -n +"$((KEEP_COUNT + 1))")
+  for d in "${old_local[@]}"; do
+    [[ "${d%/}" == "$DEST" ]] && continue
+    # hanya hapus folder backup timestamp, jangan hapus db/ dll.
+    [[ "$(basename "${d%/}")" =~ ^[0-9]{8}-[0-9]{6}$ ]] || continue
+    rm -rf "$d"
+  done
+else
+  find "$OUT_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" \
+    -exec rm -rf {} +
 fi
 
 chmod -R go-rwx "$DEST"

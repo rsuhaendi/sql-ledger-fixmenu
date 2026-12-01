@@ -173,6 +173,8 @@ Status diatur di **Edit Customer → Status**:
 
 Saat diubah dari Suspend ke Aktif, sistem mencatat `billing_resume` dan riwayat perubahan. Lihat **Customers → Reports → History Suspend** untuk tanggal dan jam perubahan, Address, Site, Salesperson, Status, Awal Siklus, dan Petugas.
 
+Perubahan paket (biaya bulanan) customer juga dicatat otomatis; lihat **Customers → Reports → History Paket** untuk paket lama/baru dan biaya lama/baru.
+
 **Awal Siklus** adalah tanggal 1 bulan saat reaktivasi, bukan tanggal reaktivasi persis. Contoh: diaktifkan kembali 30 Nov 2026 → Awal Siklus `11-01-2026`; invoice November tetap ditagih, April–Mei yang suspend tidak.
 
 Untuk data lama, isi default status customer dengan:

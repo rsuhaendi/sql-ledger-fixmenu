@@ -38,6 +38,20 @@ CREATE TABLE IF NOT EXISTS customer_isp_status_history (
 CREATE INDEX IF NOT EXISTS customer_isp_status_history_customer_idx
   ON customer_isp_status_history (customer_id, changed_at DESC);
 GRANT ALL ON customer_isp_status_history TO "sql-ledger";
+CREATE TABLE IF NOT EXISTS customer_package_history (
+  id int DEFAULT nextval('id'),
+  customer_id int NOT NULL,
+  changed_at timestamp NOT NULL DEFAULT now(),
+  old_part_id int,
+  new_part_id int,
+  old_monthly_fee varchar(32),
+  new_monthly_fee varchar(32),
+  login text,
+  PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS customer_package_history_customer_idx
+  ON customer_package_history (customer_id, changed_at DESC);
+GRANT ALL ON customer_package_history TO "sql-ledger";
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;

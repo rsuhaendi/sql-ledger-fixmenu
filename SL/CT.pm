@@ -355,13 +355,17 @@ sub save {
   my $resume_now = 0;
   my $status_changed = 0;
   my $new_status = $form->{isp_status} || 'Aktif';
+  my $old_package_part_id = undef;
+  my $old_monthly_fee = undef;
   if ($form->{db} eq 'customer') {
     my $cid = ($form->{id} || 0) * 1;
     if ($cid) {
-      my ($old_status) = $dbh->selectrow_array(
-        qq|SELECT coalesce(isp_status, 'Aktif') FROM customer WHERE id = $cid|);
+      my ($old_status, $oppid, $omf) = $dbh->selectrow_array(
+        qq|SELECT coalesce(isp_status, 'Aktif'), package_part_id, monthly_fee FROM customer WHERE id = $cid|);
       $status_changed = 1 if (($old_status || '') ne $new_status);
       $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
+      $old_package_part_id = $oppid;
+      $old_monthly_fee = $omf;
     } else {
       $status_changed = 1; # customer baru: catat status awal
     }
@@ -755,6 +759,26 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
       VALUES ($form->{id}, |.$dbh->quote($new_status).qq|, now(),
               |.$dbh->quote($form->{login} // '').qq|, $resume_sql)|;
     $dbh->do($query_hist) || $form->dberror($query_hist);
+  }
+
+  # Catat riwayat perubahan paket (monthly_fee) untuk customer.
+  if ($form->{db} eq 'customer' && $form->{id} && defined $old_package_part_id) {
+    my $new_ppid = $form->{package_part_id} || 0;
+    my $old_ppid = $old_package_part_id || 0;
+    if ($new_ppid != $old_ppid) {
+      my $old_mf = (defined $old_monthly_fee && $old_monthly_fee ne '') ? $old_monthly_fee : 'NULL';
+      my $new_mf = (defined $form->{monthly_fee} && $form->{monthly_fee} ne '') ? $form->{monthly_fee} : 'NULL';
+      my $query_pkg = qq|
+        INSERT INTO customer_package_history
+                (customer_id, changed_at, old_part_id, new_part_id,
+                 old_monthly_fee, new_monthly_fee, login)
+        VALUES ($form->{id}, now(),
+                |.($old_ppid ? $old_ppid : 'NULL').qq|,
+                |.($new_ppid ? $new_ppid : 'NULL').qq|,
+                $old_mf, $new_mf,
+                |.$dbh->quote($form->{login} // '').qq|)|;
+      $dbh->do($query_pkg) || $form->dberror($query_pkg);
+    }
   }
 
   my $rc = $dbh->commit;

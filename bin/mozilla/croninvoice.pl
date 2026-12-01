@@ -118,6 +118,8 @@ sub report {
 
   if (($form->{billed_status} || '') eq 'due') {
     push @where, q{a.id IS NULL};
+    # Customer Suspend dilewati cron invoice; jangan masuk antrian "Belum ditagih".
+    push @where, q{coalesce(s.isp_status, 'Aktif') != 'Suspend'};
   } elsif (($form->{billed_status} || '') eq 'billed') {
     push @where, q{a.id IS NOT NULL};
   }
@@ -192,7 +194,8 @@ sub report {
   my @rows;
   my $total = 0;
   while (my $r = $sth->fetchrow_hashref) {
-    $total += $r->{amount} || 0;
+    # Customer Suspend dilewati cron; jangan dihitung di total antrian.
+    $total += $r->{amount} || 0 unless (lc($r->{isp_status} || '') eq 'suspend');
     push @rows, $r;
   }
   $sth->finish;
@@ -250,7 +253,9 @@ sub report {
       amount      => &{$fmt}($r->{amount}),
       status      => $billed
                      ? '<b style="color:#0a7d12">Sudah</b>'
-                     : '<b style="color:#ff8c00">Belum</b>',
+                     : (lc($r->{isp_status} || '') eq 'suspend')
+                       ? '<b style="color:#808080">Dilewati</b>'
+                       : '<b style="color:#ff8c00">Belum</b>',
       inv         => $billed
                      ? '<a href="is.pl?action=edit&id='.$r->{ar_id}
                        .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{invnumber}).'</a>'

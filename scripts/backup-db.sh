@@ -54,7 +54,7 @@ done
 # NAS_DIR bisa mount point atau subfolder di dalam mount point aktif.
 # NAS_REQUIRED=1 akan menggagalkan script bila salin ke NAS gagal.
 # NAS_KEEP_COUNT=1 hanya menyimpan 1 backup terbaru di NAS (override NAS_KEEP_DAYS).
-NAS_DIR="${NAS_DIR:-}"
+NAS_DIR="${NAS_DIR:-/mnt/nas-db-sql/db}"
 NAS_REQUIRED="${NAS_REQUIRED:-0}"
 NAS_KEEP_DAYS="${NAS_KEEP_DAYS:-$KEEP_DAYS}"
 NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-}"

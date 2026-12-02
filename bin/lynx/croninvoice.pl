@@ -51,6 +51,190 @@ sub fmt_date {
 sub search    { &report }
 sub continue  { &report }
 
+sub generate {
+
+  require 'SL/IS.pm';
+  use SL::User;
+
+  my $login = $form->{login} || 'admin@ledger';
+  my $root = '.';
+  my $conf = "$root/users/$login.conf";
+  unless (-f $conf) {
+    $form->{gen_log} = 'Config tidak ditemukan: '.htmlescape($conf);
+    &report; return;
+  }
+  require $conf;
+
+  my $user = new User "$root/users/members", $login;
+  unless ($user && $user->{dbconnect}) {
+    $form->{gen_log} = 'Login tidak ditemukan di users/members';
+    &report; return;
+  }
+  for my $key (qw(dbconnect dbdriver dbhost dbname dboptions dbport dbuser)) {
+    $myconfig{$key} = $user->{$key} if defined $user->{$key} && $user->{$key} ne '';
+  }
+  $myconfig{dbpasswd} = unpack 'u', $user->{dbpasswd} if $user->{dbpasswd};
+
+  my $dbh = $form->dbconnect_noauto(\%myconfig);
+
+  my ($ar_accno) = $dbh->selectrow_array(q|
+    SELECT accno FROM chart WHERE link = 'AR' AND closed = '0' ORDER BY accno LIMIT 1|);
+  my ($paid_accno) = $dbh->selectrow_array(q|
+    SELECT accno FROM chart WHERE link LIKE 'AR_paid%' AND closed = '0' ORDER BY accno LIMIT 1|);
+  unless ($ar_accno) {
+    eval { $dbh->disconnect };
+    $form->{gen_log} = 'Akun Piutang (AR) belum ada';
+    &report; return;
+  }
+
+  # Kumpulkan item terpilih: sel_<customer_id>_<cycle_iso>
+  my @selected;
+  for my $k (keys %$form) {
+    next unless $k =~ /^sel_(\d+)_(\d{4}-\d{2}-\d{2})$/;
+    push @selected, { customer_id => $1+0, cycle => $2 } if $form->{$k};
+  }
+  unless (@selected) {
+    eval { $dbh->disconnect };
+    $form->{gen_log} = 'Tidak ada antrian yang dipilih.';
+    &report; return;
+  }
+
+  my $tax_sth = $dbh->prepare(q|
+    SELECT c.accno, t.rate, c.description
+      FROM partstax pt
+      JOIN chart c ON (c.id = pt.chart_id)
+      LEFT JOIN tax t ON (t.chart_id = c.id)
+     WHERE pt.parts_id = ?|);
+
+  my @logs;
+  my $created = 0;
+  my $failed  = 0;
+
+  for my $sel (sort { $a->{customer_id} <=> $b->{customer_id} || $a->{cycle} cmp $b->{cycle} } @selected) {
+    my $cid = $sel->{customer_id};
+    my $cycle = $sel->{cycle};
+
+    # Ambil data customer/paket untuk siklus ini, pastikan masih due.
+    my $row = $dbh->selectrow_hashref(qq{
+      SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
+             c.terms, c.isp_status, c.billing_resume,
+             p.id AS part_id, p.description AS part_description, p.sellprice,
+             a.id AS ar_id
+        FROM customer c
+        JOIN parts p ON (p.id = c.package_part_id)
+        LEFT JOIN ar a ON (a.customer_id = c.id AND a.billing_cycle = date '$cycle')
+       WHERE c.id = $cid}, undef);
+
+    unless ($row) {
+      push @logs, "FAIL $cid $cycle: customer/paket tidak ditemukan";
+      $failed++; next;
+    }
+    if ($row->{ar_id}) {
+      push @logs, "SKIP $row->{name} $cycle: sudah ada invoice";
+      next;
+    }
+    if (lc($row->{isp_status} || '') eq 'suspend' || ($row->{billing_resume} && $cycle lt $row->{billing_resume})) {
+      push @logs, "SKIP $row->{name} $cycle: dilewati (Suspend/billing_resume)";
+      next;
+    }
+
+    my $one = bless {
+      action        => '',
+      script        => 'is.pl',
+      path          => ($form->{path} || 'bin/mozilla'),
+      login         => $login,
+      db            => $myconfig{dbname},
+      vc            => 'customer',
+      type          => 'invoice',
+      rowcount      => 1,
+      dateformat    => $myconfig{dateformat},
+      numberformat  => $myconfig{numberformat},
+      precision     => $myconfig{precision} || 2,
+      language_code => '',
+    }, 'Form';
+
+    $one->{customer_id}   = $row->{customer_id};
+    $one->{customer}      = $row->{name};
+    $one->{transdate}     = $cycle;
+    $one->{terms}         = $row->{terms} || 0;
+    $one->{duedate}       = $one->{terms}
+      ? $one->add_date(\%myconfig, $cycle, $one->{terms}, 'days')
+      : $cycle;
+    $one->{billing_cycle} = $cycle;
+    $one->{currency}      = $row->{curr} || 'IDR';
+    $one->{exchangerate}  = 1;
+    $one->{taxincluded}   = $row->{taxincluded} ? 1 : 0;
+
+    $one->{AR}             = $ar_accno;
+    $one->{AR_paid_1}      = $paid_accno || '';
+    $one->{paidaccounts}   = 1;
+    $one->{paid_1}         = 0;
+    $one->{datepaid_1}     = '';
+    $one->{paymentmethod_1}= '';
+
+    $one->{employee} = '';
+    if ($row->{employee_id}) {
+      my ($sales_name) = $dbh->selectrow_array(q|SELECT name FROM employee WHERE id = | . int($row->{employee_id}) . q| LIMIT 1|);
+      $one->{employee} = "$sales_name--$row->{employee_id}" if $sales_name;
+    }
+    $one->{import_no_employee_default} = 1 unless $one->{employee};
+
+    my ($yy,$mm,$dd) = split /-/, $cycle;
+    my $cycle_start = $cycle;
+    my $cycle_end = $one->add_date(\%myconfig, $one->add_date(\%myconfig, $cycle_start, 1, 'month'), -1, 'day');
+    my $prev_start = $one->add_date(\%myconfig, $cycle_start, -1, 'month');
+    my $prev_end = $one->add_date(\%myconfig, $cycle_start, -1, 'day');
+    my $period = (lc($row->{billing_type} || '') eq 'pascabayar')
+      ? "$prev_start s/d $prev_end"
+      : "$cycle_start s/d $cycle_end";
+    $one->{period} = $period;
+    $one->{notes} = "";
+    $one->{intnotes} = "Dibuat manual dari Status Cron oleh $login";
+    $one->{description} = $row->{part_description};
+
+    $one->{id_1}          = $row->{part_id};
+    $one->{qty_1}         = 1;
+    $one->{sellprice_1}   = $row->{sellprice};
+    $one->{cost_1}        = 0;
+    $one->{discount_1}    = 0;
+    $one->{description_1} = $row->{part_description};
+    $one->{taxaccounts_1} = '';
+
+    $tax_sth->execute($row->{part_id});
+    my @taxes;
+    while (my $t = $tax_sth->fetchrow_hashref) {
+      push @taxes, $t->{accno};
+      $one->{ $t->{accno}.'_rate' }        = $t->{rate} || 0;
+      $one->{ $t->{accno}.'_description' } = $t->{description} || '';
+      $one->{ $t->{accno}.'_taxnumber' }   = '';
+    }
+    $tax_sth->finish;
+    $one->{taxaccounts} = join ' ', @taxes;
+
+    my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
+    if ($ok && !$@) {
+      $created++;
+      push @logs, "OK $row->{name} $cycle $one->{invnumber}";
+    } else {
+      $failed++;
+      my $err = $@ || 'post_invoice gagal';
+      $err =~ s/\s+$//;
+      eval { $dbh->rollback };
+      push @logs, "FAIL $row->{name} $cycle: $err";
+    }
+  }
+
+  $tax_sth->finish;
+  eval { $dbh->disconnect };
+
+  my $now = localtime();
+  my $ok_inv = join(', ', map { (split / /, $_)[-1] } grep { /^OK / } @logs);
+  $form->{gen_log} = "Berhasil digenerate $created invoice ($now)" . ($ok_inv ? ": $ok_inv" : "");
+  $form->{gen_log} .= " | $failed gagal" if $failed;
+  $form->{gen_log_detail} = join("\n", @logs);
+  &report;
+}
+
 sub report {
 
   my $submitted = ($form->{submitted} || '') eq '1' ? 1 : 0;
@@ -118,6 +302,10 @@ sub report {
 
   if (($form->{billed_status} || '') eq 'due') {
     push @where, q{a.id IS NULL};
+    # Customer Suspend dan siklus sebelum billing_resume dilewati cron;
+    # jangan masuk antrian "Belum ditagih".
+    push @where, q{coalesce(s.isp_status, 'Aktif') != 'Suspend'};
+    push @where, q{(s.billing_resume IS NULL OR s.cycle >= s.billing_resume)};
   } elsif (($form->{billed_status} || '') eq 'billed') {
     push @where, q{a.id IS NOT NULL};
   }
@@ -175,7 +363,8 @@ sub report {
         ) AS g(n)
     )
     SELECT s.customer_id, s.name, s.customernumber, s.address, s.site,
-           s.salesperson, s.billing_type, s.isp_status,
+           s.salesperson, s.billing_type, s.isp_status, s.billing_resume,
+           s.employee_id, s.part_id, s.terms, s.curr, s.taxincluded,
            s.part_description, s.sellprice AS amount,
            to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
            a.id AS ar_id, a.invnumber
@@ -192,7 +381,11 @@ sub report {
   my @rows;
   my $total = 0;
   while (my $r = $sth->fetchrow_hashref) {
-    $total += $r->{amount} || 0;
+    # Customer Suspend dan siklus sebelum billing_resume dilewati cron;
+    # jangan dihitung di total antrian.
+    my $skipped = (lc($r->{isp_status} || '') eq 'suspend')
+                  || ($r->{billing_resume} && $r->{cycle_iso} lt $r->{billing_resume});
+    $total += $r->{amount} || 0 unless $skipped;
     push @rows, $r;
   }
   $sth->finish;
@@ -223,7 +416,7 @@ sub report {
              . '<input type=hidden name=submitted value="1">';
 
   # Header tabel mengikuti kolom yang dicentang.
-  my $headers = '';
+  my $headers = qq{<th class=listheading width=1%><input type=checkbox onclick="var c=this.form.querySelectorAll('input.selgen');for(var i=0;i<c.length;i++){c[i].checked=this.checked}"></th>};
   for my $c (@selected) {
     my $a = $column_align{$c} || 'left';
     $headers .= qq{<th class=listheading align=$a>}.htmlescape($column_label{$c}).qq{</th>};
@@ -235,6 +428,12 @@ sub report {
   for my $r (@rows) {
     $i++; $i %= 2;
     my $billed = $r->{ar_id} ? 1 : 0;
+    my $skipped = (lc($r->{isp_status} || '') eq 'suspend')
+                  || ($r->{billing_resume} && $r->{cycle_iso} lt $r->{billing_resume});
+    my $selectable = (!$billed && !$skipped);
+    my $selbox = $selectable
+      ? qq{<input type=checkbox class=selgen name="sel_$r->{customer_id}_$r->{cycle_iso}" value="1">}
+      : '&nbsp;';
     my %cd = (
       cycle       => htmlescape(fmt_date($r->{cycle_iso})),
       name        => '<a href="ct.pl?action=edit&db=customer&id='.$r->{customer_id}
@@ -250,27 +449,30 @@ sub report {
       amount      => &{$fmt}($r->{amount}),
       status      => $billed
                      ? '<b style="color:#0a7d12">Sudah</b>'
-                     : '<b style="color:#ff8c00">Belum</b>',
+                     : $skipped
+                       ? '<b style="color:#808080">Dilewati</b>'
+                       : '<b style="color:#ff8c00">Belum</b>',
       inv         => $billed
                      ? '<a href="is.pl?action=edit&id='.$r->{ar_id}
                        .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{invnumber}).'</a>'
                      : '&nbsp;',
     );
-    $rows_html .= qq{  <tr class=listrow$i>};
+    $rows_html .= qq{  <tr class=listrow$i><td align=center>$selbox</td>};
     for my $c (@selected) {
       my $a = $column_align{$c} || 'left';
       $rows_html .= qq{<td align=$a>}.($cd{$c} // '&nbsp;').qq{</td>};
     }
     $rows_html .= qq{</tr>};
   }
-  $rows_html = qq{  <tr class=listrow1><td colspan=}.scalar(@selected).qq{>Tidak ada data.</td></tr>} unless @rows;
+  my $colspan = scalar(@selected) + 1;
+  $rows_html = qq{  <tr class=listrow1><td colspan=$colspan>Tidak ada data.</td></tr>} unless @rows;
 
   # Baris total.
   my $total_html = '';
   if (grep { $_ eq 'amount' } @selected) {
     my $idx = 0;
     $idx++ while $selected[$idx] ne 'amount';
-    my $before = $idx;
+    my $before = $idx + 1; # +1 untuk kolom checkbox
     my $after  = scalar(@selected) - $idx - 1;
     $total_html = qq{<tr class=listtotal>};
     $total_html .= qq{<td class=listtotal colspan=$before align=right><b>Total</b></td>} if $before;
@@ -278,8 +480,7 @@ sub report {
     $total_html .= qq{<td class=listtotal colspan=$after>&nbsp;</td>} if $after;
     $total_html .= qq{</tr>};
   } else {
-    $total_html = qq{<tr class=listtotal><td class=listtotal colspan=}.scalar(@selected)
-                  .qq{ align=right><b>Total: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
+    $total_html = qq{<tr class=listtotal><td class=listtotal colspan=$colspan align=right><b>Total: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
   }
 
   # Checkbox "Include in Report" ala AR Transactions.
@@ -384,6 +585,26 @@ $hidden
 </form>
 |;
 
+  # Hidden filter untuk form generate agar kembali ke view yang sama.
+  my $filter_hidden = '';
+  for my $k (qw(customer_search fromdate todate billing_type isp_status billed_status employee_id part_description invnumber submitted)) {
+    my $v = defined $form->{$k} ? $form->{$k} : '';
+    $filter_hidden .= '<input type=hidden name="'.htmlescape($k).'" value="'.htmlescape($v).'">';
+  }
+  for my $c (@column_index) {
+    $filter_hidden .= '<input type=hidden name="l_'.$c.'" value="Y">' if $form->{"l_$c"};
+  }
+
+  my $gen_log_html = '';
+  if ($form->{gen_log}) {
+    my $detail = htmlescape($form->{gen_log_detail} || '');
+    $detail =~ s/\n/<br>/g;
+    $gen_log_html = qq|<div style="display:inline-block;margin-left:10px;vertical-align:middle;font-size:11px;color:#333">|
+                  . qq|<b>|.htmlescape($form->{gen_log}).qq|</b>|
+                  . ($detail ? qq|<br><span style="color:#555">$detail</span>| : '')
+                  . qq|</div>|;
+  }
+
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
     &menubar;
@@ -392,6 +613,15 @@ $hidden
   print qq|
 <p style="margin:4pt 0">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
 
+<form method=post name="genform" action="$form->{script}">
+<input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
+<input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
+<input type=hidden name=action value=generate>
+$filter_hidden
+<div style="margin:4pt 0">
+  <input class=submit type=submit value="Generate">
+  $gen_log_html
+</div>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <tr class=listheading>
     $headers
@@ -399,6 +629,7 @@ $hidden
   $rows_html
   $total_html
 </table>
+</form>
 </body>
 </html>
 |;

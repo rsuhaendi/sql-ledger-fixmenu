@@ -335,7 +335,7 @@ sub report {
     WITH base AS (
       SELECT c.id AS customer_id, c.name, c.customernumber, c.site,
              c.startdate, c.enddate, c.billing_type, c.employee_id,
-             c.isp_status, c.billing_resume,
+             c.isp_status, c.billing_resume, c.terms, c.curr, c.taxincluded,
              concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''),
                             NULLIF(addr.city, ''), NULLIF(addr.state, ''),
                             NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,

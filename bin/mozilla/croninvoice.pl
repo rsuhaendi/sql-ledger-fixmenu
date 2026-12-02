@@ -98,6 +98,10 @@ sub generate {
     $form->{gen_log} = 'Tidak ada antrian yang dipilih.';
     &report; return;
   }
+  my $ahead = int($form->{ahead_months} || 1);
+  $ahead = 1 if $ahead < 1;
+  $ahead = 60 if $ahead > 60;
+
 
   my $tax_sth = $dbh->prepare(q|
     SELECT c.accno, t.rate, c.description
@@ -112,124 +116,130 @@ sub generate {
 
   for my $sel (sort { $a->{customer_id} <=> $b->{customer_id} || $a->{cycle} cmp $b->{cycle} } @selected) {
     my $cid = $sel->{customer_id};
-    my $cycle = $sel->{cycle};
+    my $base_cycle = $sel->{cycle};
 
-    # Ambil data customer/paket untuk siklus ini, pastikan masih due.
-    my $row = $dbh->selectrow_hashref(qq{
+    my $base = $dbh->selectrow_hashref(qq{
       SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
              c.terms, c.isp_status, c.billing_resume,
-             p.id AS part_id, p.description AS part_description, p.sellprice,
-             a.id AS ar_id
+             p.id AS part_id, p.description AS part_description, p.sellprice
         FROM customer c
         JOIN parts p ON (p.id = c.package_part_id)
-        LEFT JOIN ar a ON (a.customer_id = c.id AND a.billing_cycle = date '$cycle')
        WHERE c.id = $cid}, undef);
 
-    unless ($row) {
-      push @logs, "FAIL $cid $cycle: customer/paket tidak ditemukan";
+    unless ($base) {
+      push @logs, "FAIL $cid $base_cycle: customer/paket tidak ditemukan";
       $failed++; next;
     }
-    if ($row->{ar_id}) {
-      push @logs, "SKIP $row->{name} $cycle: sudah ada invoice";
-      next;
-    }
-    if (lc($row->{isp_status} || '') eq 'suspend' || ($row->{billing_resume} && $cycle lt $row->{billing_resume})) {
-      push @logs, "SKIP $row->{name} $cycle: dilewati (Suspend/billing_resume)";
-      next;
-    }
 
-    my $one = bless {
-      action        => '',
-      script        => 'is.pl',
-      path          => ($form->{path} || 'bin/mozilla'),
-      login         => $login,
-      db            => $myconfig{dbname},
-      vc            => 'customer',
-      type          => 'invoice',
-      rowcount      => 1,
-      dateformat    => $myconfig{dateformat},
-      numberformat  => $myconfig{numberformat},
-      precision     => $myconfig{precision} || 2,
-      language_code => '',
-    }, 'Form';
+    for my $j (0 .. $ahead - 1) {
+      my $cycle = $base_cycle;
+      if ($j > 0) {
+        ($cycle) = $dbh->selectrow_array(
+          qq|SELECT to_char(date '$base_cycle' + interval '$j months', 'YYYY-MM-DD')|);
+      }
 
-    $one->{customer_id}   = $row->{customer_id};
-    $one->{customer}      = $row->{name};
-    $one->{transdate}     = $cycle;
-    $one->{terms}         = $row->{terms} || 0;
-    $one->{duedate}       = $one->{terms}
-      ? $one->add_date(\%myconfig, $cycle, $one->{terms}, 'days')
-      : $cycle;
-    $one->{billing_cycle} = $cycle;
-    $one->{currency}      = $row->{curr} || 'IDR';
-    $one->{exchangerate}  = 1;
-    $one->{taxincluded}   = $row->{taxincluded} ? 1 : 0;
+      my ($ar_id) = $dbh->selectrow_array(
+        qq|SELECT id FROM ar WHERE customer_id = $cid AND billing_cycle = date '$cycle' LIMIT 1|);
+      if ($ar_id) {
+        push @logs, "SKIP $base->{name} $cycle: sudah ada invoice";
+        next;
+      }
+      if (lc($base->{isp_status} || '') eq 'suspend' || ($base->{billing_resume} && $cycle lt $base->{billing_resume})) {
+        push @logs, "SKIP $base->{name} $cycle: dilewati (Suspend/billing_resume)";
+        next;
+      }
 
-    $one->{AR}             = $ar_accno;
-    $one->{AR_paid_1}      = $paid_accno || '';
-    $one->{paidaccounts}   = 1;
-    $one->{paid_1}         = 0;
-    $one->{datepaid_1}     = '';
-    $one->{paymentmethod_1}= '';
+      my $one = bless {
+        action        => '',
+        script        => 'is.pl',
+        path          => ($form->{path} || 'bin/mozilla'),
+        login         => $login,
+        db            => $myconfig{dbname},
+        vc            => 'customer',
+        type          => 'invoice',
+        rowcount      => 1,
+        dateformat    => $myconfig{dateformat},
+        numberformat  => $myconfig{numberformat},
+        precision     => $myconfig{precision} || 2,
+        language_code => '',
+      }, 'Form';
 
-    $one->{employee} = '';
-    if ($row->{employee_id}) {
-      my ($sales_name) = $dbh->selectrow_array(q|SELECT name FROM employee WHERE id = | . int($row->{employee_id}) . q| LIMIT 1|);
-      $one->{employee} = "$sales_name--$row->{employee_id}" if $sales_name;
-    }
-    $one->{import_no_employee_default} = 1 unless $one->{employee};
+      $one->{customer_id}   = $base->{customer_id};
+      $one->{customer}      = $base->{name};
+      $one->{transdate}     = $cycle;
+      $one->{terms}         = $base->{terms} || 0;
+      $one->{duedate}       = $one->{terms}
+        ? $one->add_date(\%myconfig, $cycle, $one->{terms}, 'days')
+        : $cycle;
+      $one->{billing_cycle} = $cycle;
+      $one->{currency}      = $base->{curr} || 'IDR';
+      $one->{exchangerate}  = 1;
+      $one->{taxincluded}   = $base->{taxincluded} ? 1 : 0;
 
-    my ($yy,$mm,$dd) = split /-/, $cycle;
-    my $cycle_start = $cycle;
-    my $cycle_end = $one->add_date(\%myconfig, $one->add_date(\%myconfig, $cycle_start, 1, 'month'), -1, 'day');
-    my $prev_start = $one->add_date(\%myconfig, $cycle_start, -1, 'month');
-    my $prev_end = $one->add_date(\%myconfig, $cycle_start, -1, 'day');
-    my $period = (lc($row->{billing_type} || '') eq 'pascabayar')
-      ? "$prev_start s/d $prev_end"
-      : "$cycle_start s/d $cycle_end";
-    $one->{period} = $period;
-    $one->{notes} = "";
-    $one->{intnotes} = "Dibuat manual dari Status Cron oleh $login";
-    $one->{description} = $row->{part_description};
+      $one->{AR}             = $ar_accno;
+      $one->{AR_paid_1}      = $paid_accno || '';
+      $one->{paidaccounts}   = 1;
+      $one->{paid_1}         = 0;
+      $one->{datepaid_1}     = '';
+      $one->{paymentmethod_1}= '';
 
-    $one->{id_1}          = $row->{part_id};
-    $one->{qty_1}         = 1;
-    $one->{sellprice_1}   = $row->{sellprice};
-    $one->{cost_1}        = 0;
-    $one->{discount_1}    = 0;
-    $one->{description_1} = $row->{part_description};
-    $one->{taxaccounts_1} = '';
+      $one->{employee} = '';
+      if ($base->{employee_id}) {
+        my ($sales_name) = $dbh->selectrow_array(q|SELECT name FROM employee WHERE id = | . int($base->{employee_id}) . q| LIMIT 1|);
+        $one->{employee} = "$sales_name--$base->{employee_id}" if $sales_name;
+      }
+      $one->{import_no_employee_default} = 1 unless $one->{employee};
 
-    $tax_sth->execute($row->{part_id});
-    my @taxes;
-    while (my $t = $tax_sth->fetchrow_hashref) {
-      push @taxes, $t->{accno};
-      $one->{ $t->{accno}.'_rate' }        = $t->{rate} || 0;
-      $one->{ $t->{accno}.'_description' } = $t->{description} || '';
-      $one->{ $t->{accno}.'_taxnumber' }   = '';
-    }
-    $tax_sth->finish;
-    $one->{taxaccounts} = join ' ', @taxes;
+      my $cycle_start = $cycle;
+      my $cycle_end = $one->add_date(\%myconfig, $one->add_date(\%myconfig, $cycle_start, 1, 'month'), -1, 'day');
+      my $prev_start = $one->add_date(\%myconfig, $cycle_start, -1, 'month');
+      my $prev_end = $one->add_date(\%myconfig, $cycle_start, -1, 'day');
+      my $period = (lc($base->{billing_type} || '') eq 'pascabayar')
+        ? "$prev_start s/d $prev_end"
+        : "$cycle_start s/d $cycle_end";
+      $one->{period} = $period;
+      $one->{notes} = "";
+      $one->{intnotes} = "Dibuat manual dari Status Cron oleh $login";
+      $one->{description} = $base->{part_description};
 
-    my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
-    if ($ok && !$@) {
-      $created++;
-      push @logs, "OK $row->{name} $cycle $one->{invnumber}";
-    } else {
-      $failed++;
-      my $err = $@ || 'post_invoice gagal';
-      $err =~ s/\s+$//;
-      eval { $dbh->rollback };
-      push @logs, "FAIL $row->{name} $cycle: $err";
+      $one->{id_1}          = $base->{part_id};
+      $one->{qty_1}         = 1;
+      $one->{sellprice_1}   = $base->{sellprice};
+      $one->{cost_1}        = 0;
+      $one->{discount_1}    = 0;
+      $one->{description_1} = $base->{part_description};
+      $one->{taxaccounts_1} = '';
+
+      $tax_sth->execute($base->{part_id});
+      my @taxes;
+      while (my $t = $tax_sth->fetchrow_hashref) {
+        push @taxes, $t->{accno};
+        $one->{ $t->{accno}.'_rate' }        = $t->{rate} || 0;
+        $one->{ $t->{accno}.'_description' } = $t->{description} || '';
+        $one->{ $t->{accno}.'_taxnumber' }   = '';
+      }
+      $tax_sth->finish;
+      $one->{taxaccounts} = join ' ', @taxes;
+
+      my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
+      if ($ok && !$@) {
+        $created++;
+        push @logs, "OK $base->{name} $cycle $one->{invnumber}";
+      } else {
+        $failed++;
+        my $err = $@ || 'post_invoice gagal';
+        $err =~ s/\s+$//;
+        eval { $dbh->rollback };
+        push @logs, "FAIL $base->{name} $cycle: $err";
+      }
     }
   }
 
   $tax_sth->finish;
   eval { $dbh->disconnect };
 
-  my $now = localtime();
   my $ok_inv = join(', ', map { (split / /, $_)[-1] } grep { /^OK / } @logs);
-  $form->{gen_log} = "Berhasil digenerate $created invoice ($now)" . ($ok_inv ? ": $ok_inv" : "");
+  $form->{gen_log} = "Berhasil digenerate $created invoice (ahead=$ahead bulan)" . ($ok_inv ? ": $ok_inv" : "");
   $form->{gen_log} .= " | $failed gagal" if $failed;
   $form->{gen_log_detail} = join("\n", @logs);
   &report;
@@ -239,7 +249,6 @@ sub report {
 
   my $submitted = ($form->{submitted} || '') eq '1' ? 1 : 0;
   $form->{billed_status} = 'due' unless defined $form->{billed_status};
-  $form->{isp_status}    = 'Aktif' unless defined $form->{isp_status};
   $form->{billing_type}  = 'all' unless defined $form->{billing_type};
 
   unless ($submitted) {
@@ -249,52 +258,18 @@ sub report {
   }
 
   my @column_index = qw(cycle name address site salesperson billing_type isp part amount status inv);
-  my %column_label = (
-    cycle       => 'Cycle',
-    name        => 'Customer',
-    address     => 'Address',
-    site        => 'Site',
-    salesperson => 'Salesperson',
-    billing_type=> 'Jenis',
-    isp         => 'Status ISP',
-    part        => 'Paket',
-    amount      => 'Amount',
-    status      => 'Status Tagihan',
-    inv         => 'Invoice',
-  );
   my %column_align = (amount => 'right');
 
-  for my $c (@column_index) {
-    $form->{"l_$c"} = 'Y' unless $submitted;
-  }
-  my @selected = grep { $form->{"l_$_"} } @column_index;
+  my @selected = @column_index;
 
   my $from_sql = sql_date($form->datetonum(\%myconfig, $form->{fromdate}));
   my $to_sql   = sql_date($form->datetonum(\%myconfig, $form->{todate}));
 
   my $dbh = $form->dbconnect(\%myconfig);
 
-  # Daftar salesperson untuk filter.
-  my $employees = [];
-  my $emp_sth = $dbh->prepare(q{
-    SELECT id, name FROM employee
-     WHERE sales = true AND (enddate IS NULL OR enddate >= current_date)
-     ORDER BY name
-  });
-  if ($emp_sth && $emp_sth->execute) {
-    while (my $e = $emp_sth->fetchrow_hashref) { push @$employees, $e }
-  }
-  $emp_sth->finish if $emp_sth;
-
   my @where;
   push @where, qq{s.cycle >= date '$from_sql'} if $from_sql;
   push @where, qq{s.cycle <= date '$to_sql'}   if $to_sql;
-
-  if (($form->{isp_status} || '') eq 'Aktif') {
-    push @where, qq{coalesce(s.isp_status, 'Aktif') != 'Suspend'};
-  } elsif (($form->{isp_status} || '') eq 'Suspend') {
-    push @where, qq{coalesce(s.isp_status, 'Aktif') = 'Suspend'};
-  }
 
   if (($form->{billing_type} || '') ne 'all') {
     push @where, "lower(coalesce(s.billing_type, '')) = ".$dbh->quote(lc($form->{billing_type}));
@@ -314,18 +289,10 @@ sub report {
     my $c = sqlesc($form->{customer_search});
     push @where, qq{(s.name ILIKE '%$c%' OR s.customernumber ILIKE '%$c%')};
   }
-  if ($form->{part_description}) {
-    my $v = sqlesc($form->{part_description});
-    push @where, qq{s.part_description ILIKE '%$v%'};
-  }
   if ($form->{invnumber}) {
     my $v = sqlesc($form->{invnumber});
     push @where, qq{a.invnumber ILIKE '%$v%'};
   }
-  if ($form->{employee_id}) {
-    push @where, q{s.employee_id = }.int($form->{employee_id});
-  }
-
   my $where = @where ? ('WHERE '.join(' AND ', @where)) : '';
 
   # Sama seperti generate-invoice-cron.pl: cycle pertama = startdate untuk
@@ -402,12 +369,6 @@ sub report {
     return $out.qq{</select>};
   };
 
-  my $employee_options = qq{<option value="">-- Semua --</option>};
-  for my $e (@$employees) {
-    my $s = ($form->{employee_id} && $form->{employee_id} == $e->{id}) ? ' selected' : '';
-    $employee_options .= qq{<option value="$e->{id}"$s>}.htmlescape($e->{name}).qq{</option>};
-  }
-
   my $p  = $form->escape($form->{path}, 1);
   my $lg = $form->escape($form->{login}, 1);
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0], ($form->{precision} || 2), '&nbsp;') };
@@ -483,22 +444,6 @@ sub report {
     $total_html = qq{<tr class=listtotal><td class=listtotal colspan=$colspan align=right><b>Total: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
   }
 
-  # Checkbox "Include in Report" ala AR Transactions.
-  my @f;
-  for my $c (@column_index) {
-    my $checked = $form->{"l_$c"} ? ' checked' : '';
-    push @f, qq{<input name="l_$c" class=checkbox type=checkbox value=Y$checked> $column_label{$c}};
-  }
-  my $checkbox_rows = '';
-  while (@f) {
-    $checkbox_rows .= qq{<tr>};
-    for (1 .. 5) {
-      my $x = shift @f // '';
-      $checkbox_rows .= qq{<td nowrap>$x</td>};
-    }
-    $checkbox_rows .= qq{</tr>};
-  }
-
   $form->header;
   &calendar;
 
@@ -512,67 +457,29 @@ $hidden
   <tr>
     <td>
       <table>
-        <tr valign=top>
-          <td>
-            <table>
-              <tr>
-                <th align=right nowrap>Customer</th>
-                <td colspan=3><input name=customer_search size=30 value="|.htmlescape($form->{customer_search}).qq|"></td>
-              </tr>
-              <tr>
-                <th align=right nowrap>From</th>
-                <td colspan=3 nowrap><input name=fromdate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{fromdate}).qq|">|.&js_calendar('main', 'fromdate').qq|<b>To</b> <input name=todate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{todate}).qq|">|.&js_calendar('main', 'todate').qq|</td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Jenis Pembayaran</th>
-                <td colspan=3>|
-                .$sel->('billing_type',
-                        ['all', 'Semua'], ['Prabayar', 'Prabayar'], ['Pascabayar', 'Pascabayar']).qq|</td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Status ISP</th>
-                <td colspan=3>|
-                .$sel->('isp_status',
-                        ['Aktif', 'Aktif'], ['Suspend', 'Suspend'], ['all', 'Semua']).qq|</td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Tagihan</th>
-                <td colspan=3>|
-                .$sel->('billed_status',
-                        ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
-              </tr>
-            </table>
-          </td>
-          <td>
-            <table>
-              <tr>
-                <th align=right nowrap>Salesperson</th>
-                <td><select name=employee_id>$employee_options</select></td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Paket</th>
-                <td><input name=part_description size=30 value="|.htmlescape($form->{part_description}).qq|"></td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Invoice Number</th>
-                <td><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"></td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <table>
         <tr>
-          <th align=right nowrap>Include in Report</th>
-          <td>
-            <table width=100%>
-              $checkbox_rows
-            </table>
-          </td>
+          <th align=right nowrap>Customer</th>
+          <td colspan=3><input name=customer_search size=30 value="|.htmlescape($form->{customer_search}).qq|"></td>
+        </tr>
+        <tr>
+          <th align=right nowrap>From</th>
+          <td nowrap><input name=fromdate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{fromdate}).qq|">|.&js_calendar('main', 'fromdate').qq|<b>To</b> <input name=todate size=11 class=date title="$myconfig{dateformat}" value="|.htmlescape($form->{todate}).qq|">|.&js_calendar('main', 'todate').qq|</td>
+        </tr>
+        <tr>
+          <th align=right nowrap>Jenis Pembayaran</th>
+          <td colspan=3>|
+          .$sel->('billing_type',
+                  ['all', 'Semua'], ['Prabayar', 'Prabayar'], ['Pascabayar', 'Pascabayar']).qq|</td>
+        </tr>
+        <tr>
+          <th align=right nowrap>Tagihan</th>
+          <td colspan=3>|
+          .$sel->('billed_status',
+                  ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
+        </tr>
+        <tr>
+          <th align=right nowrap>Invoice Number</th>
+          <td colspan=3><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"></td>
         </tr>
       </table>
     </td>
@@ -587,12 +494,9 @@ $hidden
 
   # Hidden filter untuk form generate agar kembali ke view yang sama.
   my $filter_hidden = '';
-  for my $k (qw(customer_search fromdate todate billing_type isp_status billed_status employee_id part_description invnumber submitted)) {
+  for my $k (qw(customer_search fromdate todate billing_type billed_status invnumber ahead_months submitted)) {
     my $v = defined $form->{$k} ? $form->{$k} : '';
     $filter_hidden .= '<input type=hidden name="'.htmlescape($k).'" value="'.htmlescape($v).'">';
-  }
-  for my $c (@column_index) {
-    $filter_hidden .= '<input type=hidden name="l_'.$c.'" value="Y">' if $form->{"l_$c"};
   }
 
   my $gen_log_html = '';
@@ -611,7 +515,7 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
+<p style="margin:4pt 0">Filter <b>From</b> dan <b>To</b> defaultnya hari ini. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Centang baris yang belum ditagih lalu isi angka bulan ke depan dan klik <b>Generate</b>.</p>
 
 <form method=post name="genform" action="$form->{script}">
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
@@ -625,10 +529,10 @@ $filter_hidden
   $rows_html
   $total_html
 </table>
-<div style="margin:4pt 0">
-  <input class=submit type=submit value="Generate">
-  $gen_log_html
-</div>
+
+<hr size=3 noshade>
+<input name=ahead_months size=3 value="|.htmlescape($form->{ahead_months} || 1).qq|" style="margin-right:4px"><input class=submit type=submit value="Generate">
+$gen_log_html
 </form>
 </body>
 </html>

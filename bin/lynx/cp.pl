@@ -1183,6 +1183,8 @@ sub update_payment {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
 
+  my $postedamount = $form->parse_amount(\%myconfig, $form->{amount});
+
   if ($form->{redo}) {
     $form->{rowcount} = 0;
     $form->{allbox} = "" if $new_name_selected;
@@ -1240,7 +1242,24 @@ sub update_payment {
     for (qw(amount due paid discount)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
   }
 
-  $form->{amount} += ($amount - $form->{oldamount}) if $form->{redo};
+  # use the payment total entered for the transaction (which may include an
+  # overpayment) when recalculating, otherwise sum the payments applied to
+  # the checked invoices
+  if ($form->{redo}) {
+    $form->{amount} = $postedamount || $amount;
+
+    # keep overpayment (cash received in excess of the invoice amount) on
+    # the last checked invoice instead of dropping it
+    if ($postedamount && $postedamount > $amount) {
+      for (my $i = $form->{rowcount}; $i >= 1; $i--) {
+        next unless $form->{"checked_$i"};
+        my $p = $form->parse_amount(\%myconfig, $form->{"paid_$i"});
+        $p += ($postedamount - $amount);
+        $form->{"paid_$i"} = $form->format_amount(\%myconfig, $p, $form->{precision});
+        last;
+      }
+    }
+  }
 
   if (! $ok) {
     $form->{amount} = 0;
@@ -1824,6 +1843,8 @@ sub post_payments {
 
   $i = 0;
   $j = 0;
+  my $grouptotal = 0;
+  my %rowgroup;
   foreach $ref (@{ $form->{PR} }) {
     $i++;
 
@@ -1831,6 +1852,7 @@ sub post_payments {
       $j++;
       $sameid = $ref->{"$form->{vc}_id"};
       $paid = $form->parse_amount(\%myconfig, $oldform{"paid_$j"});
+      $grouptotal = 0;
     }
 
     for (qw(checked source memo)) { $form->{"${_}_$i"} = $oldform{"${_}_$j"} }
@@ -1852,12 +1874,20 @@ sub post_payments {
 
     $due = $form->round_amount(($ref->{amount} - $ref->{paid}) / $ref->{exchangerate}, $form->{precision});
 
-    $form->{"paid_$i"} = ($paid > $due) ? $due : $paid;
-  
-    $paid = $form->round_amount($paid - $form->{"paid_$i"}, $form->{precision});
+    # apply the payment against the due amount and keep the excess as
+    # overpayment (paid > amount) instead of dropping it
+    my $applied = ($paid > $due) ? $due : $paid;
+    my $over = ($paid > $due) ? ($paid - $due) : 0;
+    $paid = $over;
 
-    $form->{"paid_$i"} = $form->format_amount(\%myconfig, $form->{"paid_$i"} - $form->{"discount_$i"}, $form->{precision});
+    my $paid_i = $applied;
+    $paid_i = $form->format_amount(\%myconfig, $paid_i - $form->{"discount_$i"}, $form->{precision});
+    $form->{"paid_$i"} = $paid_i;
     $form->{"discount_$i"} = $form->format_amount(\%myconfig, $form->{"discount_$i"}, $form->{precision});
+
+    # total payment for the group: sum of applied amounts plus overpayment
+    $grouptotal += $applied + $over;
+    $rowgroup{$i} = $grouptotal;
 
   }
 
@@ -1875,7 +1905,7 @@ sub post_payments {
 
     $j++;
 
-    $form->{amount} = $oldform{"paid_$k"};
+    $form->{amount} = $rowgroup{$i};
     $form->{rowcount} = $j;
 
     for (qw(source memo)) { $form->{$_} = $form->{"${_}_$i"} }

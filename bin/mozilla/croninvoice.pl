@@ -618,10 +618,6 @@ $hidden
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=action value=generate>
 $filter_hidden
-<div style="margin:4pt 0">
-  <input class=submit type=submit value="Generate">
-  $gen_log_html
-</div>
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <tr class=listheading>
     $headers
@@ -629,6 +625,10 @@ $filter_hidden
   $rows_html
   $total_html
 </table>
+<div style="margin:4pt 0">
+  <input class=submit type=submit value="Generate">
+  $gen_log_html
+</div>
 </form>
 </body>
 </html>

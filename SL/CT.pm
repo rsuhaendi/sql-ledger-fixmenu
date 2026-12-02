@@ -183,8 +183,6 @@ sub create_links {
 
   } else {
 
-    ($form->{employee}, $form->{employee_id}) = $form->get_employee($dbh);
-    $form->{employee} = "$form->{employee}--$form->{employee_id}";
     $form->{startdate} = $form->current_date($myconfig);
 
   }

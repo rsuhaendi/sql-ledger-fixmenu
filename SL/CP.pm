@@ -667,6 +667,7 @@ sub post_payment {
   my %trans;
   my $ref;
   my $amount;
+  my $lastarapid;
   my $vth;
   my $dth;
   my $ith;
@@ -980,6 +981,8 @@ sub post_payment {
 		  paymentmethod_id = $paymentmethod_id
 		  WHERE id = $form->{"id_$i"}|;
       $dbh->do($query) || $form->dberror($query);
+
+      $lastarapid = $form->{"id_$i"};
       
       %audittrail = ( tablename  => $form->{arap},
                       reference  => $form->{source},
@@ -1003,6 +1006,15 @@ sub post_payment {
 				$amount);
       }
     }
+  }
+
+  # keep overpayment on the AR/AP transaction (paid > amount) so the excess
+  # payment of a cash payment received in excess of the invoice amount is
+  # retained and reported instead of being lost
+  if ($form->round_amount($paymentamount, $form->{precision}) && $lastarapid) {
+    $query = qq|UPDATE $form->{arap} set paid = paid + $paymentamount
+                WHERE id = $lastarapid|;
+    $dbh->do($query) || $form->dberror($query);
   }
 
   # record a AR/AP with a payment

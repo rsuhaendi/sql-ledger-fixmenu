@@ -58,6 +58,13 @@ sub create_links {
 
   CT->create_links(\%myconfig, \%$form);
 
+  # customer/vendor master: don't default salesperson to the currently
+  # logged-in employee; empty selection stays empty (no assignment)
+  if (! $form->{id}) {
+    $form->{employee} = '';
+    $form->{employee_id} = '';
+  }
+
   for (keys %$form) { $form->{$_} = $form->quote($form->{$_}) }
 
   for (qw(discount cashdiscount)) { $form->{$_} *= 100 }

@@ -564,9 +564,23 @@ sub save {
   $form->{"$form->{db}number"} = $form->update_defaults($myconfig, "$form->{db}number", $dbh) if ! $form->{"$form->{db}number"};
  
   my %rec;
-  for (qw(employee pricegroup business paymentmethod)) {
+  for (qw(pricegroup business paymentmethod)) {
     (undef, $rec{"${_}_id"}) = split /--/, $form->{$_};
     $rec{"${_}_id"} *= 1;
+  }
+
+  # salesperson/employee for customer/vendor master: an empty selection means
+  # no salesperson assigned (NULL); never default to the currently logged-in
+  # employee.
+  my $employee_value = defined $form->{employee} ? $form->{employee} : '';
+  my (undef, $employee_id) = split /--/, $employee_value;
+  $employee_id =~ s/[^0-9].*$// if defined $employee_id;
+  if (defined $employee_id && $employee_id ne '' && $employee_id =~ /^\d+$/ && $employee_id > 0) {
+    $rec{employee_id} = $employee_id;
+    $rec{employee_id_sql} = $employee_id;
+  } else {
+    $rec{employee_id} = 0;
+    $rec{employee_id_sql} = 'NULL';
   }
   
   for (qw(arap payment discount prepayment)) {
@@ -668,7 +682,7 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
 	      business_id = $rec{business_id},
 	      taxnumber = |.$dbh->quote($form->{taxnumber}).qq|,
 	      sic_code = '$form->{sic_code}',
-	      employee_id = $rec{employee_id},
+	      employee_id = $rec{employee_id_sql},
 	      language_code = '$form->{language_code}',
 	      pricegroup_id = $rec{pricegroup_id},
 	      curr = '$form->{curr}',

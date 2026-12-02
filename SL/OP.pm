@@ -79,11 +79,16 @@ sub overpayment {
 
   # add AR/AP
   my ($accno) = split /--/, $form->{$form->{ARAP}};
-  
+  my ($arap_chart_id) = $dbh->selectrow_array(
+    qq|SELECT id FROM chart WHERE accno = '$accno'|);
+  if (! $arap_chart_id) {
+    ($arap_chart_id) = $dbh->selectrow_array(
+      qq|SELECT id FROM chart WHERE link = '$form->{ARAP}' ORDER BY id LIMIT 1|);
+  }
+
   $query = qq|INSERT INTO acc_trans (trans_id, chart_id, transdate, amount,
               approved, vr_id)
-	      VALUES ($uid, (SELECT id FROM chart
-			     WHERE accno = '$accno'),
+	      VALUES ($uid, $arap_chart_id,
 	      '$form->{datepaid}', $fxamount * $ml, '$approved', $voucherid)|;
   $dbh->do($query) || $form->dberror($query);
 

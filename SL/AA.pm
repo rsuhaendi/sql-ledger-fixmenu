@@ -198,9 +198,21 @@ sub post_transaction {
   $paid = ($fxinvamount == $paid) ? $invamount : $form->round_amount($paid * $form->{exchangerate}, $form->{precision});
   
   (undef, $form->{employee_id}) = split /--/, $form->{employee};
-  unless ($form->{employee_id}) {
-    ($form->{employee}, $form->{employee_id}) = $form->get_employee($dbh); 
+  if (! $form->{employee_id}) {
+    my $vc_id = $form->{"$form->{vc}_id"} || 0;
+    $vc_id *= 1;
+    if ($vc_id && $form->{vc}) {
+      ($form->{employee_id}) = $dbh->selectrow_array(qq|
+        SELECT employee_id FROM $form->{vc} WHERE id = $vc_id|);
+      $form->{employee_id} *= 1;
+      if ($form->{employee_id}) {
+        ($form->{employee}) = $dbh->selectrow_array(qq|
+          SELECT name FROM employee WHERE id = $form->{employee_id}|);
+        $form->{employee} = "$form->{employee}--$form->{employee_id}";
+      }
+    }
   }
+  $form->{employee_id} *= 1;
   
   my $vth;
   
@@ -1189,8 +1201,22 @@ sub get_name {
     $form->{exchangerate} ||= $form->get_exchangerate($myconfig, $dbh, $form->{currency}, $form->{transdate});
   }
   
-  # if no employee, default to login
-  ($form->{employee}, $form->{employee_id}) = $form->get_employee($dbh) unless $form->{employee_id};
+  # if no employee, default to customer/vendor salesperson; do not default to login
+  if (! $form->{employee_id}) {
+    my $vc_id = $form->{"$form->{vc}_id"} || 0;
+    $vc_id *= 1;
+    if ($vc_id && $form->{vc}) {
+      ($form->{employee_id}) = $dbh->selectrow_array(qq|
+        SELECT employee_id FROM $form->{vc} WHERE id = $vc_id|);
+      $form->{employee_id} *= 1;
+      if ($form->{employee_id}) {
+        ($form->{employee}) = $dbh->selectrow_array(qq|
+          SELECT name FROM employee WHERE id = $form->{employee_id}|);
+        $form->{employee} = "$form->{employee}--$form->{employee_id}";
+      }
+    }
+  }
+  $form->{employee_id} *= 1;
   
   # credit remaining calculation; this should go into a field
   # to speed up db access

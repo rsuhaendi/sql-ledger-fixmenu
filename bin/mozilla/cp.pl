@@ -1192,6 +1192,8 @@ sub update_payment {
     $form->{exchangerate} ||= $exchangerate;
   }
 
+  my $postedamount = $form->parse_amount(\%myconfig, $form->{amount});
+
   if ($form->{redo}) {
     $form->{rowcount} = 0;
     $form->{allbox} = "" if $new_name_selected;
@@ -1221,6 +1223,7 @@ sub update_payment {
 
   # recalculate
   $amount = 0;
+  my $totaldue = 0;
   for $i (1 .. $form->{rowcount}) {
 
     for (qw(amount due paid discount)) { $form->{"${_}_$i"} = $form->parse_amount(\%myconfig, $form->{"${_}_$i"}) }
@@ -1241,6 +1244,7 @@ sub update_payment {
       }
       
       $amount += $form->{"paid_$i"};
+      $totaldue += $form->{"due_$i"} - $form->{"discount_$i"};
       $form->{redo} = 1;
     } else {
       for (qw(paid discount)) { $form->{"${_}_$i"} = "" }
@@ -1250,6 +1254,13 @@ sub update_payment {
   }
 
   $form->{amount} += ($amount - $form->{oldamount}) if $form->{redo};
+
+  # keep an overpayment entered by the user (cash received in excess of the
+  # amount applied to fully-paid invoices) instead of resetting it to the
+  # applied sum; do not override when the user reduced a line below due
+  if ($form->{redo} && $postedamount > $amount && $amount >= $totaldue) {
+    $form->{amount} = $postedamount;
+  }
 
   if (! $ok) {
     $form->{amount} = 0;

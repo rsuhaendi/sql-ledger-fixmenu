@@ -276,9 +276,22 @@ sub save {
     $form->{employee} = '';
     $form->{employee_id} = 0;
   } elsif (! $form->{employee_id}) {
-    ($form->{employee}, $form->{employee_id}) = $form->get_employee($dbh);
-    $form->{employee} = "$form->{employee}--$form->{employee_id}";
+    my $vc_id = $form->{"$form->{vc}_id"} || $form->{customer_id} || 0;
+    $vc_id *= 1;
+    if ($vc_id && $form->{vc}) {
+      my ($eid, $ename) = $dbh->selectrow_array(qq|
+        SELECT e.id, e.name
+          FROM $form->{vc} vc
+          JOIN employee e ON (e.id = vc.employee_id)
+         WHERE vc.id = $vc_id
+      |);
+      if ($eid) {
+        $form->{employee_id} = $eid;
+        $form->{employee} = "$ename--$eid";
+      }
+    }
   }
+  $form->{employee_id} *= 1;
 
   for (qw(department warehouse)) { 
     (undef, $form->{"${_}_id"}) = split(/--/, $form->{$_});

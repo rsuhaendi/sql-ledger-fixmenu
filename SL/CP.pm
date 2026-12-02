@@ -1008,15 +1008,6 @@ sub post_payment {
     }
   }
 
-  # keep overpayment on the AR/AP transaction (paid > amount) so the excess
-  # payment of a cash payment received in excess of the invoice amount is
-  # retained and reported instead of being lost
-  if ($form->round_amount($paymentamount, $form->{precision}) && $lastarapid) {
-    $query = qq|UPDATE $form->{arap} set paid = paid + $paymentamount
-                WHERE id = $lastarapid|;
-    $dbh->do($query) || $form->dberror($query);
-  }
-
   # record a AR/AP with a payment
   if ($form->round_amount($paymentamount, $form->{precision})) {
     $form->{invnumber} = "";

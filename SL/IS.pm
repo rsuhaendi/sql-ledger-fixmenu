@@ -845,23 +845,16 @@ sub post_invoice {
     $form->{employee} = '';
     $form->{employee_id} = 0;
   } elsif (! $form->{employee_id}) {
-    ($form->{employee}, $form->{employee_id}) = $form->get_employee($dbh);
-  }
-
-  # If there is still no salesperson (for example the logged-in user is not
-  # an employee), use the salesperson already assigned to the customer so the
-  # sales commission report can attribute the invoice correctly.
-  if (! $form->{employee_id}) {
+    # Default to the customer/vendor salesperson if assigned; never default to
+    # the logged-in user.
     my $vc_id = $form->{"$form->{vc}_id"} || $form->{customer_id} || 0;
     $vc_id *= 1;
-    if ($vc_id) {
+    if ($vc_id && $form->{vc}) {
       my ($eid, $ename) = $dbh->selectrow_array(qq|
         SELECT e.id, e.name
           FROM $form->{vc} vc
           JOIN employee e ON (e.id = vc.employee_id)
          WHERE vc.id = $vc_id
-           AND e.sales = '1'
-           AND e.commission_amount > 0
       |);
       if ($eid) {
         $form->{employee_id} = $eid;
@@ -869,6 +862,7 @@ sub post_invoice {
       }
     }
   }
+  $form->{employee_id} *= 1;
   
   for (qw(department warehouse)) {
     (undef, $form->{"${_}_id"}) = split(/--/, $form->{$_});

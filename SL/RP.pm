@@ -2175,7 +2175,7 @@ sub payments {
   my $where = "1 = 1";
   my $var;
   my $arapwhere;
-  my $gl = ($form->{till} eq "");
+  my $gl = ($form->{till} eq "") && ($form->{db} ne 'ar' || $form->{include_gl});
 
   my %defaults = $form->get_defaults($dbh, \@{['precision', 'company']});
   for (keys %defaults) { $form->{$_} = $defaults{$_} }

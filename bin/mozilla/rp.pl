@@ -1091,6 +1091,7 @@ print qq|
 	    <table width=100%>
 	      <tr>
 		<td align=right><input type=checkbox class=checkbox name=fx_transaction value=1 checked> |.$locale->text('Exchange Rate Difference').qq|</td>
+		<td><input type=checkbox class=checkbox name=include_gl value=1> Tampilkan GL</td>
 	      </tr>
 |;
 

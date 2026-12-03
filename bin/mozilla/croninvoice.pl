@@ -258,6 +258,19 @@ sub report {
   }
 
   my @column_index = qw(cycle name address site salesperson billing_type isp part amount status inv);
+  my %column_label = (
+    cycle        => 'Cycle',
+    name         => 'Customer',
+    address      => 'Address',
+    site         => 'Site',
+    salesperson  => 'Salesperson',
+    billing_type => 'Jenis',
+    isp          => 'Status ISP',
+    part         => 'Paket',
+    amount       => 'Amount',
+    status       => 'Status Tagihan',
+    inv          => 'Invoice',
+  );
   my %column_align = (amount => 'right');
 
   my @selected = @column_index;

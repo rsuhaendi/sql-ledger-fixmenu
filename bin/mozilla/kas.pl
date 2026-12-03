@@ -813,16 +813,20 @@ sub trace {
   }
 
   my %link;
+  my %src;  # sumber transaksi: AR / AP / GL
   if (@ids) {
     my $in = join(',', map { int($_) } @ids);
     for (@{ $dbh->selectall_arrayref("SELECT id, invoice FROM ar WHERE id IN ($in)", { Slice => {} }) }) {
       $link{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "is.pl?action=edit&id=$_->{id}" : "ar.pl?action=edit&id=$_->{id}";
+      $src{$_->{id}} = 'AR';
     }
     for (@{ $dbh->selectall_arrayref("SELECT id, invoice FROM ap WHERE id IN ($in)", { Slice => {} }) }) {
       $link{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
+      $src{$_->{id}} = 'AP';
     }
     for (@{ $dbh->selectall_arrayref("SELECT id FROM gl WHERE id IN ($in)", { Slice => {} }) }) {
       $link{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
+      $src{$_->{id}} = 'GL';
     }
   }
   $dbh->disconnect;
@@ -833,6 +837,7 @@ sub trace {
 
   my $running = $saldo_awal;
   my ($masuk, $keluar) = (0, 0);
+  my (%sub_masuk, %sub_keluar);  # subtotal per sumber
   my $rows_html = '';
   my $n = 0;
   for my $row (@$rows) {
@@ -840,10 +845,14 @@ sub trace {
     my $eff = $row->{eff} || 0;
     $running += $eff;
     if ($eff > 0) { $masuk += $eff } else { $keluar += -$eff }
+    my $tid  = $row->{trans_id};
+    my $s    = $src{$tid} || '?';
+    if ($eff > 0) { $sub_masuk{$s}  += $eff  } else { $sub_keluar{$s} += -$eff }
     my $rclass = 'listrow' . ($n % 2);
-    my $tid = $row->{trans_id};
-    my $tgl = cf_date($form->datetonum(\%myconfig, $row->{transdate}));
-    my $ket = '';
+    # GL manual → highlight kuning agar mudah diidentifikasi
+    my $row_style = ($s eq 'GL') ? ' style="background:#fffbe6"' : '';
+    my $tgl  = cf_date($form->datetonum(\%myconfig, $row->{transdate}));
+    my $ket  = '';
     $ket .= '<b>'.htmlescape($row->{source}).'</b> ' if $row->{source};
     $ket .= htmlescape($row->{memo}) if $row->{memo};
     if ($opp{$tid}) {
@@ -851,21 +860,38 @@ sub trace {
       $ket .= ($ket ? '<br>' : '') . '<span style="color:#555">'.$o.'</span>';
     }
     $ket = '&nbsp;' unless $ket;
-    my $tlink = $link{$tid} ? qq|<a href="$link{$tid}&path=$p&login=$lg">$tid</a>| : htmlescape($tid);
-    my $masuk_txt = ($eff > 0) ? $fmt->($eff) : '';
-    my $keluar_txt = ($eff < 0) ? $fmt->(-$eff) : '';
+    my $src_badge = $s eq 'GL' ? '<b style="color:#b8860b">GL</b>'
+                  : $s eq 'AR' ? '<span style="color:#0a7d12">AR</span>'
+                  : $s eq 'AP' ? '<span style="color:#1a5fa8">AP</span>'
+                  : $s;
+    my $tlink      = $link{$tid} ? qq|<a href="$link{$tid}&path=$p&login=$lg">$tid</a>| : htmlescape($tid);
+    my $masuk_txt  = ($eff > 0) ? $fmt->($eff) : '&nbsp;';
+    my $keluar_txt = ($eff < 0) ? $fmt->(-$eff) : '&nbsp;';
     $rows_html .= qq|
-      <tr class=$rclass>
-        <td nowrap>$tgl</td><td align=center>$tlink</td><td>$ket</td>
+      <tr class=$rclass$row_style>
+        <td nowrap>$tgl</td><td align=center>$tlink</td><td align=center>$src_badge</td><td>$ket</td>
         <td align=right>$masuk_txt</td><td align=right>$keluar_txt</td>
         <td align=right><b>|.$fmt->($running).qq|</b></td>
       </tr>|;
   }
   my $saldo_akhir = $saldo_awal + $masuk - $keluar;
-  my $diff = $r->{actual_total} - $saldo_akhir;
-  my $diff_color = (abs($diff) < 0.005) ? '#0a7d12' : '#c00';
-  my $start_disp = cf_date($start);
-  my $end_disp   = cf_date(period_end($r->{rdnum}));
+  my $diff        = $r->{actual_total} - $saldo_akhir;
+  my $diff_color  = (abs($diff) < 0.005) ? '#0a7d12' : '#c00';
+  my $start_disp  = cf_date($start);
+  my $end_disp    = cf_date(period_end($r->{rdnum}));
+
+  # Baris subtotal per sumber
+  my $sub_html = '';
+  for my $s (sort keys %{{ map { $_ => 1 } (keys %sub_masuk, keys %sub_keluar) }}) {
+    my $sm = $sub_masuk{$s}  || 0;
+    my $sk = $sub_keluar{$s} || 0;
+    my $snet = $sm - $sk;
+    my $sc = $s eq 'GL' ? '#b8860b' : $s eq 'AR' ? '#0a7d12' : '#1a5fa8';
+    $sub_html .= qq|<tr><td colspan=4 align=right><b style="color:$sc">Subtotal $s</b></td>|
+              .  qq|<td align=right>|.($sm ? $fmt->($sm) : '&nbsp;').qq|</td>|
+              .  qq|<td align=right>|.($sk ? $fmt->($sk) : '&nbsp;').qq|</td>|
+              .  qq|<td align=right><b style="color:$sc">|.$fmt->($snet).qq|</b></td></tr>|;
+  }
 
   $form->header;
   print qq|
@@ -874,22 +900,32 @@ sub trace {
   <tr><th class=listtop>Lacak Selisih - |.htmlescape($trace_subject).qq| - |.($id ? "Rekonsiliasi #$id" : "Belum disimpan").qq|</th></tr>
   <tr height="5"></tr>
 </table>
-<p style="margin:4pt 0">Jurnal GL <b>|.htmlescape($trace_subject).qq|</b> periode <b>$start_disp s.d. $end_disp</b>. Klik nomor transaksi untuk membuka voucher.</p>
+<p style="margin:4pt 0">Jurnal GL <b>|.htmlescape($trace_subject).qq|</b> periode <b>$start_disp s.d. $end_disp</b>. Klik nomor transaksi untuk membuka voucher. Baris <b style="color:#b8860b">GL</b> (kuning) adalah jurnal manual — paling sering menjadi penyebab selisih.</p>
 
 <table width=100% border=0 cellpadding=2 style="table-layout:fixed">
-  <colgroup><col style="width:11%"><col style="width:9%"><col style="width:40%"><col style="width:12%"><col style="width:12%"><col style="width:16%"></colgroup>
-  <tr><th class=listtop colspan=6>Jurnal Periode Berjalan</th></tr>
-  <tr class=listheading><th class=listheading align=left>Tanggal</th><th class=listheading align=center>Trans</th><th class=listheading align=left>Keterangan</th><th class=listheading align=right>Masuk</th><th class=listheading align=right>Keluar</th><th class=listheading align=right>Saldo</th></tr>
-  <tr class=listrow0><td>$start_disp</td><td>&nbsp;</td><td><b>Saldo Awal</b></td><td>&nbsp;</td><td>&nbsp;</td><td align=right><b>|.$fmt->($saldo_awal).qq|</b></td></tr>
+  <colgroup><col style="width:10%"><col style="width:7%"><col style="width:5%"><col style="width:38%"><col style="width:11%"><col style="width:11%"><col style="width:14%"></colgroup>
+  <tr><th class=listtop colspan=7>Jurnal Periode Berjalan</th></tr>
+  <tr class=listheading>
+    <th class=listheading align=left>Tanggal</th>
+    <th class=listheading align=center>Trans</th>
+    <th class=listheading align=center>Src</th>
+    <th class=listheading align=left>Keterangan</th>
+    <th class=listheading align=right>Masuk</th>
+    <th class=listheading align=right>Keluar</th>
+    <th class=listheading align=right>Saldo</th>
+  </tr>
+  <tr class=listrow0><td>$start_disp</td><td>&nbsp;</td><td>&nbsp;</td><td><b>Saldo Awal</b></td><td>&nbsp;</td><td>&nbsp;</td><td align=right><b>|.$fmt->($saldo_awal).qq|</b></td></tr>
   $rows_html
-  <tr class=listtotal><td colspan=3 align=right><b>JUMLAH PERIODE</b></td><td class=listtotal align=right><b>|.$fmt->($masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($saldo_akhir).qq|</b></td></tr>
+  $sub_html
+  <tr class=listtotal><td colspan=4 align=right><b>TOTAL PERIODE</b></td><td class=listtotal align=right><b>|.$fmt->($masuk).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($keluar).qq|</b></td><td class=listtotal align=right><b>|.$fmt->($saldo_akhir).qq|</b></td></tr>
 </table>
 <p>
 <table>
   <tr><th align=right>Saldo Pembukuan (GL, s.d. $end_disp)</th><td align=left>|.$fmt->($saldo_akhir).qq|</td></tr>
   <tr><th align=right>Saldo Aktual (kas fisik)</th><td align=left>|.$fmt->($r->{actual_total}).qq|</td></tr>
-  <tr><th align=right>Selisih</th><td align=left><b style="color:$diff_color">|.$fmt->($diff).qq|</b></td></tr>
+  <tr><th align=right nowrap>Selisih (Aktual - Pembukuan)</th><td align=left><b style="color:$diff_color">|.$fmt->($diff).qq|</b></td></tr>
 </table>
+<p style="font-size:11px;color:#555">Selisih positif = uang fisik <b>lebih</b> dari pembukuan. Selisih negatif = uang fisik <b>kurang</b> dari pembukuan.</p>
 <p>
 <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg"><input class=submit type="button" value="Kembali"></a>
 </body>

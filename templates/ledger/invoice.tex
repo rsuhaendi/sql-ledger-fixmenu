@@ -159,18 +159,22 @@ Fax: <%shiptofax%>
 \vspace{0.2cm}
 
 \hfill
-\begin{tabularx}{7cm}{Xr@{\hspace{1cm}}r@{}}
-  & Subtotal & <%subtotal%> \\
+\begin{tabularx}{\textwidth}{Xr@{}}
+  & 
+  \hfill
+  \begin{tabular}{Xr@{\hspace{1cm}}r@{}}
+    & Subtotal & <%subtotal%> \\
 <%foreach tax%>
-  & <%taxdescription%> on <%taxbase%> & <%tax%> \\
+    & <%taxdescription%> on <%taxbase%> & <%tax%> \\
 <%end tax%>
 <%if paid%>
-  & Paid & - <%paid%> \\
+    & Paid & - <%paid%> \\
 <%end paid%>
-  \hline
+    \hline
 <%if total%>
-  & Balance Due & <%total%>
+    & Balance Due & <%total%>
 <%end total%>
+  \end{tabular}
 \end{tabularx}
 
 \vspace{0.3cm}

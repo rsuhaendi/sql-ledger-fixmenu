@@ -9,6 +9,8 @@
 # Opsi:
 #   --login=admin@ledger   login/config yang dipakai (default admin@ledger)
 #   --dry-run              hanya tampilkan yang akan ditagih
+#   --next               generate invoice for next month cycle
+#   --ahead=N          generate invoice for N months ahead
 #=====================================================================
 
 use strict;
@@ -27,9 +29,13 @@ chdir $root or die "Cannot chdir $root: $!\n";
 my $login = 'admin@ledger';
 my $login_explicit = 0;
 my $dry_run = 0;
+my $next_mode = 0;   # generate next month(s)
+my $ahead_months = 0; # generate N months ahead
 for my $arg (@ARGV) {
   if ($arg =~ /^--login=(.*)$/) { $login = $1; $login_explicit = 1 }
   elsif ($arg eq '--dry-run') { $dry_run = 1 }
+  elsif ($arg eq '--next') { $next_mode = 1 }
+  elsif ($arg =~ /^--ahead=(\d+)/) { $ahead_months = $1 }
   else { die "Unknown option: $arg\n" }
 }
 

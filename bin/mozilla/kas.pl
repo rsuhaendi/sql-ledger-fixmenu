@@ -345,7 +345,17 @@ sub view {
     WHERE a.approved = '1' AND a.paid != a.amount
       AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|);
   my $outstanding_ap = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|);
+    SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|) || 0;
+  # Komisi belum dibayar ikut Outstanding AP, tetapi hanya untuk invoice AR
+  # yang sudah lunas. Komisi dari invoice yang belum dibayar belum menjadi
+  # kewajiban kas dan sengaja tidak dihitung.
+  my $commission_outstanding = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(cp.net - cp.paid), 0)
+      FROM commission_payable cp
+      JOIN ar a ON a.id = cp.ar_id
+     WHERE cp.paid < cp.net
+       AND a.paid >= a.amount - 0.005|) || 0;
+  $outstanding_ap += $commission_outstanding;
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
   # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved

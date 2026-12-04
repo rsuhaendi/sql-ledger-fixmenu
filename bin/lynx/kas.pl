@@ -461,16 +461,13 @@ sub view {
   my $init_kertas_s = &{$fmt}($init_kertas);
   my $init_total    = &{$fmt}($r->{actual_total});
 
-  # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir Hari Ini
-  my @now_today = localtime;
-  my $today_sql = sprintf('%04d-%02d-%02d', $now_today[5]+1900, $now_today[4]+1, $now_today[3]);
+  # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir
   my $mdbh = $form->dbconnect(\%myconfig);
   my $mrows = $mdbh->selectall_arrayref(qq|
     SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
     FROM acc_trans ac
     JOIN chart ch ON (ch.id = ac.chart_id)
     WHERE ac.approved = '1'
-      AND ac.transdate = date '$today_sql'
     ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
     LIMIT 10|, { Slice => {} });
   my %mopp;
@@ -518,7 +515,7 @@ sub view {
         <td>$ket</td>
       </tr>|;
   }
-  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=2>Belum ada mutasi hari ini.</td></tr>|;
+  $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=2>Belum ada mutasi.</td></tr>|;
 
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
@@ -584,7 +581,7 @@ $base_hidden
     </table>
     <br>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir Hari Ini</th></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir</th></tr>
       <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
       $mutasi_rows
     </table>

@@ -539,7 +539,7 @@ $hidden
                 <th align=right nowrap>Tagihan</th>
                 <td colspan=3>|
                 .$sel->('billed_status',
-                        ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
+                        ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq| <input type=hidden name=action value=continue><input class=submit type=submit value="Terapkan Filter"></td>
               </tr>
             </table>
           </td>
@@ -552,10 +552,6 @@ $hidden
               <tr>
                 <th align=right nowrap>Paket</th>
                 <td><input name=part_description size=30 value="|.htmlescape($form->{part_description}).qq|"></td>
-              </tr>
-              <tr>
-                <th align=right nowrap>Invoice Number</th>
-                <td><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"> <input type=hidden name=action value=continue><input class=submit type=submit name=action value="Continue"></td>
               </tr>
             </table>
           </td>
@@ -608,8 +604,6 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0;color:white">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
-
 <form method=post name="genform" action="$form->{script}">
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">

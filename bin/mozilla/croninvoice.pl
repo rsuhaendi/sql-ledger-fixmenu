@@ -488,11 +488,7 @@ $hidden
           <th align=right nowrap>Tagihan</th>
           <td colspan=3>|
           .$sel->('billed_status',
-                  ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq|</td>
-        </tr>
-        <tr>
-          <th align=right nowrap>Invoice Number</th>
-          <td colspan=3><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"> <input type=hidden name=action value=continue><input class=submit type=submit name=action value="Continue"></td>
+                  ['due', 'Belum ditagih'], ['billed', 'Sudah ditagih'], ['all', 'Semua']).qq| <input type=hidden name=action value=continue><input class=submit type=submit value="Terapkan Filter"></td>
         </tr>
       </table>
     </td>
@@ -525,8 +521,6 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0;color:white">Filter <b>From</b> dan <b>To</b> defaultnya hari ini. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Centang baris yang belum ditagih lalu isi angka bulan ke depan dan klik <b>Generate</b>.</p>
-
 <form method=post name="genform" action="$form->{script}">
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">

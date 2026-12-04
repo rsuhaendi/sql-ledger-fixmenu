@@ -1253,14 +1253,6 @@ sub import_vc {
         if ($on) { $assigned_tax{'2310'} = 1; } else { delete $assigned_tax{'2310'}; }
       }
 
-      if ($newform->{db} eq 'customer' && $imported{bhp_uso}) {
-        my $v = $newform->{bhp_uso};
-        $v = '' unless defined $v;
-        $v =~ s/^\s+//; $v =~ s/\s+$//;
-        my $on = ($v =~ /^(1|y|yes|true|t|on)$/i) ? 1 : 0;
-        if ($on) { $assigned_tax{'2311'} = 1; } else { delete $assigned_tax{'2311'}; }
-      }
-
       $newform->{taxaccounts} = $taxlist;
       for (split / /, $taxlist) { $newform->{"tax_$_"} = $assigned_tax{$_} ? 1 : 0; }
 
@@ -2419,12 +2411,7 @@ sub customers_for_export {
                           SELECT 1 FROM customertax ctx
                           JOIN chart ch ON (ch.id = ctx.chart_id)
                           WHERE ctx.customer_id = c.id AND ch.accno = '2310'
-                        ) THEN 1 ELSE 0 END AS ppn_11,
-                        CASE WHEN EXISTS (
-                          SELECT 1 FROM customertax ctx
-                          JOIN chart ch ON (ch.id = ctx.chart_id)
-                          WHERE ctx.customer_id = c.id AND ch.accno = '2311'
-                        ) THEN 1 ELSE 0 END AS bhp_uso
+                        ) THEN 1 ELSE 0 END AS ppn_11
                    FROM customer c
                    LEFT JOIN (
                      SELECT DISTINCT ON (trans_id) *

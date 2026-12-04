@@ -1336,11 +1336,6 @@ sub xrefhdr {
       'ppn'                => 'ppn_11',
       'ppn_11%'            => 'ppn_11',
       'ppn11'              => 'ppn_11',
-      'bhp_uso'            => 'bhp_uso',
-      'bhp uso'            => 'bhp_uso',
-      'bhp'                => 'bhp_uso',
-      'bhp_uso_1.75%'      => 'bhp_uso',
-      'uso'                => 'bhp_uso',
       'lat'                => 'latitude',
       'lng'                => 'longitude',
       'long'               => 'longitude',
@@ -1846,7 +1841,6 @@ sub im_vc {
   $column_data{latitude} = $locale->text('Latitude');
   $column_data{longitude} = $locale->text('Longitude');
   $column_data{ppn_11} = $locale->text('PPN 11%');
-  $column_data{bhp_uso} = $locale->text('BHP USO (1.75%)');
   $column_data{billing_type} = $locale->text('Jenis Pembayaran');
   $column_data{ktp} = $locale->text('No. KTP');
   $column_data{odp_location} = $locale->text('Lokasi ODP');
@@ -3231,7 +3225,6 @@ sub export_customer_form {
     [terms            => 'Terms Net'],
     [taxincluded      => 'Tax Included'],
     [ppn_11           => 'PPN 11%'],
-    [bhp_uso          => 'BHP USO (1.75%)'],
     [language_code    => 'Language'],
     [pricegroup       => 'Price Group'],
     [startdate        => 'Startdate'],

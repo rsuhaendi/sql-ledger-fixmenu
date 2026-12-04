@@ -416,10 +416,10 @@ sub report {
              . '<input type=hidden name=submitted value="1">';
 
   # Header tabel mengikuti kolom yang dicentang.
-  my $headers = qq{<th class=listheading width=1%><input type=checkbox onclick="var c=this.form.querySelectorAll('input.selgen');for(var i=0;i<c.length;i++){c[i].checked=this.checked}"></th>};
+  my $headers = qq{<th class=listheading width=1% align=center style="background-color:white;color:black;text-align:center"><input type=checkbox onclick="var c=this.form.querySelectorAll('input.selgen');for(var i=0;i<c.length;i++){c[i].checked=this.checked}"></th>};
   for my $c (@selected) {
     my $a = $column_align{$c} || 'left';
-    $headers .= qq{<th class=listheading align=$a>}.htmlescape($column_label{$c}).qq{</th>};
+    $headers .= qq{<th class=listheading align=center style="background-color:white;color:black;text-align:center">}.htmlescape($column_label{$c}).qq{</th>};
   }
 
   # Baris data.
@@ -555,7 +555,7 @@ $hidden
               </tr>
               <tr>
                 <th align=right nowrap>Invoice Number</th>
-                <td><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"></td>
+                <td><input name=invnumber size=20 value="|.htmlescape($form->{invnumber}).qq|"> <input type=hidden name=action value=continue><input class=submit type=submit name=action value="Continue"></td>
               </tr>
             </table>
           </td>
@@ -577,11 +577,8 @@ $hidden
       </table>
     </td>
   </tr>
-  <tr><td><hr size=3 noshade></td></tr>
 </table>
 
-<input type=hidden name=action value=continue>
-<input class=submit type=submit name=action value="Continue">
 </form>
 |;
 
@@ -611,14 +608,18 @@ $hidden
   }
 
   print qq|
-<p style="margin:4pt 0">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
+<p style="margin:4pt 0;color:white">Filter <b>From</b> dan <b>To</b> defaultnya hari ini, sama dengan batas yang dipakai cron. Kosongkan <b>From</b> untuk melihat semua siklus sampai <b>To</b>, atau kosongkan keduanya untuk melihat semua siklus. Filter <b>Status ISP</b> defaultnya <b>Aktif</b> (sesuai cron); pilih <b>Semua</b> untuk ikut melihat customer <b>Suspend</b>. Kolom <b>Status ISP</b> bisa dicentang di <i>Include in Report</i>. Tidak ada batas jumlah baris: semua hasil filter ditampilkan.</p>
 
 <form method=post name="genform" action="$form->{script}">
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=action value=generate>
 $filter_hidden
-<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
+<table width=100%>
+  <tr>
+    <th class=listtop colspan=$colspan style="background-color:#336666;color:white">Antrean Tagih ISP</th>
+  </tr>
+  <tr height="5"></tr>
   <tr class=listheading>
     $headers
   </tr>

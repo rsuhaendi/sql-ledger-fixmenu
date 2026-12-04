@@ -1726,6 +1726,7 @@ sub tax_report {
   # build WHERE
   my $where = "a.approved = '1'";
   my $cashwhere = "";
+  my $extrawhere = "";
   
   my %defaults = $form->get_defaults($dbh, \@{['precision', 'company']});
   for (keys %defaults) { $form->{$_} = $defaults{$_} }
@@ -1735,6 +1736,20 @@ sub tax_report {
                  AND a.department_id = $department_id
 		|;
   }
+
+  if ($form->{open} xor $form->{closed}) {
+    if ($form->{open}) {
+      $extrawhere .= " AND a.amount <> a.paid";
+    } else {
+      $extrawhere .= " AND a.amount = a.paid";
+    }
+  }
+
+  if ($form->{reportcode} && $form->{reportcode} eq 'tax_collected_marked') {
+    $extrawhere .= " AND EXISTS (SELECT 1 FROM customertax ctx WHERE ctx.customer_id = a.customer_id AND ctx.chart_id = ch.id)";
+  }
+
+  $where .= $extrawhere;
   
   my $query;
   my $sth;
@@ -1868,7 +1883,7 @@ sub tax_report {
               JOIN chart ch ON (ch.id = ac.chart_id)
               JOIN $vc n ON (n.id = a.${vc}_id)
               JOIN address ad ON (ad.trans_id = n.id)
-              WHERE a.datepaid >= '$form->{fromdate}'
+              WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
               $accno
               $cashwhere
               GROUP BY a.id, a.invoice, $transdate, a.invnumber, n.name,
@@ -1940,7 +1955,7 @@ sub tax_report {
               JOIN chart ch ON (ch.id = ac.chart_id)
               JOIN $vc n ON (n.id = a.${vc}_id)
               JOIN address ad ON (ad.trans_id = n.id)
-              WHERE a.datepaid >= '$form->{fromdate}'
+              WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
               $accno
               AND a.invoice = '0'
               AND NOT (ch.link LIKE '%_paid' OR ch.link = '$ARAP')
@@ -1964,7 +1979,7 @@ sub tax_report {
               JOIN ${vc}tax t ON (t.${vc}_id = n.id AND t.chart_id = ch.id)
               JOIN invoice i ON (i.trans_id = a.id)
               JOIN partstax pt ON (pt.parts_id = i.parts_id AND pt.chart_id = ch.id)
-              WHERE a.datepaid >= '$form->{fromdate}'
+              WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
               $accno
               AND a.invoice = '1'
               AND i.parts_id IN (SELECT parts_id FROM partstax)
@@ -2006,7 +2021,7 @@ sub tax_report {
                   JOIN $form->{db} a ON (a.id = ac.trans_id)
                   JOIN $vc n ON (n.id = a.${vc}_id)
                   JOIN address ad ON (ad.trans_id = n.id)
-                  WHERE a.datepaid >= '$form->{fromdate}'
+                  WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
                   AND a.netamount = a.amount
                   $cashwhere
                   |;
@@ -2067,7 +2082,7 @@ sub tax_report {
                   JOIN $vc n ON (n.id = a.${vc}_id)
                   JOIN address ad ON (ad.trans_id = n.id)
                   JOIN chart ch ON (ch.id = ac.chart_id)
-                  WHERE a.datepaid >= '$form->{fromdate}'
+                  WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
                   AND a.invoice = '0'
                   AND a.netamount = a.amount
                   AND NOT (ch.link LIKE '%_paid' OR ch.link = '$ARAP')
@@ -2085,7 +2100,7 @@ sub tax_report {
                   JOIN $form->{db} a ON (a.id = ac.trans_id)
                   JOIN $vc n ON (n.id = a.${vc}_id)
                   JOIN address ad ON (ad.trans_id = n.id)
-                  WHERE a.datepaid >= '$form->{fromdate}'
+                  WHERE a.datepaid >= '$form->{fromdate}'$extrawhere
                   AND a.invoice = '1'
                   AND a.amount = a.netamount
                   $cashwhere
@@ -2109,6 +2124,12 @@ sub tax_report {
     $ref->{netamount} = $form->round_amount($ref->{netamount}, $form->{precision});
     $ref->{tax} = $form->round_amount($ref->{tax}, $form->{precision});
     $ref->{total} = $ref->{netamount} + $ref->{tax};
+    if ($form->{reportcode} eq 'tax_collected_marked') {
+      my $ppn = $form->round_amount($ref->{netamount} * 0.11, $form->{precision});
+      my $bhp = $form->round_amount($ref->{netamount} * 0.0175, $form->{precision});
+      $ref->{bhpuso_projection} = $bhp;
+      $ref->{taxprojection} = $form->round_amount($ppn + $bhp, $form->{precision});
+    }
 
     map { $ref->{address} .= "$ref->{$_} " if $ref->{$_} } qw(address1 address2 city zipcode);
     chomp $ref->{address};

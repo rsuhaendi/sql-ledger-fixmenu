@@ -324,12 +324,15 @@ sub view {
     { accno => '1015', label => 'Kas Rupiah' },
   );
   my @bal_rows;
+  my $saldo_1010 = 0;
   for my $a (sort { $a->{accno} <=> $b->{accno} } @VIEW_ACCOUNTS) {
     my $b = period_balance($dbh, $a->{accno}, $r->{rdnum}) || {};
     my $awal = $b->{saldo_awal} || 0;
     my $masuk = $b->{pemasukan} || 0;
     my $keluar = $b->{pengeluaran} || 0;
-    push @bal_rows, { label => $a->{label}, awal => $awal, masuk => $masuk, keluar => $keluar, akhir => $awal + $masuk - $keluar };
+    my $akhir = $awal + $masuk - $keluar;
+    push @bal_rows, { accno => $a->{accno}, label => $a->{label}, awal => $awal, masuk => $masuk, keluar => $keluar, akhir => $akhir };
+    $saldo_1010 = $akhir if $a->{accno} eq '1010';
   }
 
   my ($tot_awal, $tot_masuk, $tot_keluar, $tot_akhir) = (0, 0, 0, 0);
@@ -337,6 +340,35 @@ sub view {
     $tot_awal += $br->{awal}; $tot_masuk += $br->{masuk};
     $tot_keluar += $br->{keluar}; $tot_akhir += $br->{akhir};
   }
+
+  # Proyeksi BHP/USO+PPN dari customer yang ditandai PPN (invoice sudah dibayar, periode ini)
+  my $proj_period_start_sql = sql_date(period_start($r->{rdnum}));
+  my $proj_period_end_sql   = sql_date(period_end($r->{rdnum}));
+  my ($proj_base_1010, $proj_cust_total, $proj_cust_aktif, $proj_cust_suspend) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount), 0),
+           COUNT(DISTINCT c.id),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') != 'Suspend' AND c.enddate IS NULL),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') = 'Suspend' OR c.enddate IS NOT NULL)
+    FROM ar a
+    JOIN customer c ON c.id = a.customer_id
+    WHERE a.approved = '1'
+      AND a.amount = a.paid
+      AND a.transdate >= date '$proj_period_start_sql'
+      AND a.transdate <= date '$proj_period_end_sql'
+      AND EXISTS (
+        SELECT 1 FROM customertax ct
+        JOIN chart ch ON ch.id = ct.chart_id
+        WHERE ct.customer_id = c.id AND ch.accno = '2310'
+      )|);
+  $proj_base_1010 ||= 0;
+  $proj_cust_total ||= 0;
+  $proj_cust_aktif ||= 0;
+  $proj_cust_suspend ||= 0;
+  my $proj_cust_label = $proj_cust_total . ' customers, ' . $proj_cust_aktif . ' aktif, ' . $proj_cust_suspend . ' suspend';
+  my $proj_dpp_1010   = $proj_base_1010 / 1.11;
+  my $proj_ppn_1010   = $proj_dpp_1010 * 0.11;
+  my $proj_bhp_1010   = $proj_dpp_1010 * 0.0175;
+  my $proj_total_1010 = $proj_ppn_1010 + $proj_bhp_1010;
 
   # Outstanding AR & AP
   my $outstanding_ar = $dbh->selectrow_array(qq|
@@ -598,6 +630,16 @@ $base_hidden
     </table>
   </td>
   <td width=40% style="padding-left:16px">
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+      <colgroup><col><col style="width:33%"></colgroup>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
+      <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
+      <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
+      <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
+      <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
+      <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
+      <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
+    </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>
       <tr><td colspan=2><b>Status :</b> <b><span id=status_view style="color:$status_color">|.htmlescape($status_live).qq|</span></b> &nbsp;(<b><span id=selisih_view style="color:#c00">$init_diff</span></b>)</td></tr>

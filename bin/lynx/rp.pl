@@ -54,6 +54,7 @@ use SL::CP;
 # $locale->text('AR Aging')
 # $locale->text('AP Aging')
 # $locale->text('Tax collected')
+# $locale->text('Tax collected (marked customer)')
 # $locale->text('Tax paid')
 # $locale->text('Receipts')
 # $locale->text('Payments')
@@ -71,6 +72,7 @@ sub report {
              ar_aging		=> { title => 'AR Aging', vc => 'customer' },
              ap_aging		=> { title => 'AP Aging', vc => 'vendor' },
              tax_collected	=> { title => 'Tax collected', vc => 'customer' },
+             tax_collected_marked => { title => 'Tax collected (marked customer)', vc => 'customer' },
              tax_paid		=> { title => 'Tax paid' },
              nontaxable_sales	=> { title => 'Non-taxable Sales', vc => 'customer' },
              nontaxable_purchases => { title => 'Non-taxable Purchases' },
@@ -333,6 +335,7 @@ sub report {
     $form->{sort} ||= "transdate";
 
     for (qw(invnumber transdate description name address taxnumber netamount tax total)) { $form->{"l_$_"} = 1 }
+    $form->{"l_taxprojection"} = 'Y' if $form->{reportcode} eq 'tax_collected_marked';
 
     @checked = map { "l_$_" } qw(id invnumber transdate description name netamount tax subtotal total);
     if ($form->{db} eq 'ar') {
@@ -671,12 +674,31 @@ sub report {
 
   $form->{sort} ||= "transdate";
   
-  $form->hide_form(qw(sort db));
+  $form->hide_form(qw(sort db reportcode));
   
   print qq|
 	  </td>
 	</tr>
 |;
+
+  if ($form->{reportcode} eq 'tax_collected_marked') {
+    if (!($form->{open} || $form->{closed})) { $form->{open} = 1; $form->{closed} = 1; }
+    my $open_checked = $form->{open} ? "checked" : "";
+    my $closed_checked = $form->{closed} ? "checked" : "";
+    print qq|
+	<tr>
+	  <th align=right>|.$locale->text('Status').qq|</th>
+	  <td colspan=3>
+	    <input name="open" class=checkbox type=checkbox value=Y $open_checked>&nbsp;|.$locale->text('Open').qq|
+	    <input name="closed" class=checkbox type=checkbox value=Y $closed_checked>&nbsp;|.$locale->text('Closed').qq|
+	  </td>
+	</tr>
+	<tr>
+	  <td></td>
+	  <td colspan=3><i>|.$locale->text('Only transactions for customers marked with the selected tax in customer master').qq|</i></td>
+	</tr>
+|;
+  }
 
 
   if (@{ $form->{gifi_taxaccounts} }) {
@@ -764,6 +786,8 @@ print qq|
           <td>|.$locale->text('Tax').qq|</td>
 	  <td><input name="l_total" class=checkbox type=checkbox value=Y checked></td>
           <td>|.$locale->text('Total').qq|</td>
+          <td><input name="l_taxprojection" class=checkbox type=checkbox value=Y checked></td>
+          <td>|.$locale->text('Proyeksi PPN+BHP USO').qq|</td>
 	
 	      </tr>
 	      <tr>
@@ -3560,6 +3584,7 @@ sub generate_tax_report {
   @columns = qw(id transdate invnumber description name);
   push @columns, "$form->{vc}number";
   push @columns, qw(address country taxnumber netamount tax total);
+  push @columns, 'taxprojection' if $form->{reportcode} eq 'tax_collected_marked';
   @columns = $form->sort_columns(@columns);
 
   foreach $item (@columns) {
@@ -3609,6 +3634,7 @@ sub generate_tax_report {
   $column_data{netamount} = qq|<th class=listheading>|.$locale->text('Amount').qq|</th>|;
   $column_data{tax} = qq|<th class=listheading>|.$locale->text('Tax').qq|</th>|;
   $column_data{total} = qq|<th class=listheading>|.$locale->text('Total').qq|</th>|;
+  $column_data{taxprojection} = qq|<th class=listheading>|.$locale->text('Proyeksi PPN+BHP USO').qq|</th>|;
   
   $column_data{name} = qq|<th><a class=listheading href=$href&sort=name>$name</th>|;
   $column_data{"$form->{vc}number"} = qq|<th><a class=listheading href=$href&sort=$form->{vc}number>$vcnumber</th>|;
@@ -3688,7 +3714,11 @@ sub generate_tax_report {
       $amount{$_}{total} += $ref->{total};
     }
 
-    for (qw(netamount tax total)) { $ref->{$_} = $form->format_amount(\%myconfig, $ref->{$_}, $form->{precision}, "&nbsp;"); }
+    for (qw(total subtotal acctotal)) {
+      $amount{$_}{taxprojection} += ($ref->{taxprojection} || 0);
+    }
+
+    for (qw(netamount tax total taxprojection)) { $ref->{$_} = $form->format_amount(\%myconfig, $ref->{$_}, $form->{precision}, "&nbsp;"); }
     
     $column_data{id} = qq|<td>$ref->{id}</td>|;
     $column_data{invnumber} = qq|<td><a href=$module?path=$form->{path}&action=edit&id=$ref->{id}&login=$form->{login}&callback=$callback>$ref->{invnumber}</a></td>|;
@@ -3699,7 +3729,7 @@ sub generate_tax_report {
     $column_data{"$form->{vc}number"} = qq|<td>$ref->{"$form->{vc}number"}</td>|;
     $column_data{name} = qq|<td><a href=ct.pl?path=$form->{path}&login=$form->{login}&action=edit&id=$ref->{vc_id}&db=$form->{vc}&callback=$callback>$ref->{name}</a></td>|;
     
-    for (qw(netamount tax total)) { $column_data{$_} = qq|<td align=right>$ref->{$_}</td>| }
+    for (qw(netamount tax total taxprojection)) { $column_data{$_} = qq|<td align=right>$ref->{$_}</td>| }
 
     $i++; $i %= 2;
     print qq|
@@ -3730,10 +3760,12 @@ sub generate_tax_report {
   $amount{total}{netamount} = $form->format_amount(\%myconfig, $amount{total}{netamount}, $form->{precision}, "&nbsp;");
   $amount{total}{tax} = $form->format_amount(\%myconfig, $amount{total}{tax}, $form->{precision}, "&nbsp;");
   $amount{total}{total} = $form->format_amount(\%myconfig, $amount{total}{total}, $form->{precision}, "&nbsp;");
+  $amount{total}{taxprojection} = $form->format_amount(\%myconfig, $amount{total}{taxprojection}, $form->{precision}, "&nbsp;");
   
   $column_data{netamount} = qq|<th class=listtotal align=right>$amount{total}{netamount}</th>|;
   $column_data{tax} = qq|<th class=listtotal align=right>$amount{total}{tax}</th>|;
   $column_data{total} = qq|<th class=listtotal align=right>$amount{total}{total}</th>|;
+  $column_data{taxprojection} = qq|<th class=listtotal align=right>$amount{total}{taxprojection}</th>|;
  
   for (@column_index) { print "$column_data{$_}\n" }
  
@@ -3791,14 +3823,17 @@ sub subtotal {
   $amount{$_}{netamount} = $form->format_amount(\%myconfig, $amount{$_}{netamount}, $form->{precision}, "&nbsp;");
   $amount{$_}{tax} = $form->format_amount(\%myconfig, $amount{$_}{tax}, $form->{precision}, "&nbsp;");
   $amount{$_}{total} = $form->format_amount(\%myconfig, $amount{$_}{total}, $form->{precision}, "&nbsp;");
+  $amount{$_}{taxprojection} = $form->format_amount(\%myconfig, $amount{$_}{taxprojection}, $form->{precision}, "&nbsp;");
 
   $column_data{netamount} = "<th class=listsubtotal align=right>$amount{$_}{netamount}</th>";
   $column_data{tax} = "<th class=listsubtotal align=right>$amount{$_}{tax}</th>";
   $column_data{total} = "<th class=listsubtotal align=right>$amount{$_}{total}</th>";
+  $column_data{taxprojection} = "<th class=listsubtotal align=right>$amount{$_}{taxprojection}</th>";
 
   $amount{$_}{netamount} = 0;
   $amount{$_}{tax} = 0;
   $amount{$_}{total} = 0;
+  $amount{$_}{taxprojection} = 0;
   
   print qq|
 	<tr class=listsubtotal>

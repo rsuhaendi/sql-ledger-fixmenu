@@ -19,6 +19,7 @@ ALTER TABLE customer ADD COLUMN IF NOT EXISTS bandwidth varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS registration_fee varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS monthly_fee varchar(32);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
+ALTER TABLE vendor ADD COLUMN IF NOT EXISTS billing_type varchar(16);
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
 UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
 -- Awal siklus tagih setelah reaktivasi dari Suspend.

@@ -447,6 +447,7 @@ CREATE TABLE vendor (
   vendornumber varchar(32),
   cc text,
   bcc text,
+  billing_type varchar(16),
   gifi_accno varchar(30),
   business_id int,
   taxnumber varchar(32),

@@ -593,6 +593,10 @@ sub save {
 	      gifi_accno = '$form->{gifi_accno}',| if $form->{db} eq 'vendor';
 
   my $network_fields = '';
+  if ($form->{db} eq 'vendor') {
+    # Vendor juga memakai pilihan Prabayar/Pascabayar pada form.
+    $network_fields = "              billing_type = ".$dbh->quote($form->{billing_type}).qq|,\n|;
+  }
   if ($form->{db} eq 'customer') {
     # Normalize latitude/longitude: accept degree symbol, comma decimal, spaces
     for my $coord (qw(latitude longitude)) {

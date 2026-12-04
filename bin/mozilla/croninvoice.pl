@@ -2,7 +2,7 @@
 #=====================================================================
 # SQL-Ledger - Status Cron (Antrean Invoice ISP)
 #
-# Menu: AR -> Reports -> Status Cron
+# Menu: AR -> Status Cron
 #
 # Menampilkan siklus tagihan yang akan/ sudah dibuat oleh
 # bin/generate-invoice-cron.pl. Gaya filter mengikuti halaman

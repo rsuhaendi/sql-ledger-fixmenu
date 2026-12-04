@@ -483,8 +483,7 @@ sub _fmt_date {
   my ($form, $myconfig, $date) = @_;
   return '' unless $date;
 
-  my $iso = $date;
-  $iso =~ s/\D//g;
+  my $iso = $form->datetonum($myconfig, $date);
   return $iso =~ /^\d{8}$/
     ? $form->format_date($myconfig->{dateformat}, $iso) : $date;
 }
@@ -633,18 +632,14 @@ sub ap_aging {
   my %sel_curr = map { $_ => 1 } split /:/, ($form->{currencies} || $curr);
   return unless $sel_curr{$curr};
 
-  my $to = $form->{todate};
-  $to =~ s/\D//g;
-  $to = substr($to, 0, 8);
+  my $to = $form->datetonum($myconfig, $form->{todate});
 
   my @add;
   while (my $p = $sth->fetchrow_hashref(NAME_lc)) {
     my $due = ($p->{net} || 0) - ($p->{paid} || 0);
     next unless $due > 0.005;
 
-    my $dt = $p->{transdate};
-    $dt =~ s/\D//g;
-    $dt = substr($dt, 0, 8);
+    my $dt = $form->datetonum($myconfig, $p->{transdate});
     next unless $dt && $to;
 
     my $days = _days_between($dt, $to);

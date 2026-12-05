@@ -1290,6 +1290,15 @@ sub import_vc {
         $newform->{typeofcontact} ||= 'person';
       }
 
+      # Jika import hanya punya First/Last Name, isi Name/Contact otomatis.
+      if ($newform->{db} eq 'customer'
+          && ($newform->{firstname} || $newform->{lastname})
+          && !$newform->{name}) {
+        my $fullname = join(' ', grep { defined $_ && $_ ne '' } ($newform->{firstname}, $newform->{lastname}));
+        $newform->{name} = $fullname if $fullname ne '';
+        $newform->{contact} = $fullname if (!$newform->{contact} && $fullname ne '');
+      }
+
       if ($newform->{db} eq 'customer' && $newform->{site}) {
         my $site = $newform->{site};
         $site =~ s/^\s+//;

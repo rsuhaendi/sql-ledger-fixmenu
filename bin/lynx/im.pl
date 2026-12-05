@@ -3179,7 +3179,7 @@ sub export_customer_form {
   my @checked = qw(tabdelimited includeheader stringsquoted);
   my @input = qw(dateformat delimiter decimalpoint);
 
-  for (qw(customernumber name typeofcontact firstname lastname phone email
+  for (qw(customernumber firstname lastname typeofcontact phone email
           city taxincluded terms billing_type employee employeenumber site registrationdate startdate bandwidth monthly_fee
           isp_status)) {
     $form->{"l_$_"} = "checked";

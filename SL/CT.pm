@@ -184,6 +184,7 @@ sub create_links {
   } else {
 
     $form->{startdate} = $form->current_date($myconfig);
+    $form->{registrationdate} = $form->current_date($myconfig) if $form->{db} eq 'customer';
 
   }
 
@@ -373,6 +374,27 @@ sub save {
   # Saat import, error ini ditangkap per baris sehingga baris tersebut dilewati.
   if ($form->{db} eq 'customer' && (! defined $form->{startdate} || $form->{startdate} !~ /\S/)) {
     $form->error('Startdate wajib diisi untuk customer.');
+  }
+  # Tanggal registrasi: pertama kali diisi dari startdate dan tidak boleh hilang.
+  my $old_startdate = undef;
+  my $startdate_changed = 0;
+  if ($form->{db} eq 'customer') {
+    if ($form->{id} * 1) {
+      my ($existing_reg, $existing_start) = $dbh->selectrow_array(
+        qq|SELECT registrationdate, startdate FROM customer WHERE id = ?|, undef, $form->{id} * 1);
+      $old_startdate = $existing_start;
+      if (! defined $form->{registrationdate} || $form->{registrationdate} !~ /\S/) {
+        $form->{registrationdate} = $existing_reg || $form->{startdate};
+      }
+      my $new_start = $form->{startdate} || '';
+      my $old_start = $existing_start || '';
+      $startdate_changed = 1 if ($new_start ne $old_start);
+    } else {
+      if (! defined $form->{registrationdate} || $form->{registrationdate} !~ /\S/) {
+        $form->{registrationdate} = $form->{startdate};
+      }
+      $startdate_changed = 1 if ($form->{startdate});
+    }
   }
 
   for (qw(id terms discountterms taxincluded addressid contactid remittancevoucher)) { $form->{$_} *= 1 }
@@ -691,6 +713,7 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
 	      pricegroup_id = $rec{pricegroup_id},
 	      curr = '$form->{curr}',
 	      startdate = |.$form->dbquote($form->{startdate}, SQL_DATE).qq|,
+	      |.($form->{db} eq 'customer' ? "registrationdate = ".$form->dbquote($form->{registrationdate}, SQL_DATE).qq|,| : '').qq|
 	      enddate = |.$form->dbquote($form->{enddate}, SQL_DATE).qq|,
 	      arap_accno_id = (SELECT id FROM chart WHERE accno = '$rec{arap_accno}'),
 	      payment_accno_id = (SELECT id FROM chart WHERE accno = '$rec{payment_accno}'),
@@ -795,6 +818,19 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
                 |.$dbh->quote($form->{login} // '').qq|)|;
       $dbh->do($query_pkg) || $form->dberror($query_pkg);
     }
+  }
+
+  # Catat riwayat perubahan startdate customer.
+  if ($startdate_changed && $form->{db} eq 'customer' && $form->{id}) {
+    my $query_sd = qq|
+      INSERT INTO customer_startdate_history
+              (customer_id, old_startdate, new_startdate, changed_at, login)
+      VALUES ($form->{id},
+              |.$form->dbquote($old_startdate, SQL_DATE).qq|,
+              |.$form->dbquote($form->{startdate}, SQL_DATE).qq|,
+              now(),
+              |.$dbh->quote($form->{login} // '').qq|)|;
+    $dbh->do($query_sd) || $form->dberror($query_sd);
   }
 
   my $rc = $dbh->commit;

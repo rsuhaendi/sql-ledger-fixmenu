@@ -1231,7 +1231,7 @@ sub import_vc {
       }
 
       # Normalize dates from CSV (ISO, configured format, or common fallbacks)
-      for my $df (qw(startdate enddate)) {
+      for my $df (qw(registrationdate startdate enddate)) {
         next unless $imported{$df} && defined $newform->{$df} && $newform->{$df} ne '';
         $newform->{$df} = normalize_import_date($myconfig, $newform->{$df});
       }

@@ -1836,6 +1836,7 @@ sub im_vc {
   $column_data{language_code} = $locale->text('Language');
   $column_data{pricegroup} = $locale->text('Pricegroup');
   $column_data{curr} = $locale->text('Currency');
+  $column_data{registrationdate} = $locale->text('Tanggal Registrasi');
   $column_data{startdate} = $locale->text('Startdate');
   $column_data{enddate} = $locale->text('Enddate');
   $column_data{latitude} = $locale->text('Latitude');
@@ -1930,7 +1931,7 @@ sub im_vc {
 
   # Normalize preview for dates/coords so user sees what will be imported
   for $i (1 .. $form->{rowcount}) {
-    for my $df (qw(startdate enddate)) {
+    for my $df (qw(registrationdate startdate enddate)) {
       my $d = $form->{"${df}_$i"};
       next unless defined $d && $d ne '';
       my $iso = IM::normalize_import_date(\%myconfig, $d);
@@ -3182,7 +3183,7 @@ sub export_customer_form {
 
   for (qw(customernumber name typeofcontact firstname lastname phone email
           city taxincluded terms billing_type employee employeenumber site package_partnumber
-          startdate bandwidth monthly_fee isp_status)) {
+          registrationdate startdate bandwidth monthly_fee isp_status)) {
     $form->{"l_$_"} = "checked";
   }
 
@@ -3229,6 +3230,7 @@ sub export_customer_form {
     [ppn_11           => 'PPN 11%'],
     [language_code    => 'Language'],
     [pricegroup       => 'Price Group'],
+    [registrationdate  => 'Tanggal Registrasi'],
     [startdate        => 'Startdate'],
     [enddate          => 'Enddate'],
     [dateprepared     => 'Date Prepared'],

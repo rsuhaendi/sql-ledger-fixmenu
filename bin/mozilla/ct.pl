@@ -2536,11 +2536,20 @@ sub form_header {
   <tr>
     <td>
       <table>
-	<tr>
+	|.($form->{db} eq 'customer' ? qq|<tr>
 	  $currency
-	  <th align=right$startdateclass>|.$locale->text('Startdate').($form->{db} eq 'customer' ? ' <font color=red>*</font>' : '').qq|</th>
-	  <td nowrap><input name=startdate size=11 class=date title="$myconfig{dateformat}" value=$form->{startdate}>|.&js_calendar("main", "startdate").qq|</td>
+	  <th align=right>|.$locale->text('Tanggal Registrasi').qq|</th>
+	  <td nowrap><input name=registrationdate size=11 class=date title="$myconfig{dateformat}" value="$form->{registrationdate}">|.&js_calendar("main", "registrationdate").qq|</td>
 	</tr>
+	<tr>
+	  <td></td><td></td>
+	  <th align=right$startdateclass>|.$locale->text('Tagihan Cron').qq| <font color=red>*</font></th>
+	  <td nowrap><input name=startdate size=11 class=date title="$myconfig{dateformat}" value=$form->{startdate}>|.&js_calendar("main", "startdate").qq|</td>
+	</tr>| : qq|<tr>
+	  $currency
+	  <th align=right>|.$locale->text('Startdate').qq|</th>
+	  <td nowrap><input name=startdate size=11 class=date title="$myconfig{dateformat}" value=$form->{startdate}>|.&js_calendar("main", "startdate").qq|</td>
+	</tr>|).qq|
 	<tr>
 	  $pricegroup
 	  <th align=right>|.$locale->text('Enddate').qq|</th>

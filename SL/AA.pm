@@ -827,7 +827,8 @@ sub transactions {
                     OR c.link = '')|;
     $paid .= qq|
                AND ac.transdate <= '$form->{transdateto}'| if $form->{transdateto};
-    $form->{summary} = 1 unless $form->{l_memo};
+    $form->{summary} = 1;
+    $form->{l_memo} = "";
   }
 
   my $taxfld = qq|SELECT sum(ac.amount)

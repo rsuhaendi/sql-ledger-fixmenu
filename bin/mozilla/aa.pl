@@ -1530,10 +1530,13 @@ sub delete {
 sub yes {
 
   if (AA->delete_transaction(\%myconfig, \%$form)) {
-    $form->redirect($locale->text('Transaction deleted!'));
-  } else {
-    $form->error($locale->text('Cannot delete transaction!'));
+    my $msg = $locale->text('Deleted') . ':';
+    $msg .= "\n$form->{invnumber}" if $form->{invnumber};
+    $form->info($msg);
+    return;
   }
+
+  $form->error($locale->text('Cannot delete transaction!'));
 
 }
 
@@ -2594,7 +2597,20 @@ sub yes__delete_transactions {
 
   $SIG{INT} = 'IGNORE';
 
-  $form->redirect if AA->delete_transactions(\%myconfig, \%$form, $spool);
+  my @nums;
+  for (1 .. $form->{rowcount}) {
+    if ($form->{"id_$_"}) {
+      push @nums, $form->{"reference_$_"} if $form->{"reference_$_"};
+    }
+  }
+  my $nums = join ', ', @nums;
+
+  if (AA->delete_transactions(\%myconfig, \%$form, $spool)) {
+    my $msg = $locale->text('Deleted') . ':';
+    $msg .= "\n" . join("\n", @nums) if @nums;
+    $form->info($msg);
+    return;
+  }
 
   $form->error($locale->text('Unable to delete:')." $form->{notdeleted}");
 

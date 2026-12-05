@@ -370,6 +370,17 @@ sub view {
   my $proj_bhp_1010   = $proj_dpp_1010 * 0.0175;
   my $proj_total_1010 = $proj_ppn_1010 + $proj_bhp_1010;
 
+  # Pembayaran di luar periode (setelah periode aktif)
+  my ($paid_outside_count, $paid_outside_amount) = $dbh->selectrow_array(qq|
+    SELECT COUNT(*), COALESCE(SUM(a.amount), 0)
+    FROM ar a
+    WHERE a.approved = '1'
+      AND a.amount = a.paid
+      AND a.transdate > date '$proj_period_end_sql'
+  |);
+  $paid_outside_count ||= 0;
+  $paid_outside_amount ||= 0;
+
   # Outstanding AR & AP
   my $outstanding_ar = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.amount - a.paid), 0)
@@ -404,7 +415,7 @@ sub view {
   my $cs_active = $cs_total - $cs_susp;
   $dbh->disconnect;
 
-  my $balancing  = $tot_akhir - $outstanding_ap;
+  my $balancing  = $tot_akhir - $outstanding_ap - $proj_total_1010 - $paid_outside_amount;
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
@@ -501,7 +512,7 @@ sub view {
     JOIN chart ch ON (ch.id = ac.chart_id)
     WHERE ac.approved = '1'
     ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
-    LIMIT 10|, { Slice => {} });
+    LIMIT 14|, { Slice => {} });
   my %mopp;
   my @mids = map { $_->{trans_id} } @$mrows;
   if (@mids) {
@@ -628,6 +639,11 @@ $base_hidden
       <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
       <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
       <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
+    </table>
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+      <colgroup><col><col style="width:33%"></colgroup>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Pembayaran di Luar Periode</th></tr>
+      <tr><td></td><td align=right><b>|.$fmt->($paid_outside_amount).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

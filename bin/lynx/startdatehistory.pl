@@ -170,7 +170,7 @@ $hidden
   print qq|
 <p style="margin:4pt 0">Riwayat mencatat setiap perubahan tanggal <b>Tagihan Cron</b> (startdate) customer.</p>
 
-<table width=100% border=0 cellpadding=2>
+<table width=100% border=0 cellpadding=2 style="table-layout:fixed">
   <tr class=listheading>
     <th class=listheading align=left>Waktu</th>
     <th class=listheading align=left>Customer Number</th>
@@ -181,7 +181,7 @@ $hidden
     <th class=listheading align=left>Tanggal Registrasi</th>
     <th class=listheading align=left>Tagihan Cron Lama</th>
     <th class=listheading align=left>Tagihan Cron Baru</th>
-    <th class=listheading align=left>User</th>
+    <th class=listheading align=left>Petugas</th>
   </tr>
 $rows_html
 </table>

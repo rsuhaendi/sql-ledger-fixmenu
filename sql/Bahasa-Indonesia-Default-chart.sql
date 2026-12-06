@@ -28,6 +28,7 @@ insert into chart (accno,description,charttype,gifi_accno,category,link) values 
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2260','Hutang Asuransi Karyawan','A','','L','');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2280','Hutang Pajak Gaji','A','','L','');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2290','Hutang Komisi','A','','L','');
+insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2291','Account Payable - Gaji Karyawan','A','','L','AP_amount');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2310','PPn (11%)','A','','L','AR_tax:AP_tax:IC_taxpart:IC_taxservice');
 --insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2320','VAT (14%)','A','','L','AR_tax:AP_tax:IC_taxpart:IC_taxservice');
 --insert into chart (accno,description,charttype,gifi_accno,category,link) values ('2330','VAT (30%)','A','','L','AR_tax:AP_tax:IC_taxpart:IC_taxservice');
@@ -55,6 +56,7 @@ insert into chart (accno,description,charttype,gifi_accno,category,link) values 
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5012','Bensin Teknisi','A','','E','AP_amount:IC_expense:IC_cogs');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5013','Prive','A','','E','AP_amount:IC_expense:IC_cogs');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5014','Biaya Koneksi','A','','E','AP_amount:IC_expense:IC_cogs');
+insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5015','Biaya Gaji Karyawan','A','','E','AP_amount:IC_expense:IC_cogs');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5020','COGS / General','A','','E','AP_amount:IC_cogs');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5030','COGS / Aftermarket Parts','A','','E','AP_amount:IC_cogs');
 insert into chart (accno,description,charttype,gifi_accno,category,link) values ('5100','Ongkos Kirim','A','','E','AP_amount:IC_expense');

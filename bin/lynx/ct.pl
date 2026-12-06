@@ -414,7 +414,7 @@ sub include_in_report {
   push @f, qq|<input name="l_typeofcontact" type=checkbox class=checkbox value=Y> |.$locale->text('Type');
   push @f, qq|<input name="l_name" type=checkbox class=checkbox value=Y $form->{l_name}> $vcname|;
   push @f, qq|<input name="l_$form->{db}number" type=checkbox class=checkbox value=Y> $vcnumber|;
-  push @f, qq|<input name="l_address" type=checkbox class=checkbox value=Y> |.$locale->text('Address');
+  push @f, qq|<input name="l_address" type=checkbox class=checkbox value=Y $form->{l_address}> |.$locale->text('Address');
   push @f, qq|<input name="l_salutation" type=checkbox class=checkbox value=Y $form->{l_salutation}> |.$locale->text('Salutation');
   push @f, qq|<input name="l_contact" type=checkbox class=checkbox value=Y $form->{l_contact}> |.$locale->text('Contact');
   push @f, qq|<input name="l_gender" type=checkbox class=checkbox value=Y $form->{l_gender}> |.$locale->text('Gender');
@@ -581,7 +581,7 @@ sub search {
 
   $form->{title} = $locale->text('Search') unless $form->{title};
 
-  for (qw(name contact phone email)) { $form->{"l_$_"} = 'checked' }
+  for (qw(name contact phone email address)) { $form->{"l_$_"} = 'checked' }
   $form->{l_site} = 'checked' if $form->{db} eq 'customer';
   for (qw(billing_type employee bandwidth monthly_fee isp_status)) { $form->{"l_$_"} = 'checked' if $form->{db} eq 'customer' }
 

@@ -1230,7 +1230,8 @@ sub import_vc {
         $package_pth->finish;
       }
 
-      # Fallback: cocokkan paket dari bandwidth + monthly_fee (nominal)
+      # Fallback: cocokkan paket dari bandwidth + monthly_fee (nominal).
+      # Hanya jika monthly_fee diisi; kalau nominal kosong jangan auto-isi paket.
       if ($newform->{db} eq 'customer' && !$newform->{package_part_id}) {
         my $bw = defined $newform->{bandwidth} ? $newform->{bandwidth} : '';
         my $fee = defined $newform->{monthly_fee} ? $newform->{monthly_fee} : '';
@@ -1250,12 +1251,6 @@ sub import_vc {
             ($newform->{package_part_id}) = $sth->fetchrow_array;
             $sth->finish;
           }
-        } elsif ($bw ne '') {
-          my $q = qq|SELECT id FROM parts WHERE partnumber = ? ORDER BY id DESC LIMIT 1|;
-          my $sth = $dbh->prepare($q);
-          $sth->execute($bw);
-          ($newform->{package_part_id}) = $sth->fetchrow_array;
-          $sth->finish;
         }
       }
 

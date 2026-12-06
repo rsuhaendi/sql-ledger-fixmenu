@@ -1308,7 +1308,7 @@ sub list_names {
 
       if (($form->{l_isp_status} || '') eq 'Y') {
         my $st = $ref->{isp_status} || 'Aktif';
-        my $color = ($st eq 'Suspend') ? '#c00' : '#060';
+        my $color = ($st eq 'Suspend') ? '#ff0000' : '#060';
         $column_data{isp_status} = qq|<td><b style="color:$color">$st</b>&nbsp;</td>|;
       }
 

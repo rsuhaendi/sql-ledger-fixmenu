@@ -600,6 +600,7 @@ sub search {
 |;
 
   if ($form->{db} eq 'customer') {
+    my $monthly_fee_search = $form->escape($form->{search_monthly_fee} || '');
     $orphan .= qq|
         <tr>
    <th align=right nowrap>|.$locale->text('Status ISP').qq|</th>
@@ -616,6 +617,10 @@ sub search {
    <th align=right nowrap>|.$locale->text('Tax').qq|</th>
    <td><input name="ppn_yes" type=checkbox class=checkbox value=Y checked>&nbsp;PPn 10%
        &nbsp;<input name="ppn_no" type=checkbox class=checkbox value=Y checked>&nbsp;Non PPn</td>
+ </tr>
+        <tr>
+   <th align=right nowrap>|.$locale->text('Biaya Bulanan').qq|</th>
+   <td><input name=search_monthly_fee size=20 value="$monthly_fee_search"></td>
  </tr>
 |;
   }
@@ -841,12 +846,12 @@ sub list_names {
   CT->search(\%myconfig, \%$form);
   
   $href = "$form->{script}?action=list_names";
-  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter)) { $href .= "&$_=$form->{$_}" }
+  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter search_monthly_fee)) { $href .= "&$_=$form->{$_}" }
   
   $form->sort_order();
   
   $callback = "$form->{script}?action=list_names";
-  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter)) { $callback .= "&$_=$form->{$_}" }
+  for (qw(direction oldsort db ARAP path login status l_subtotal isp_status_filter search_monthly_fee)) { $callback .= "&$_=$form->{$_}" }
   
   if ($form->{db} eq 'customer') {
     $vcname = $locale->text('Customer');
@@ -1075,6 +1080,11 @@ sub list_names {
       $callback .= "&billing_pascabayar=Y";
       $href .= "&billing_pascabayar=Y";
       $option .= "\n<br>".$locale->text('Jenis Pembayaran')." : Pascabayar";
+    }
+    if ($form->{search_monthly_fee} ne '') {
+      $callback .= "&search_monthly_fee=".$form->escape($form->{search_monthly_fee},1);
+      $href .= "&search_monthly_fee=".$form->escape($form->{search_monthly_fee});
+      $option .= "\n<br>".$locale->text('Biaya Bulanan')." : $form->{search_monthly_fee}";
     }
   }
   if ($form->{transdatefrom}) {

@@ -1029,6 +1029,13 @@ sub search {
                        WHERE ctx.customer_id = c.id AND ch.accno = '2310')|;
       $where .= $ppn[0] ? " AND $exists" : " AND NOT $exists";
     }
+
+    if (defined $form->{search_monthly_fee} && $form->{search_monthly_fee} ne '') {
+      my $mf = $form->{search_monthly_fee};
+      $mf =~ s/[,\s]//g;
+      $mf =~ s/\.0+$//;
+      $where .= " AND c.monthly_fee = ".$dbh->quote($mf) if $mf ne '';
+    }
   }
   
   ($form->{transdatefrom}, $form->{transdateto}) = $form->from_to($form->{year}, $form->{month}, $form->{interval}) if $form->{year} && $form->{month};

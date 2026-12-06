@@ -74,7 +74,7 @@ sub create_links {
     $form->{typeofcontact} = $form->{all_contact}->[0]->{typeofcontact};
   }
   $form->{typeofcontact} ||= ($form->{db} eq 'customer') ? "person" : "company";
-  for (qw(email phone fax mobile salutation firstname lastname gender contacttitle ktp occupation)) { $form->{$_} = $form->{all_contact}->[0]->{$_} }
+  for (qw(email phone phone2 phone3 fax mobile salutation firstname lastname gender contacttitle ktp occupation)) { $form->{$_} = $form->{all_contact}->[0]->{$_} }
   $form->{gender} ||= 'M';
   
   if ($form->{currencies}) {
@@ -2286,8 +2286,16 @@ sub form_header {
 	    <table>
 	      $contact
 	      <tr>
-		<th align=right nowrap>|.$locale->text('Phone').qq|</th>
+		<th align=right nowrap>NoHP/WhatsApp1</th>
 		<td><input name=phone size=22 maxlength=20 value="$form->{phone}"></td>
+	      </tr>
+	      <tr>
+		<th align=right nowrap>NoHP/WhatsApp2</th>
+		<td><input name=phone2 size=22 maxlength=20 value="$form->{phone2}"></td>
+	      </tr>
+	      <tr>
+		<th align=right nowrap>NoHP/WhatsApp3</th>
+		<td><input name=phone3 size=22 maxlength=20 value="$form->{phone3}"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Fax').qq|</th>

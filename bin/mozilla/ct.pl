@@ -2493,7 +2493,7 @@ sub form_header {
 	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
 	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
 	   </select>
-	   &nbsp;<span style="font-size:14px;font-weight:bold;letter-spacing:1px;color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - - - - - - - - - S U S P E N D - - - - - - - - - - - -' : '- - - - - - - - - - - - A K T I F - - - - - - - - - - - -').qq|</span>
+	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
 	 </td>
 	      </tr>
 	      <script>

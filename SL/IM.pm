@@ -1230,6 +1230,35 @@ sub import_vc {
         $package_pth->finish;
       }
 
+      # Fallback: cocokkan paket dari bandwidth + monthly_fee (nominal)
+      if ($newform->{db} eq 'customer' && !$newform->{package_part_id}) {
+        my $bw = defined $newform->{bandwidth} ? $newform->{bandwidth} : '';
+        my $fee = defined $newform->{monthly_fee} ? $newform->{monthly_fee} : '';
+        $bw =~ s/^\s+|\s+$//g;
+        $fee =~ s/[\s,]//g;
+        $fee =~ s/\.0+$//;
+        if ($bw ne '' && $fee ne '' && $fee =~ /^-?\d+(?:\.\d+)?$/) {
+          my $combo = $bw . '-' . $fee;
+          my $q = qq|SELECT id FROM parts WHERE partnumber = ? ORDER BY id DESC LIMIT 1|;
+          my $sth = $dbh->prepare($q);
+          $sth->execute($combo);
+          ($newform->{package_part_id}) = $sth->fetchrow_array;
+          $sth->finish;
+          if (!$newform->{package_part_id}) {
+            $sth = $dbh->prepare($q);
+            $sth->execute($bw);
+            ($newform->{package_part_id}) = $sth->fetchrow_array;
+            $sth->finish;
+          }
+        } elsif ($bw ne '') {
+          my $q = qq|SELECT id FROM parts WHERE partnumber = ? ORDER BY id DESC LIMIT 1|;
+          my $sth = $dbh->prepare($q);
+          $sth->execute($bw);
+          ($newform->{package_part_id}) = $sth->fetchrow_array;
+          $sth->finish;
+        }
+      }
+
       # Normalize dates from CSV (ISO, configured format, or common fallbacks)
       for my $df (qw(registrationdate startdate enddate)) {
         next unless $imported{$df} && defined $newform->{$df} && $newform->{$df} ne '';

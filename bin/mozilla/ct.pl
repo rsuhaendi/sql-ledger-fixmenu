@@ -2231,21 +2231,8 @@ sub form_header {
   $typeofcontact{company} = "checked" if $form->{typeofcontact} eq 'company';
   $typeofcontact{person} = "checked" if $form->{typeofcontact} eq 'person';
   
-  my $status_banner = '';
-  if ($form->{db} eq 'customer') {
-    my $st = ($form->{isp_status} || '') eq 'Suspend' ? 'Suspend' : 'Aktif';
-    my $color = $st eq 'Suspend' ? '#ff0000' : '#008000';
-    my $label = $st eq 'Suspend'
-      ? '- - - - - - - - - - - - S U S P E N D - - - - - - - - - - - -'
-      : '- - - - - - - - - - - - A K T I F - - - - - - - - - - - -';
-    $status_banner = qq|
-	      <tr>
-	        <td align=center style="padding:8px 0 2px 0;"><span style="font-size:18px;font-weight:bold;letter-spacing:1px;color:$color">$label</span></td>
-	      </tr>|;
-  }
-
   $typeofcontact = qq|
-              <input type=hidden name=action value="update">$status_banner
+              <input type=hidden name=action value="update">
 	      <tr>
 	        <td align=center><b>|.$locale->text('Type').qq|</b>
 		<input name=typeofcontact type=radio value="company" $typeofcontact{company} onClick="javascript:main.submit()">|.$locale->text('Company').qq|
@@ -2506,6 +2493,7 @@ sub form_header {
 	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
 	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
 	   </select>
+	   &nbsp;<span style="font-size:14px;font-weight:bold;letter-spacing:1px;color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - - - - - - - - - S U S P E N D - - - - - - - - - - - -' : '- - - - - - - - - - - - A K T I F - - - - - - - - - - - -').qq|</span>
 	 </td>
 	      </tr>
 	      <script>

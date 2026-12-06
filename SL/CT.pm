@@ -393,7 +393,8 @@ sub save {
       if (! defined $form->{registrationdate} || $form->{registrationdate} !~ /\S/) {
         $form->{registrationdate} = $form->{startdate};
       }
-      $startdate_changed = 1 if ($form->{startdate});
+      # Jangan catat history untuk customer baru (bukan perubahan startdate).
+      $startdate_changed = 0;
     }
   }
 

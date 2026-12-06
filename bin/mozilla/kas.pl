@@ -830,7 +830,6 @@ sub trace {
   $form->{title} = 'CashFlow - Lacak Selisih (GL)';
 
   my $id = int($form->{id} || 0);
-  $form->error('ID tidak valid!') unless $id;
 
   my $dbh = $form->dbconnect(\%myconfig);
   my $r;

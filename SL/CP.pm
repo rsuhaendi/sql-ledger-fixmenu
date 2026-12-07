@@ -482,6 +482,11 @@ sub get_openinvoices {
 	      AND a.duedate >= '$form->{duedatefrom}'| if $form->{duedatefrom};
   $where .= qq|
 	      AND a.duedate <= '$form->{duedateto}'| if $form->{duedateto};
+  if ($form->{customername}) {
+    my $name = $form->like(lc $form->{customername});
+    $where .= qq|
+                 AND lower(vc.name) LIKE '$name'|;
+  }
 
   (undef, $id) = split /--/, $form->{department};
   $where .= qq|

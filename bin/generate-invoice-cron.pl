@@ -245,16 +245,28 @@ while (my $row = $sth->fetchrow_hashref) {
   $tax_sth->finish;
   $one->{taxaccounts} = join ' ', @taxes;
 
+  # Guard: jangan dobel untuk customer+cycle yang sama
+  my ($exists_now) = $dbh->selectrow_array(
+    qq|SELECT id FROM ar WHERE customer_id = $row->{customer_id} AND billing_cycle = date '$cycle' LIMIT 1|);
+  if ($exists_now) {
+    print "SKIP $row->{name} $cycle: sudah ada invoice\n";
+    next;
+  }
+
   my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
   if ($ok && !$@) {
     $created++;
     print "OK   $row->{name} $cycle $one->{invnumber}\n";
   } else {
-    $failed++;
     my $err = $@ || 'post_invoice gagal';
     $err =~ s/\s+$//;
     eval { $dbh->rollback };
-    print "FAIL $row->{name} $cycle: $err\n";
+    if ($err =~ /ar_billing_cycle_key|duplicate key value/i) {
+      print "SKIP $row->{name} $cycle: sudah ada invoice (duplikat dicegah)\n";
+    } else {
+      $failed++;
+      print "FAIL $row->{name} $cycle: $err\n";
+    }
   }
 }
 

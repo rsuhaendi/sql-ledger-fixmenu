@@ -221,16 +221,28 @@ sub generate {
       $tax_sth->finish;
       $one->{taxaccounts} = join ' ', @taxes;
 
+      # Guard: jangan dobel untuk customer+cycle yang sama
+      my ($exists_now) = $dbh->selectrow_array(
+        qq|SELECT id FROM ar WHERE customer_id = $cid AND billing_cycle = date '$cycle' LIMIT 1|);
+      if ($exists_now) {
+        push @logs, "SKIP $base->{name} $cycle: sudah ada invoice";
+        next;
+      }
+
       my $ok = eval { IS->post_invoice(\%myconfig, $one, $dbh) };
       if ($ok && !$@) {
         $created++;
         push @logs, "OK $base->{name} $cycle $one->{invnumber}";
       } else {
-        $failed++;
         my $err = $@ || 'post_invoice gagal';
         $err =~ s/\s+$//;
         eval { $dbh->rollback };
-        push @logs, "FAIL $base->{name} $cycle: $err";
+        if ($err =~ /ar_billing_cycle_key|duplicate key value/i) {
+          push @logs, "SKIP $base->{name} $cycle: sudah ada invoice (duplikat dicegah)";
+        } else {
+          $failed++;
+          push @logs, "FAIL $base->{name} $cycle: $err";
+        }
       }
     }
   }

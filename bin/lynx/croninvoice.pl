@@ -312,6 +312,9 @@ sub report {
     push @where, "lower(coalesce(s.billing_type, '')) = ".$dbh->quote(lc($form->{billing_type}));
   }
 
+  # Hanya tampilkan siklus yang sudah jatuh tempo (<= hari ini)
+  push @where, q{s.cycle <= current_date};
+
   if (($form->{billed_status} || '') eq 'due') {
     push @where, q{a.id IS NULL};
     # Customer Suspend dan siklus sebelum billing_resume dilewati cron;

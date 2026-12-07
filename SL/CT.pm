@@ -365,9 +365,8 @@ sub save {
       $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
       $old_package_part_id = $oppid;
       $old_monthly_fee = $omf;
-    } else {
-      $status_changed = 1; # customer baru: catat status awal
     }
+    # Customer baru/import: jangan catat status awal, hanya perubahan nyata.
   }
 
   # Startdate adalah acuan siklus tagih otomatis, jadi wajib untuk customer.

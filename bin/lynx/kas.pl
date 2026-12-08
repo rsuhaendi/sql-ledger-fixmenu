@@ -434,7 +434,7 @@ sub view {
       FROM ar a JOIN customer c ON c.id = a.customer_id
      WHERE a.approved = '1' AND a.paid > a.amount + 0.005
      GROUP BY c.name
-     ORDER BY deposit DESC|, { Slice => {} });
+     ORDER BY lastpaid DESC NULLS LAST, name|, { Slice => {} });
   my $dep_total = 0;
   my $deposit_rows_html = '';
   for my $d (@$dep_rows) {

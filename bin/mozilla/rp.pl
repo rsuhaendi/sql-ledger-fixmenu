@@ -298,7 +298,7 @@ sub report {
     $form->{year} = "";
     for (qw(c0 c30 c60 c90)) { $form->{$_} = 1 }
 
-    @checked = qw(c0 c30 c60 c90 c15 c45 c75);
+    @checked = qw(c0 c7 c30 c60 c90 c15 c45 c75);
     @input = qw(todate month year reportlogin);
     for (qw(department)) {
       push @input, $_ if $form->{"select$_"};
@@ -966,6 +966,7 @@ print qq|
               <td nowrap width=70><input name=c90 type=checkbox class=checkbox value=1 checked> 90</td>
             </tr>
             <tr>
+              <td nowrap width=70><input name=c7 type=checkbox class=checkbox value=1> 7</td>
               <td nowrap width=70><input name=c15 type=checkbox class=checkbox value=1> 15</td>
               <td nowrap width=70><input name=c45 type=checkbox class=checkbox value=1> 45</td>
               <td nowrap width=70><input name=c75 type=checkbox class=checkbox value=1> 75</td>
@@ -2234,6 +2235,7 @@ sub aging {
   $column_header{transdate} = qq|<th class=listheading nowrap>|.$locale->text('Date').qq|</th>|;
   $column_header{duedate} = qq|<th class=listheading nowrap>|.$locale->text('Due Date').qq|</th>|;
   $column_header{c0} = qq|<th class=listheading width=10% nowrap>|.$locale->text('Current').qq|</th>|;
+  $column_header{c7} = qq|<th class=listheading width=10% nowrap>7</th>|;
   $column_header{c15} = qq|<th class=listheading width=10% nowrap>15</th>|;
   $column_header{c30} = qq|<th class=listheading width=10% nowrap>30</th>|;
   $column_header{c45} = qq|<th class=listheading width=10% nowrap>45</th>|;
@@ -2256,7 +2258,7 @@ sub aging {
     push @column_index, qw(invnumber ordnumber transdate duedate);
   }
   
-  @c = qw(c0 c15 c30 c45 c60 c75 c90);
+  @c = qw(c0 c7 c15 c30 c45 c60 c75 c90);
   
   for (@c) {
     if ($form->{$_}) {
@@ -3275,7 +3277,7 @@ sub print_statement {
     $form->{OUT} = qq~| $form->{"$form->{media}_printer"}~;
   }
 
-  @c = qw(c0 c15 c30 c45 c60 c75 c90);
+  @c = qw(c0 c7 c15 c30 c45 c60 c75 c90);
   $item = $c[0];
   @{$ag} = ();
   
@@ -3482,7 +3484,7 @@ sub do_print_statement {
         
         for (qw(invnumber ordnumber ponumber notes invdate duedate invdescription)) { $form->{$_} = () }
         $form->{total} = 0;
-        foreach $item (qw(c0 c15 c30 c45 c60 c75 c90)) {
+        foreach $item (qw(c0 c7 c15 c30 c45 c60 c75 c90)) {
           $form->{$item} = ();
           $form->{"${item}total"} = 0;
         }
@@ -3508,7 +3510,7 @@ sub do_print_statement {
 
         }
         
-        for ("c0", "c15", "c30", "c45", "c60", "c75", "c90", "") { $form->{"${_}total"} = $form->format_amount(\%myconfig, $form->{"${_}total"}, $form->{precision}) }
+        for ("c0", "c7", "c15", "c30", "c45", "c60", "c75", "c90", "") { $form->{"${_}total"} = $form->format_amount(\%myconfig, $form->{"${_}total"}, $form->{precision}) }
 
         $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
 	
@@ -3528,7 +3530,7 @@ sub statement_details {
   $form->format_string(qw(invnumber_1 ordnumber_1 ponumber_1 notes_1 invdescription_1));
   for (@a) { push @{ $form->{$_} }, $form->{"${_}_1"} }
   
-  foreach $item (qw(c0 c15 c30 c45 c60 c75 c90)) {
+  foreach $item (qw(c0 c7 c15 c30 c45 c60 c75 c90)) {
     $ref->{exchangerate} ||= 1;
     $ref->{$item} = $form->round_amount($ref->{$item} / $ref->{exchangerate}, $form->{precision});
     $form->{"${item}total"} += $ref->{$item};

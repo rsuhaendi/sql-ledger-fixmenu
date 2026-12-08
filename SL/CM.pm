@@ -636,8 +636,8 @@ sub ap_aging {
   my $sth = $dbh->prepare($query) || $form->dberror($query);
   $sth->execute;
 
-  my @buckets = qw(c0 c15 c30 c45 c60 c75 c90);
-  my %bound = (c0 => 0, c15 => 15, c30 => 30, c45 => 45, c60 => 60, c75 => 75, c90 => 90);
+  my @buckets = qw(c0 c7 c15 c30 c45 c60 c75 c90);
+  my %bound = (c0 => 0, c7 => 7, c15 => 15, c30 => 30, c45 => 45, c60 => 60, c75 => 75, c90 => 90);
   my @active = grep { $form->{$_} } @buckets;
   @active = @buckets unless @active;
 

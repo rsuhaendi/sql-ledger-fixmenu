@@ -1263,6 +1263,7 @@ sub aging {
 
   my %interval = ( 'Pg' => {
                         'c0' => "(date '$form->{todate}' - interval '0 days')",
+			'c7' => "(date '$form->{todate}' - interval '7 days')",
 			'c15' => "(date '$form->{todate}' - interval '15 days')",
 			'c30' => "(date '$form->{todate}' - interval '30 days')",
 			'c45' => "(date '$form->{todate}' - interval '45 days')",
@@ -1271,6 +1272,7 @@ sub aging {
 			'c90' => "(date '$form->{todate}' - interval '90 days')" },
 		  'DB2' => {
 		        'c0' => "(date ('$form->{todate}') - 0 days)",
+			'c7' => "(date ('$form->{todate}') - 7 days)",
 			'c15' => "(date ('$form->{todate}') - 15 days)",
 			'c30' => "(date ('$form->{todate}') - 30 days)",
 			'c45' => "(date ('$form->{todate}') - 45 days)",
@@ -1299,18 +1301,21 @@ sub aging {
   $query = "";
   my $union = "";
 
-  my %c = (c0 => { flds => '(a.amount - a.paid) AS c0, 0.00 AS c15, 0.00 AS c30, 0.00 AS c45, 0.00 AS c60, 0.00 AS c75, 0.00 AS c90' },
-           c15 => { flds => '0.00 AS c0, (a.amount - a.paid) AS c15, 0.00 AS c30, 0.00 AS c45, 0.00 AS c60, 0.00 AS c75, 0.00 AS c90' },
-           c30 => { flds => '0.00 AS c0, 0.00 AS c15, (a.amount - a.paid) AS c30, 0.00 AS c45, 0.00 AS c60, 0.00 AS c75, 0.00 AS c90' },
-           c45 => { flds => '0.00 AS c0, 0.00 AS c15, 0.00 AS c30, (a.amount - a.paid) AS c45, 0.00 AS c60, 0.00 AS c75, 0.00 AS c90' },
-           c60 => { flds => '0.00 AS c0, 0.00 AS c15, 0.00 AS c30, 0.00 AS c45, (a.amount - a.paid) AS c60, 0.00 AS c75, 0.00 AS c90' },
-           c75 => { flds => '0.00 AS c0, 0.00 AS c15, 0.00 AS c30, 0.00 AS c45, 0.00 AS c60, (a.amount - a.paid) AS c75, 0.00 AS c90' },
-           c90 => { flds => '0.00 AS c0, 0.00 AS c15, 0.00 AS c30, 0.00 AS c45, 0.00 AS c60, 0.00 AS c75, (a.amount - a.paid) AS c90' }
-	  );
-  
+  my @aging_keys = qw(c0 c7 c15 c30 c45 c60 c75 c90);
+  my %c;
+
+  for my $key (@aging_keys) {
+    my @fields;
+    for my $field (@aging_keys) {
+      push @fields, ($field eq $key
+        ? "(a.amount - a.paid) AS $field"
+        : "0.00 AS $field");
+    }
+    $c{$key}{flds} = join(', ', @fields);
+  }
   my @c = ();
 
-  for (qw(c0 c15 c30 c45 c45 c60 c75 c90)) {
+  for (qw(c0 c7 c15 c30 c45 c60 c75 c90)) {
     if ($form->{$_}) {
       push @c, $_;
     }

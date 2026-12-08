@@ -1409,12 +1409,6 @@ sub payment_header {
 	      </tr>
 |.$form->hide_form("payments_detail","$form->{vc}","$form->{vc}number");
 
-    } else {
-      $duedate = "";
-    }
-
-    $duedate .= $form->hide_form(qw(duedatefrom duedateto));
-
   } else {
     if ($form->{"select$form->{vc}"}) {
       $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($form->{"select$form->{vc}"}, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>

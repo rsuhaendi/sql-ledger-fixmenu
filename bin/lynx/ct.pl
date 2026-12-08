@@ -1158,17 +1158,15 @@ sub list_names {
     };
 
     my $summary_rows = '';
-    my $j = 0;
     for my $salesperson_name (sort keys %salesperson) {
-      $j++; $j %= 2;
       my $counts = $salesperson{$salesperson_name};
       my $salesperson_html = $escape->($salesperson_name);
       my $active = $counts->{active} || 0;
       my $suspended = $counts->{suspended} || 0;
       my $total = $counts->{total} || 0;
 
-      $summary_rows .= qq|<tr class=listrow$j>|
-        . '<td>'.$salesperson_html.'</td>'
+      $summary_rows .= '<tr>'
+        . '<td align=right>'.$salesperson_html.'</td>'
         . '<td align=right>'.$active.'</td>'
         . '<td align=right>'.$suspended.'</td>'
         . '<td align=right>'.$total.'</td>'
@@ -1181,17 +1179,17 @@ sub list_names {
     my $total_label = $escape->($locale->text('Total'));
 
     $customer_summary_html = qq|
-      <p><b>Customer per Salesperson</b></p>
-      <table width=100% border=0 cellpadding=2>
-        <tr class=listheading>
-          <th class=listheading align=left>$salesperson_label</th>
-          <th class=listheading align=right>$active_label</th>
-          <th class=listheading align=right>$suspended_label</th>
-          <th class=listheading align=right>$total_label</th>
+      <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+        <tr><th colspan=4 align=right style="padding:4px 2px;border-bottom:1px solid #999">Customer per Salesperson</th></tr>
+        <tr>
+          <th align=right>$salesperson_label</th>
+          <th align=right>$active_label</th>
+          <th align=right>$suspended_label</th>
+          <th align=right>$total_label</th>
         </tr>
         $summary_rows
-        <tr class=listtotal>
-          <td><b>$total_label</b></td>
+        <tr>
+          <td align=right><b>$total_label</b></td>
           <td align=right><b>$active_customer</b></td>
           <td align=right><b>$suspended_customer</b></td>
           <td align=right><b>$total_customer</b></td>

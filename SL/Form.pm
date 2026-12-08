@@ -498,6 +498,10 @@ $self->{pre}
 sub set_cookie {
   my ($self, $endsession) = @_;
 
+  # Request hasil redirect internal: cookie sudah ditangani proses induk,
+  # jangan dikirim ulang (apalagi dikosongkan).
+  return if $ENV{SL_INTERNAL_REDIRECT} && !$endsession;
+
   $self->{timeout} ||= 31557600;
   my $t = ($endsession) ? time : time + $self->{timeout};
 

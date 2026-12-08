@@ -27,6 +27,13 @@ sub continue { &report }
 
 sub report {
   my $dbh = $form->dbconnect(\%myconfig);
+
+  my $customername_where = '';
+  if ($form->{customername}) {
+    my $name = $form->like(lc $form->{customername});
+    $customername_where = qq|AND lower(c.name) LIKE '$name'|;
+  }
+
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.startdate, c.registrationdate,
@@ -47,6 +54,7 @@ sub report {
            AND h.status = 'Suspend'
       ) ls ON true
      WHERE c.isp_status = 'Suspend'
+       $customername_where
      ORDER BY ls.last_suspend_at DESC NULLS LAST, c.name
   |;
   my $sth = $dbh->prepare($query) || die $dbh->errstr;
@@ -86,6 +94,7 @@ sub report {
   my $path_esc = htmlescape($form->{path});
   my $login_esc = htmlescape($form->{login});
   my $script_esc = htmlescape($form->{script});
+  my $customername_esc = htmlescape($form->{customername});
 
   $form->{title} = 'Reactivation';
   $form->header;
@@ -101,6 +110,13 @@ sub report {
   <tr><td align=left><b>$num_rows customer Suspend</b></td></tr>
 </table>
 $done
+<table width=100% border=0 cellpadding=2>
+  <tr>
+    <th class=listheading align=right nowrap>Customer Name</th>
+    <td><input name=customername value="$customername_esc" size=35></td>
+    <td><input class=submit type=submit name=action value="Continue"></td>
+  </tr>
+</table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
     <th class=listheading><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>

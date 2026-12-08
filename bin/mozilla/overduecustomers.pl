@@ -79,20 +79,20 @@ sub report {
     my $customer = '<a href="ct.pl?action=edit&db=customer&id='.$r->{id}
       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>';
     $rows_html .= '<tr class=listrow'.$j.'>'
-      . '<td>'.htmlescape($r->{billing_type}).'</td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{contact}).'</td>'
       . '<td>'.htmlescape($r->{phone}).'</td>'
       . '<td>'.htmlescape($r->{address}).'</td>'
       . '<td>'.htmlescape($r->{salesperson}).'</td>'
+      . '<td>'.htmlescape($r->{billing_type}).'</td>'
       . '<td align=right>'.($r->{terms} || 0).'</td>'
       . '<td align=right>'.$r->{overdue_invoices}.'</td>'
-      . '<td align=right>'.$fmt->($r->{overdue_amount}).'</td>'
-      . '<td align=right>'.$fmt->($r->{outstanding}).'</td>'
       . '<td nowrap>'.fmt_date($r->{oldest_due}).'</td>'
       . '<td align=right>'.$r->{max_days_late}.'</td>'
       . '<td>'.$status.'</td>'
-      . '<td align=center><input type=checkbox name="suspend_'.$r->{id}.'" value=1></td></tr>';
+      . '<td align=center><input type=checkbox name="suspend_'.$r->{id}.'" value=1></td>'
+      . '<td align=right>'.$fmt->($r->{overdue_amount}).'</td>'
+      . '<td align=right>'.$fmt->($r->{outstanding}).'</td></tr>';
   }
   $rows_html = '<tr class=listrow1><td colspan=14>Tidak ada pelanggan telat bayar.</td></tr>' unless @rows;
 
@@ -104,14 +104,13 @@ sub report {
   my $total_html = '';
   if (@rows) {
     $total_html = '<tr class=listtotal>'
-      . '<td class=listtotal></td>'
       . '<th class=listtotal align=right colspan=5>Total</th>'
-      . '<td class=listtotal></td>'
+      . '<td class=listtotal></td><td class=listtotal></td>'
       . '<th class=listtotal align=right>'.$overdue_invoice_count.'</th>'
-      . '<th class=listtotal align=right>'.$fmt->($total_overdue).'</th>'
-      . '<th class=listtotal align=right>'.$fmt->($total_outstanding).'</th>'
       . '<td class=listtotal></td><td class=listtotal></td><td class=listtotal></td>'
       . '<td class=listtotal></td>'
+      . '<th class=listtotal align=right>'.$fmt->($total_overdue).'</th>'
+      . '<th class=listtotal align=right>'.$fmt->($total_outstanding).'</th>'
       . '</tr>';
   }
   my $summary = '<b>'.$num_rows.' customer telat bayar</b> '
@@ -137,20 +136,20 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
-    <th class=listheading align=left>Jenis Pembayaran</th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
     <th class=listheading align=left>Phone</th>
     <th class=listheading align=left>Address</th>
     <th class=listheading align=left>Salesperson</th>
+    <th class=listheading align=left>Jenis Pembayaran</th>
     <th class=listheading align=right>Terms</th>
     <th class=listheading align=right>Inv overdue</th>
-    <th class=listheading align=right>Overdue</th>
-    <th class=listheading align=right>Outstanding</th>
     <th class=listheading align=left>Due Date</th>
     <th class=listheading align=right>Hari telat</th>
     <th class=listheading align=left>Status</th>
     <th class=listheading>Suspend</th>
+    <th class=listheading align=right>Overdue</th>
+    <th class=listheading align=right>Outstanding</th>
   </tr>
   $rows_html
   $total_html

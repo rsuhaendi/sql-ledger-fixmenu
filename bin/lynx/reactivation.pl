@@ -66,7 +66,6 @@ sub report {
       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>';
     my $last_suspend = $r->{last_suspend_disp} || '';
     $rows_html .= '<tr class=listrow'.$j.'>'
-      . '<td>'.htmlescape($r->{customernumber}).'</td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{contact}).'</td>'
       . '<td>'.htmlescape($r->{phone}).'</td>'
@@ -77,7 +76,7 @@ sub report {
       . '<td align=right>'.($r->{terms} || 0).'</td>'
       . '<td align=center><input type=checkbox name="reactivate_'.$r->{id}.'" value=1></td></tr>';
   }
-  $rows_html = '<tr class=listrow1><td colspan=10>Tidak ada customer Suspend.</td></tr>' unless @rows;
+  $rows_html = '<tr class=listrow1><td colspan=9>Tidak ada customer Suspend.</td></tr>' unless @rows;
 
   my $num_rows = scalar @rows;
   my $done = '';
@@ -103,7 +102,6 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
-    <th class=listheading align=left>No. customer</th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
     <th class=listheading align=left>Phone</th>

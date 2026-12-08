@@ -482,6 +482,10 @@ sub get_openinvoices {
 	      AND a.duedate >= '$form->{duedatefrom}'| if $form->{duedatefrom};
   $where .= qq|
 	      AND a.duedate <= '$form->{duedateto}'| if $form->{duedateto};
+  $where .= qq|
+	      AND a.transdate >= '$form->{transdatefrom}'| if $form->{transdatefrom};
+  $where .= qq|
+	      AND a.transdate <= '$form->{transdateto}'| if $form->{transdateto};
   if ($form->{customername}) {
     my $name = $form->like(lc $form->{customername});
     $where .= qq|

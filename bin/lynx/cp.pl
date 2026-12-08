@@ -541,7 +541,7 @@ javascript:window.history.forward(1);
 |;
 
   $form->hide_form(qw(defaultcurrency closedto vc type formname arap ARAP title payment batch batchid batchnumber batchdescription transdate edit voucherid employee cdt precision));
-  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto department business paymentmethod customername amount));
+  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount));
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business language account paymentmethod printer));
   $form->hide_form(map { "select$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount"));
@@ -576,6 +576,19 @@ javascript:window.history.forward(1);
             </table>
           </td>
               </tr>
+	      <tr>
+		<th align=right>|.$locale->text('Invoice Date').qq|</th>
+		<td>
+		  <table>
+		    <tr>
+		      <th align=right>|.$locale->text('From').qq|</th>
+		      <td><input name=transdatefrom value="$form->{transdatefrom}" title="$myconfig{dateformat}" size=11 class=date>|.&js_calendar("main", "transdatefrom").qq|</td>
+		      <th align=right>|.$locale->text('To').qq|</th>
+		      <td><input name=transdateto value="$form->{transdateto}" title="$myconfig{dateformat}" size=11 class=date>|.&js_calendar("main", "transdateto").qq|</td>
+		    </tr>
+		  </table>
+		</td>
+	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Customer Name').qq|</th>
 		<td><input name=customername value="$form->{customername}" size=35></td>
@@ -913,7 +926,7 @@ sub update_payments {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
   my $filters_changed = 0;
-  for ("datepaid", "duedatefrom", "duedateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount") {
+  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount") {
     if ($form->{$_} ne $form->{"old$_"}) {
       $filters_changed = 1;
     }
@@ -1498,7 +1511,7 @@ javascript:window.history.forward(1);
 
   $form->hide_form(qw(defaultcurrency closedto vc type ARAP arap title formname payment batch batchid batchnumber batchdescription transdate edit voucherid vouchernumber employee precision));
   $form->hide_form("$form->{vc}_id");
-  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto department business paymentmethod customername amount));
+  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount));
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business paymentmethod printer));
   $form->hide_form(map { "select$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount", "$form->{vc}"));

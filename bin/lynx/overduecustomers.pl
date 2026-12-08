@@ -27,6 +27,8 @@ sub continue { &report }
 
 sub report {
   my $dbh = $form->dbconnect(\%myconfig);
+  my $hide_suspend_where = $form->{hide_suspend}
+    ? "AND coalesce(c.isp_status, 'Aktif') != 'Suspend'" : '';
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
@@ -47,6 +49,7 @@ sub report {
       LEFT JOIN address addr ON (addr.trans_id = c.id)
      WHERE a.approved = '1'
        AND a.paid != a.amount
+       $hide_suspend_where
      GROUP BY c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
               c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
               e.name, addr.address1, addr.address2, addr.city, addr.state,
@@ -101,6 +104,7 @@ sub report {
     $done = '<p><b>'.$form->{suspend_done}.' customer di-set Suspend.</b></p>';
   }
   my $num_rows = scalar @rows;
+  my $hide_suspend_checked = $form->{hide_suspend} ? 'checked' : '';
   my $total_html = '';
   if (@rows) {
     $total_html = '<tr class=listtotal>'
@@ -125,6 +129,18 @@ sub report {
   $form->header;
   print qq|
 <body>
+<script language="javascript">
+<!--
+function confirmSuspend() {
+  var checked = document.querySelectorAll('input[type=checkbox][name^="suspend_"]:checked').length;
+  if (checked === 0) {
+    alert('Centang minimal satu customer.');
+    return false;
+  }
+  return confirm(checked + ' customer akan di-set Suspend. Tagihan cron baru tidak dibuat, invoice belum lunas tetap ada. Lanjutkan?');
+}
+// -->
+</script>
 <form method=post name="main" action="$script_esc">
 <input type=hidden name=path value="$path_esc">
 <input type=hidden name=login value="$login_esc">
@@ -134,6 +150,7 @@ sub report {
   <tr><td align=left>$summary</td></tr>
 </table>
 $done
+<p><label><input type=checkbox name=hide_suspend value=1 $hide_suspend_checked onChange="document.main.action.value='report'; javascript:document.main.submit()"> Hide Suspend</label></p>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
     <th class=listheading align=left>Customer</th>
@@ -155,7 +172,7 @@ $done
   $total_html
 </table>
 <hr size=3 noshade>
-<p><input class=submit type=submit name=action value="Suspend"> customer dicentang</p>
+<p><input class=submit type=submit name=action value="Suspend" onClick="return confirmSuspend();"> customer dicentang</p>
 </form>
 </body>
 </html>
@@ -169,6 +186,9 @@ sub suspend {
   my %ids;
   for my $k (keys %$form) {
     if ($k =~ /^suspend_(\d+)$/ && $form->{$k}) { $ids{$1}=1 }
+  }
+  if (!keys %ids) {
+    $form->error('Centang minimal satu customer untuk di-set Suspend.');
   }
   for my $id (sort { $a <=> $b } keys %ids) {
     my $rv = $dbh->do(qq|

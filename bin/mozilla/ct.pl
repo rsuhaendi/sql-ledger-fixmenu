@@ -1238,6 +1238,12 @@ sub list_names {
 
     $customer_summary_html = qq|
       <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+        <colgroup>
+          <col style="width:20%">
+          <col style="width:1%">
+          <col style="width:1%">
+          <col style="width:1%">
+        </colgroup>
         <tr><th colspan=4 align=right style="padding:4px 2px;border-bottom:1px solid #999">Customer per Salesperson</th></tr>
         <tr>
           <th align=right>$salesperson_label</th>

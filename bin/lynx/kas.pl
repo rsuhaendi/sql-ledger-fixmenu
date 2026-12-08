@@ -642,8 +642,8 @@ $base_hidden
     </table>
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
       <colgroup><col><col style="width:33%"></colgroup>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Di Luar Periode</th></tr>
-      <tr><td></td><td align=right><b>|.$fmt->($paid_outside_amount).qq|</b></td></tr>
+      <tr><td align=left>Komisi Marketing</td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
+      <tr><td align=left>Pembayaran di Luar Periode</td><td align=right><b>|.$fmt->($paid_outside_amount).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

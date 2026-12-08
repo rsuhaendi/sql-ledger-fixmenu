@@ -130,12 +130,15 @@ sub report {
 <input type=hidden name=path value="$path_esc">
 <input type=hidden name=login value="$login_esc">
 <table width=100%>
-  <tr><th class=listheading>OverDue</th></tr>
+  <tr><th class=listtop>OverDue</th></tr>
   <tr height="5"></tr>
   <tr><td align=left>$summary</td></tr>
 </table>
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
+  <tr>
+    <th class=listheading colspan=14>Overdue customers</th>
+  </tr>
   <tr>
     <th>Customer</th>
     <th>Contact</th>

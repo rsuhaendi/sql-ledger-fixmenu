@@ -690,13 +690,31 @@ sub save {
     $network_fields .= "              billing_resume = date_trunc('month', current_date)::date,\n" if $resume_now;
   }
 
+  my $extra_phone_fields = '';
+  if ($form->{db} eq 'customer') {
+    $extra_phone_fields = qq|,
+	      phone2 = '$form->{phone2}',
+	      phone3 = '$form->{phone3}'|;
+  } else {
+    my ($has_phone2) = $dbh->selectrow_array(qq|
+      SELECT 1 FROM information_schema.columns
+       WHERE table_name = |.$dbh->quote($form->{db}).qq|
+         AND column_name = 'phone2'|);
+    my ($has_phone3) = $dbh->selectrow_array(qq|
+      SELECT 1 FROM information_schema.columns
+       WHERE table_name = |.$dbh->quote($form->{db}).qq|
+         AND column_name = 'phone3'|);
+    $extra_phone_fields .= qq|,
+	      phone2 = '$form->{phone2}'| if $has_phone2;
+    $extra_phone_fields .= qq|,
+	      phone3 = '$form->{phone3}'| if $has_phone3;
+  }
+
   $query = qq|UPDATE $form->{db} SET
               $form->{db}number = |.$dbh->quote($form->{"$form->{db}number"}).qq|,
 	      name = |.$dbh->quote($form->{name}).qq|,
 	      contact = |.$dbh->quote($form->{contact}).qq|,
-	      phone = '$form->{phone}',
-	      phone2 = '$form->{phone2}',
-	      phone3 = '$form->{phone3}',
+	      phone = '$form->{phone}'$extra_phone_fields,
 	      fax = '$form->{fax}',
 	      email = '$form->{email}',
 	      cc = '$form->{cc}',

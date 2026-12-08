@@ -135,7 +135,7 @@ sub report {
   <tr><td align=left>$summary</td></tr>
 </table>
 $done
-<table width=100% border=0 cellpadding=2 style="table-layout:auto">
+<table width=100% border=0 cellpadding=1 style="table-layout:auto">
   <tr>
     <th class=listheading colspan=14>Overdue customers</th>
   </tr>

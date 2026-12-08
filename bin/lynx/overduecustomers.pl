@@ -79,6 +79,7 @@ sub report {
     my $customer = '<a href="ct.pl?action=edit&db=customer&id='.$r->{id}
       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>';
     $rows_html .= '<tr class=listrow'.$j.'>'
+      . '<td>'.htmlescape($r->{customernumber}).'</td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{contact}).'</td>'
       . '<td>'.htmlescape($r->{phone}).'</td>'
@@ -91,8 +92,7 @@ sub report {
       . '<td nowrap>'.fmt_date($r->{oldest_due}).'</td>'
       . '<td align=right>'.$r->{max_days_late}.'</td>'
       . '<td>'.$status.'</td>'
-      . '<td align=center><input type=checkbox name="suspend_'.$r->{id}.'" value=1></td>'
-      . '<td>'.htmlescape($r->{customernumber}).'</td></tr>';
+      . '<td align=center><input type=checkbox name="suspend_'.$r->{id}.'" value=1></td></tr>';
   }
   $rows_html = '<tr class=listrow1><td colspan=14>Tidak ada pelanggan telat bayar.</td></tr>' unless @rows;
 
@@ -104,13 +104,14 @@ sub report {
   my $total_html = '';
   if (@rows) {
     $total_html = '<tr class=listtotal>'
+      . '<td class=listtotal></td>'
       . '<th class=listtotal align=right colspan=5>Total</th>'
       . '<td class=listtotal></td>'
       . '<th class=listtotal align=right>'.$overdue_invoice_count.'</th>'
       . '<th class=listtotal align=right>'.$fmt->($total_overdue).'</th>'
       . '<th class=listtotal align=right>'.$fmt->($total_outstanding).'</th>'
       . '<td class=listtotal></td><td class=listtotal></td><td class=listtotal></td>'
-      . '<td class=listtotal></td><td class=listtotal></td>'
+      . '<td class=listtotal></td>'
       . '</tr>';
   }
   my $summary = '<b>'.$num_rows.' customer telat bayar</b> '
@@ -136,6 +137,7 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
+    <th class=listheading align=left>No. customer</th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
     <th class=listheading align=left>Phone</th>
@@ -149,7 +151,6 @@ $done
     <th class=listheading align=right>Hari telat</th>
     <th class=listheading align=left>Status</th>
     <th class=listheading>Suspend</th>
-    <th class=listheading align=left>No. customer</th>
   </tr>
   $rows_html
   $total_html

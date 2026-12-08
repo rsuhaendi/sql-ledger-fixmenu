@@ -1174,14 +1174,88 @@ sub list_names {
     $option .= $locale->text('Closed');
   }
 
+  my $customer_summary_html = '';
+
   if ($form->{db} eq 'customer') {
     my %seen_customer;
+    my %salesperson;
     my $total_customer = 0;
+    my $active_customer = 0;
+    my $suspended_customer = 0;
+
     for my $c (@{ $form->{CT} }) {
       next if $seen_customer{$c->{id}}++;
+
+      my $isp_status = defined $c->{isp_status} && $c->{isp_status} ne ''
+                     ? $c->{isp_status} : 'Aktif';
+      my $is_active = $isp_status eq 'Aktif';
+      my $is_suspended = $isp_status eq 'Suspend';
+      my $salesperson_name = $c->{employee} || '(Tanpa salesperson)';
+
       $total_customer++;
+      $active_customer++ if $is_active;
+      $suspended_customer++ if $is_suspended;
+
+      $salesperson{$salesperson_name}{total}++;
+      $salesperson{$salesperson_name}{active}++ if $is_active;
+      $salesperson{$salesperson_name}{suspended}++ if $is_suspended;
     }
+
     $option .= "\n<br>".$locale->text('Total Customer')." : $total_customer";
+    $option .= "\n<br>".$locale->text('Aktif')." : $active_customer";
+    $option .= "\n<br>".$locale->text('Suspend')." : $suspended_customer";
+
+    my $escape = sub {
+      my ($value) = @_;
+      $value = '' unless defined $value;
+      $value =~ s/&/&amp;/g;
+      $value =~ s/</&lt;/g;
+      $value =~ s/>/&gt;/g;
+      $value =~ s/"/&quot;/g;
+      return $value;
+    };
+
+    my $summary_rows = '';
+    my $j = 0;
+    for my $salesperson_name (sort keys %salesperson) {
+      $j++; $j %= 2;
+      my $counts = $salesperson{$salesperson_name};
+      my $salesperson_html = $escape->($salesperson_name);
+      my $active = $counts->{active} || 0;
+      my $suspended = $counts->{suspended} || 0;
+      my $total = $counts->{total} || 0;
+
+      $summary_rows .= qq|<tr class=listrow$j>|
+        . '<td>'.$salesperson_html.'</td>'
+        . '<td align=right>'.$active.'</td>'
+        . '<td align=right>'.$suspended.'</td>'
+        . '<td align=right>'.$total.'</td>'
+        . '</tr>';
+    }
+
+    my $salesperson_label = $escape->($locale->text('Salesperson'));
+    my $active_label = $escape->($locale->text('Aktif'));
+    my $suspended_label = $escape->($locale->text('Suspend'));
+    my $total_label = $escape->($locale->text('Total'));
+
+    $customer_summary_html = qq|
+      <p><b>Customer per Salesperson</b></p>
+      <table width=100% border=0 cellpadding=2>
+        <tr class=listheading>
+          <th class=listheading align=left>$salesperson_label</th>
+          <th class=listheading align=right>$active_label</th>
+          <th class=listheading align=right>$suspended_label</th>
+          <th class=listheading align=right>$total_label</th>
+        </tr>
+        $summary_rows
+        <tr class=listtotal>
+          <td><b>$total_label</b></td>
+          <td align=right><b>$active_customer</b></td>
+          <td align=right><b>$suspended_customer</b></td>
+          <td align=right><b>$total_customer</b></td>
+        </tr>
+      </table>
+    |;
   }
 
   $form->helpref("list_$form->{db}", $myconfig{countrycode});
@@ -1322,6 +1396,7 @@ sub list_names {
   <tr>
     <td>$option</td>
   </tr>
+  <tr><td>$customer_summary_html</td></tr>
   <tr>
     <td>
       <table width=100%>

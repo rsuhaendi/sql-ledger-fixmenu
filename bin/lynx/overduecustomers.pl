@@ -27,8 +27,6 @@ sub continue { &report }
 
 sub report {
   my $dbh = $form->dbconnect(\%myconfig);
-  my $hide_suspend_where = $form->{hide_suspend}
-    ? "AND coalesce(c.isp_status, 'Aktif') != 'Suspend'" : '';
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
@@ -49,7 +47,7 @@ sub report {
       LEFT JOIN address addr ON (addr.trans_id = c.id)
      WHERE a.approved = '1'
        AND a.paid != a.amount
-       $hide_suspend_where
+       AND coalesce(c.isp_status, 'Aktif') != 'Suspend'
      GROUP BY c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
               c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
               e.name, addr.address1, addr.address2, addr.city, addr.state,
@@ -104,7 +102,6 @@ sub report {
     $done = '<p><b>'.$form->{suspend_done}.' customer di-set Suspend.</b></p>';
   }
   my $num_rows = scalar @rows;
-  my $hide_suspend_checked = $form->{hide_suspend} ? 'checked' : '';
   my $total_html = '';
   if (@rows) {
     $total_html = '<tr class=listtotal>'
@@ -150,7 +147,6 @@ function confirmSuspend() {
   <tr><td align=left>$summary</td></tr>
 </table>
 $done
-<p><label><input type=checkbox name=hide_suspend value=1 $hide_suspend_checked onChange="document.main.action.value='report'; javascript:document.main.submit()"> Hide Suspend</label></p>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
     <th class=listheading align=left>Customer</th>

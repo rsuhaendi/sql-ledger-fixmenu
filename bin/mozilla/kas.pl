@@ -397,6 +397,7 @@ sub view {
       FROM commission_payable cp
       JOIN ar a ON a.id = cp.ar_id
      WHERE cp.paid < cp.net
+       AND a.invoice = true
        AND a.paid >= a.amount - 0.005|) || 0;
   $outstanding_ap += $commission_outstanding;
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
@@ -418,6 +419,26 @@ sub view {
     WHERE a.approved = '1'
       AND a.billing_cycle IS NOT NULL
       AND a.transdate >= date '$period_start_sql' AND a.transdate <= date '$period_end_sql'|);
+
+  # Deposit customer: kelebihan bayar (paid > amount) per customer.
+  my $dep_rows = $dbh->selectall_arrayref(qq|
+    SELECT c.name, MAX(a.datepaid) AS lastpaid, SUM(a.paid - a.amount) AS deposit
+      FROM ar a JOIN customer c ON c.id = a.customer_id
+     WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+     GROUP BY c.name
+     ORDER BY deposit DESC|, { Slice => {} });
+  my $dep_total = 0;
+  my $deposit_rows_html = '';
+  for my $d (@$dep_rows) {
+    $dep_total += $d->{deposit};
+    my $depdate = $d->{lastpaid} || '';
+    $depdate =~ s/\D//g;
+    $depdate = cf_date($depdate) if $depdate;
+    $deposit_rows_html .= qq|<tr><td align=left>|.
+      ($depdate ? $depdate.' - ' : '').
+      htmlescape($d->{name}).
+      qq|</td><td align=right>|.$fmt->($d->{deposit}).qq|</td></tr>|;
+  }
 
   # Ringkasan pelanggan aktif/suspend
   my $cs_total  = $dbh->selectrow_array(qq|SELECT COUNT(*) FROM customer|) || 0;
@@ -653,8 +674,14 @@ $base_hidden
     </table>
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
       <colgroup><col><col style="width:33%"></colgroup>
-      <tr><td align=left>Komisi Marketing</td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
-      <tr><td align=left>Pembayaran di Luar Periode</td><td align=right><b>|.$fmt->($paid_outside_amount).qq|</b></td></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
+      <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
+    </table>
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+      <colgroup><col><col style="width:33%"></colgroup>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
+      $deposit_rows_html
+      <tr><td align=left style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

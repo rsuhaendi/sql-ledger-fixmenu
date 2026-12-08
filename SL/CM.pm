@@ -148,7 +148,8 @@ sub post_pending {
     SELECT a.id
     FROM ar a
     JOIN employee e ON (e.id = a.employee_id)
-    WHERE a.paid >= a.amount
+    WHERE a.invoice = true
+      AND a.paid >= a.amount
       AND a.commission_posted = false
       AND e.commission_amount > 0
   |) || $form->dberror(qq|SELECT a.id FROM ar a|);

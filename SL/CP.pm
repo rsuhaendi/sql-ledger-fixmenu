@@ -488,6 +488,13 @@ sub get_openinvoices {
                  AND lower(vc.name) LIKE '$name'|;
   }
 
+  # Filter nominal invoice (Amount).
+  if (defined $form->{amount} && $form->{amount} =~ /\d/) {
+    my $amount = $form->parse_amount($myconfig, $form->{amount});
+    $where .= qq|
+                 AND a.amount = $amount|;
+  }
+
   (undef, $id) = split /--/, $form->{department};
   $where .= qq|
                  AND a.department_id = $id| if $id;

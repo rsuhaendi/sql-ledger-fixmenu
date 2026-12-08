@@ -1429,11 +1429,14 @@ sub reissue_payment {
               WHERE accno = '$form->{"accno_$i"}'|;
   my ($chart_id) = $dbh->selectrow_array($query);
 
+  my $old_source = defined $form->{"source_$i"} ? $form->{"source_$i"} : '';
+  my $quoted_old_source = $dbh->quote($old_source);
+
   # update acc_trans for each trans_id
   $query = qq|UPDATE acc_trans SET
               source = '$form->{source}',
               transdate = '$form->{datepaid}'
-              WHERE source = '$form->{"source_$i"}'
+              WHERE coalesce(source,'') = $quoted_old_source
               AND fx_transaction = '0'
               AND trans_id = ?
               AND chart_id = $chart_id|;
@@ -1449,7 +1452,7 @@ sub reissue_payment {
               FROM acc_trans
               WHERE fx_transaction = '0'
               AND trans_id = ?
-              AND source = '$form->{"source_$i"}'
+              AND coalesce(source,'') = $quoted_old_source
               AND chart_id = $chart_id|;
   $zth = $dbh->prepare($query);
 

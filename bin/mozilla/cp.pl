@@ -2819,14 +2819,16 @@ sub void_checks {
 
   $form->{title} = $locale->text('Confirm!');
 
+  $ok = 0;
   $source = "";
   for (1 .. $form->{rowcount}) {
     if ($form->{"id_$_"}) {
+      $ok = 1;
       $source .= ($source) ? qq|, $form->{"source_$_"}| : $form->{"source_$_"};
     }
   }
 
-  $form->error($locale->text('Nothing selected!')) unless $source;
+  $form->error($locale->text('Nothing selected!')) unless $ok;
 
   if ($form->{ARAP} eq 'AR') {
     $action = $locale->text('Yes, Void Receipts');

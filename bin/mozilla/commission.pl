@@ -224,6 +224,12 @@ sub report {
   $form->{nextsub} = 'generate';
   $form->{format} ||= $myconfig{outputformat} || 'html';
 
+  # Default: Open dan Closed sama-sama dicentang.
+  if (!defined $form->{open} && !defined $form->{closed}) {
+    $form->{open} = 1;
+    $form->{closed} = 1;
+  }
+
   CM->employees(\%myconfig, $form);
 
   $form->{selectemployee} = "\n";
@@ -252,9 +258,11 @@ sub report {
       <table>
         <tr>
           <th align=right nowrap>|.$locale->text('Salesperson').qq|</th>
-          <td><select name=employee_id>|
+          <td nowrap><select name=employee_id>|
           .$form->select_option($form->{selectemployee}, $form->{employee_id}, 1)
-          .qq|</select></td>
+          .qq|</select> &nbsp;
+          <input type=checkbox name=open value=1 |.($form->{open} ? 'checked' : '').qq|> |.$locale->text('Open').qq|
+          <input type=checkbox name=closed value=1 |.($form->{closed} ? 'checked' : '').qq|> |.$locale->text('Closed').qq|</td>
         </tr>
         <tr>
           <th align=right nowrap>|.$locale->text('From').qq|</th>
@@ -345,7 +353,7 @@ sub generate {
 <hr size=3 noshade>
 |;
 
-  $form->hide_form(qw(nextsub path login title fromdate todate employee_id));
+  $form->hide_form(qw(nextsub path login title fromdate todate employee_id open closed));
 
   my %button = (
     'Preview' => { ndx => 1, key => 'V', value => $locale->text('Preview') },

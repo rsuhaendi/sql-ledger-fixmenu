@@ -179,14 +179,13 @@ sub report {
   my $employee_id = $employee[-1] || '';
   $employee_id *= 1;
 
-  # Ignore stale/invalid selections (e.g. the "--" placeholder created by
-  # older customer imports) so an old form value cannot make the report empty.
+  # Abaikan pilihan yang benar-benar tidak valid (mis. placeholder "--" dari
+  # import lama). Salesperson yang ada tetap difilter walaupun
+  # commission_amount-nya 0 - kalau tidak, laporan menampilkan semua invoice.
   if ($employee_id) {
     my $valid = $dbh->selectrow_array(qq|
       SELECT 1 FROM employee
        WHERE id = $employee_id
-         AND sales = '1'
-         AND commission_amount > 0
     |);
     $employee_id = 0 unless $valid;
   }
@@ -201,6 +200,19 @@ sub report {
   }
   if ($employee_id) {
     $where .= " AND a.employee_id = $employee_id";
+  }
+  # Filter Open (invoice belum lunas) / Closed (sudah lunas).
+  # Keduanya dicentang = semua; tidak ada yang dicentang = tidak tampil.
+  my $show_open   = $form->{open}   ? 1 : 0;
+  my $show_closed = $form->{closed} ? 1 : 0;
+  if ($show_open && $show_closed) {
+    # tampilkan semua
+  } elsif ($show_open) {
+    $where .= ' AND a.paid < a.amount - 0.005';
+  } elsif ($show_closed) {
+    $where .= ' AND a.paid >= a.amount - 0.005';
+  } else {
+    $where .= ' AND 1 = 0';
   }
   my $query = qq|
     SELECT e.id, e.name, e.commission_amount AS rate,

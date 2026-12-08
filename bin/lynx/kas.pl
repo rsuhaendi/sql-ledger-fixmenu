@@ -399,6 +399,15 @@ sub view {
        AND a.invoice = true
        AND a.paid >= a.amount - 0.005|) || 0;
   $outstanding_ap += $commission_outstanding;
+  # Total Deposit Customer: kelebihan bayar customer.
+  my $customer_deposit_total = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(deposit), 0) FROM (
+      SELECT c.id, SUM(a.paid - a.amount) AS deposit
+        FROM ar a JOIN customer c ON c.id = a.customer_id
+       WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+       GROUP BY c.id
+    ) deposit_rows|) || 0;
+  $outstanding_ap += $customer_deposit_total;
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
   # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved

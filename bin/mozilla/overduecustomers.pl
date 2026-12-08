@@ -147,7 +147,7 @@ $done
     <th class=listheading align=right>Inv overdue</th>
     <th class=listheading align=right>Overdue</th>
     <th class=listheading align=right>Outstanding</th>
-    <th class=listheading align=left>Oldest Due Date</th>
+    <th class=listheading align=left>Due Date</th>
     <th class=listheading align=right>Hari telat</th>
     <th class=listheading align=left>Status</th>
     <th class=listheading>Suspend</th>

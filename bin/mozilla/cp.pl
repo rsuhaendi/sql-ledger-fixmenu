@@ -564,9 +564,7 @@ javascript:window.history.forward(1);
 	  <td>
 	    <table>
 	      <tr>
-          <th align=right>|.$locale->text('Due Date').qq|</th>
-          <td>&nbsp;</td>
-              </tr>
+	          <th align=right>|.$locale->text('Invoice Date').qq|</th>
 	      <tr>
 		<th align=right>|.$locale->text('Invoice Date').qq|</th>
 		<td>
@@ -1387,21 +1385,7 @@ sub payment_header {
 		<th align=right>|.$locale->text($vc{$form->{vc}}{name}).qq|</th>
 |;
 
-  $duedate = qq|
-	      <tr>
-		<th align=right>|.$locale->text('Due Date').qq|</th>
-		<td>
-		  <table>
-		    <tr>
-		      <th align=right>|.$locale->text('From').qq|</th>
-		      <td><input name=duedatefrom value="$form->{duedatefrom}" title="$myconfig{dateformat}" size=11 class=date>|.&js_calendar("main", "duedatefrom").qq|</td>
-		      <th align=right>|.$locale->text('To').qq|</th>
-		      <td><input name=duedateto value="$form->{duedateto}" title="$myconfig{dateformat}" size=11 class=date>|.&js_calendar("main", "duedateto").qq|</td>
-		    </tr>
-		  </table>
-		</td>
-	      </tr>
-|;
+  $duedate = qq|;
 
   $vcref = qq|<a href=ct.pl?action=edit&db=$form->{vc}&id=$form->{"$form->{vc}_id"}&login=$form->{login}&path=$form->{path} target=_blank>?</a>|;
 

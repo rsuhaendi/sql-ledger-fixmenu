@@ -126,18 +126,6 @@ sub report {
   $form->header;
   print qq|
 <body>
-<script language="javascript">
-<!--
-function confirmSuspend() {
-  var checked = document.querySelectorAll('input[type=checkbox][name^="suspend_"]:checked').length;
-  if (checked === 0) {
-    alert('Centang minimal satu customer.');
-    return false;
-  }
-  return confirm(checked + ' customer akan di-set Suspend. Tagihan cron baru tidak dibuat, invoice belum lunas tetap ada. Lanjutkan?');
-}
-// -->
-</script>
 <form method=post name="main" action="$script_esc">
 <input type=hidden name=path value="$path_esc">
 <input type=hidden name=login value="$login_esc">
@@ -168,7 +156,7 @@ $done
   $total_html
 </table>
 <hr size=3 noshade>
-<p><input class=submit type=submit name=action value="Suspend" onClick="return confirmSuspend();"> customer dicentang</p>
+<p><input class=submit type=submit name=action value="Suspend"> customer dicentang</p>
 </form>
 </body>
 </html>
@@ -176,9 +164,6 @@ $done
 }
 
 sub suspend {
-  my $dbh = $form->dbconnect_noauto(\%myconfig);
-  my $login = $form->{login} || '';
-  my $done = 0;
   my %ids;
   for my $k (keys %$form) {
     if ($k =~ /^suspend_(\d+)$/ && $form->{$k}) { $ids{$1}=1 }
@@ -186,6 +171,58 @@ sub suspend {
   if (!keys %ids) {
     $form->error('Centang minimal satu customer untuk di-set Suspend.');
   }
+
+  my $dbh = $form->dbconnect_noauto(\%myconfig);
+
+  if (!$form->{suspend_confirmed}) {
+    my $id_list = join ',', sort { $a <=> $b } keys %ids;
+    my @selected;
+    if ($id_list) {
+      @selected = @{ $dbh->selectall_arrayref(qq|
+        SELECT id, customernumber, name, isp_status
+          FROM customer
+         WHERE id IN ($id_list)
+         ORDER BY name|, { Slice => {} }) };
+    }
+    my $count = scalar keys %ids;
+    my $names = '';
+    for my $c (@selected) {
+      my $cn = $c->{customernumber} || '';
+      my $nm = $c->{name} || '';
+      my $label = $cn ? "$nm ($cn)" : $nm;
+      $names .= '<li>'.htmlescape($label).'</li>';
+    }
+    my $path_esc = htmlescape($form->{path});
+    my $login_esc = htmlescape($form->{login});
+    my $script_esc = htmlescape($form->{script});
+
+    $form->{title} = 'Confirm!';
+    $form->header;
+    print qq|
+<body>
+<form method="post" name="main" action="$script_esc">
+<h2 class=confirm>Confirm!</h2>
+<h4><b>$count customer akan di-set Suspend.</b></h4>
+<p>Tagihan cron baru tidak dibuat; invoice belum lunas tetap ada. Bisa diaktifkan kembali nanti. Lanjutkan?</p>
+<p>$names</p>
+|;
+    $form->hide_form;
+    print qq|
+<input type=hidden name=path value="$path_esc">
+<input type=hidden name=login value="$login_esc">
+<input type=hidden name=suspend_confirmed value="1">
+<input type=hidden name=action value="suspend">
+<input type=submit class=submit value="Yes">
+</form>
+</body>
+</html>
+|;
+    $dbh->disconnect;
+    return;
+  }
+
+  my $login = $form->{login} || '';
+  my $done = 0;
   for my $id (sort { $a <=> $b } keys %ids) {
     my $rv = $dbh->do(qq|
       UPDATE customer
@@ -206,3 +243,4 @@ sub suspend {
   $form->{suspend_done} = $done;
   &report;
 }
+

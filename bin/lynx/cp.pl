@@ -1024,6 +1024,8 @@ sub update_payments {
 
 sub update_payment {
 
+  my $raw_amount = defined $form->{amount} ? "$form->{amount}" : '';
+
   if ($form->{"$form->{vc}"}) {
     if ($form->{"$form->{vc}"} !~ /--/) {
       $name = qq|$form->{"$form->{vc}"}--$form->{"$form->{vc}_id"}|;
@@ -1276,9 +1278,34 @@ sub update_payment {
     $form->{amount} = $postedamount;
   }
 
+  my $standalone_receipt = ($form->{type} eq 'receipt') && ! $ok;
+
+  if ($standalone_receipt && $raw_amount =~ /\S/) {
+    my $check = $raw_amount;
+    $check =~ s/^\s+|\s+$//g;
+    my $validate = $check;
+    if (($myconfig{numberformat} eq '1.000,00') || ($myconfig{numberformat} eq '1000,00')) {
+      $validate =~ s/\.//g;
+      $validate =~ s/,/./;
+    } elsif ($myconfig{numberformat} eq "1'000.00") {
+      $validate =~ s/'//g;
+    } else {
+      $validate =~ s/,//g;
+    }
+    if ($validate !~ /^(?:\d+(?:\.\d+)?|\.\d+)$/) {
+      $form->error($locale->text('Invalid amount!')." ".$check);
+    }
+  }
+
   if (! $ok) {
-    $form->{amount} = 0;
-    $form->{source} = "";
+    if ($standalone_receipt) {
+      # Pembayaran Cash Receipt tanpa invoice/deposit: pertahankan & formatkan.
+      $form->{amount} = $postedamount;
+      $form->{source} = "" unless $postedamount;
+    } else {
+      $form->{amount} = 0;
+      $form->{source} = "";
+    }
   }
 
   $form->{"old$form->{ARAP}_paid"} = $form->{"$form->{ARAP}_paid"};

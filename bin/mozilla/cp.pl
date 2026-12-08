@@ -2709,7 +2709,7 @@ sub list_checks {
       $column_data{runningnumber} = "<td align=right>$r</td>";
 
       $form->{"id_$i"} = "checked" if $form->{"id_$i"};
-      if ($ref->{source} && $ref->{amount}) {
+      if ($ref->{amount}) {
         $column_data{id} = qq|<td><input name="id_$i" type=checkbox class=checkbox value="$ref->{trans_id}" $form->{"id_$i"}></td>|;
       } else {
         $column_data{id} = qq|<td>&nbsp;</td>|;

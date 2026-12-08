@@ -630,7 +630,13 @@ sub post_payment {
     $form->{exchangerate} = 1;
   }
 
-  $form->update_defaults($myconfig, qq|$form->{type}_$paymentaccno|, $dbh, $form->{source});
+  my $source_key = qq|$form->{type}_$paymentaccno|;
+  if (defined $form->{source} && $form->{source} =~ /\S/) {
+    $form->update_defaults($myconfig, $source_key, $dbh, $form->{source});
+  } else {
+    # Source kosong: generate nomor source berikutnya, jangan posting source kosong.
+    $form->{source} = $form->update_defaults($myconfig, $source_key, $dbh);
+  }
 
   my $query;
   my $sth;
@@ -1170,7 +1176,7 @@ sub payment_register {
               JOIN $arap a ON (a.id = acc.trans_id)
               JOIN $form->{vc} vc ON (vc.id = a.$form->{vc}_id)
               WHERE acc.fx_transaction = '0'
-              AND acc.source = ?
+              AND coalesce(acc.source,'') = ?
               AND acc.chart_id = ?
               GROUP BY vc.id|;
   my $ach = $dbh->prepare($query);
@@ -1209,7 +1215,7 @@ sub payment_register {
 
       if ($option eq 'all') { 
         if ($ref->{amount}) {
-          $ach->execute($ref->{source}, $_->{id});
+          $ach->execute($ref->{source} // '', $_->{id});
           ($amount) = $ach->fetchrow_array;
           $ach->finish;
           if ($form->round_amount($amount,10) == 0) {
@@ -1220,14 +1226,14 @@ sub payment_register {
           }
         }
       } elsif ($option eq 'void') {
-        $ach->execute($ref->{source}, $_->{id});
+        $ach->execute($ref->{source} // '', $_->{id});
         ($amount) = $ach->fetchrow_array;
         $ach->finish;
         next if ($ref->{amount} > 0);
         $ref->{amount} = 0;
         next if $form->round_amount($amount,10);
       } elsif ($option eq 'exclude') {
-        $ach->execute($ref->{source}, $_->{id});
+        $ach->execute($ref->{source} // '', $_->{id});
         ($amount) = $ach->fetchrow_array;
         $ach->finish;
         next if ($form->round_amount($amount,10) == 0);
@@ -1237,7 +1243,7 @@ sub payment_register {
         $pth->finish;
         next unless $ok;
 
-        $ach->execute($ref->{source}, $_->{id});
+        $ach->execute($ref->{source} // '', $_->{id});
         ($amount) = $ach->fetchrow_array;
         $ach->finish;
         next if ($form->round_amount($amount,10) == 0);
@@ -1248,7 +1254,7 @@ sub payment_register {
         $pth->finish;
         next if $ok;
 
-        $ach->execute($ref->{source}, $_->{id});
+        $ach->execute($ref->{source} // '', $_->{id});
         ($amount) = $ach->fetchrow_array;
         $ach->finish;
         next if ($form->round_amount($amount,10) == 0);
@@ -1258,6 +1264,8 @@ sub payment_register {
       $ref->{datetonum} = $form->datetonum($myconfig, $ref->{datepaid});
 
       $form->{"$_->{accno}"} = "$_->{accno}--$_->{description}";
+
+      $ref->{source} = '' unless defined $ref->{source};
 
       if ($ref->{source} && ($ref->{source} eq $samesource)) {
         $i = @{ $source{$_->{accno}} };
@@ -1321,7 +1329,7 @@ sub void_payments {
                  WHERE fx_transaction = '0'
                  AND c.accno = ?
                  AND acc.trans_id = ?
-                 AND acc.source = ?
+                 AND coalesce(acc.source,'') = ?
                  GROUP BY acc.project_id, acc.chart_id|;
   my $sth = $dbh->prepare($query) || $form->dberror($query);
 
@@ -1335,7 +1343,7 @@ sub void_payments {
   for (1 .. $form->{rowcount}) {
     if ($form->{"id_$_"}) {
       for my $trans_id (split /\n/, $form->{"id_$_"}) {
-        $sth->execute($form->{"accno_$_"}, $trans_id, $form->{"source_$_"});
+        $sth->execute($form->{"accno_$_"}, $trans_id, defined $form->{"source_$_"} ? $form->{"source_$_"} : '');
         my ($amount, $id, $project_id, $chart_id) = $sth->fetchrow_array;
         $sth->finish;
 

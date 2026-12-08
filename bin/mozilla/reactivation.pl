@@ -110,10 +110,10 @@ sub report {
   <tr><td align=left><b>$num_rows customer Suspend</b></td></tr>
 </table>
 $done
-<table width=100% border=0 cellpadding=2>
+<table border=0 cellpadding=2 style="width:1%; table-layout:auto">
   <tr>
-    <th align=right nowrap style="background-color: transparent; color: inherit">Customer Name</th>
-    <td nowrap>
+    <th align=left nowrap style="background-color: transparent; color: inherit">Customer Name</th>
+    <td align=left nowrap>
       <input name=customername value="$customername_esc" size=35>
       <input class=submit type=submit name=action value="Continue">
     </td>

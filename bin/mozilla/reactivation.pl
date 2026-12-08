@@ -69,9 +69,9 @@ sub report {
       . '<td align=center><input type=checkbox name="reactivate_'.$r->{id}.'" value=1></td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{contact}).'</td>'
-      . '<td>'.htmlescape($r->{phone}).'</td>'
       . '<td>'.htmlescape($r->{address}).'</td>'
       . '<td>'.htmlescape($r->{salesperson}).'</td>'
+      . '<td nowrap>'.fmt_date($r->{startdate}).'</td>'
       . '<td>'.htmlescape($r->{billing_type}).'</td>'
       . '<td nowrap>'.htmlescape($last_suspend).'</td>'
       . '<td align=right>'.($r->{terms} || 0).'</td></tr>';
@@ -105,9 +105,9 @@ $done
     <th class=listheading>Reactivation</th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
-    <th class=listheading align=left>Phone</th>
     <th class=listheading align=left>Address</th>
     <th class=listheading align=left>Salesperson</th>
+    <th class=listheading align=left>Startdate</th>
     <th class=listheading align=left>Jenis Pembayaran</th>
     <th class=listheading align=left>Last Suspend</th>
     <th class=listheading align=right>Terms</th>

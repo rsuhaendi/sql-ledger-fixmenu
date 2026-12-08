@@ -104,19 +104,23 @@ sub report {
 <form method=post name="main" action="$script_esc">
 <input type=hidden name=path value="$path_esc">
 <input type=hidden name=login value="$login_esc">
+<input type=hidden name=action value="Continue">
 <table width=100%>
   <tr><th class=listtop>Reactivation</th></tr>
   <tr height="5"></tr>
+  <tr>
+    <td>
+      <table width=100% border=0 cellpadding=2>
+        <tr>
+          <th class=listheading align=right nowrap>Customer Name</th>
+          <td><input name=customername value="$customername_esc" size=35 onChange="javascript:document.main.submit()"></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
   <tr><td align=left><b>$num_rows customer Suspend</b></td></tr>
 </table>
 $done
-<table width=100% border=0 cellpadding=2>
-  <tr>
-    <th class=listheading align=right nowrap>Customer Name</th>
-    <td><input name=customername value="$customername_esc" size=35></td>
-    <td><input class=submit type=submit name=action value="Continue"></td>
-  </tr>
-</table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
     <th class=listheading><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>

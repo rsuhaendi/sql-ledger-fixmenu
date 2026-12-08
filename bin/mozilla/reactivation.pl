@@ -72,9 +72,9 @@ sub report {
       . '<td>'.htmlescape($r->{address}).'</td>'
       . '<td>'.htmlescape($r->{salesperson}).'</td>'
       . '<td nowrap>'.fmt_date($r->{startdate}).'</td>'
+      . '<td align=right>'.($r->{terms} || 0).'</td>'
       . '<td>'.htmlescape($r->{billing_type}).'</td>'
-      . '<td nowrap>'.htmlescape($last_suspend).'</td>'
-      . '<td align=right>'.($r->{terms} || 0).'</td></tr>';
+      . '<td nowrap>'.htmlescape($last_suspend).'</td></tr>';
   }
   $rows_html = '<tr class=listrow1><td colspan=9>Tidak ada customer Suspend.</td></tr>' unless @rows;
 
@@ -89,6 +89,7 @@ sub report {
 
   $form->{title} = 'Reactivation';
   $form->header;
+  &check_all(qw(allbox reactivate_));
   print qq|
 <body>
 <form method=post name="main" action="$script_esc">
@@ -102,15 +103,15 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
-    <th class=listheading>Reactivation</th>
+    <th class=listheading><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
     <th class=listheading align=left>Address</th>
     <th class=listheading align=left>Salesperson</th>
     <th class=listheading align=left>Startdate</th>
+    <th class=listheading align=right>Terms</th>
     <th class=listheading align=left>Jenis Pembayaran</th>
     <th class=listheading align=left>Last Suspend</th>
-    <th class=listheading align=right>Terms</th>
   </tr>
   $rows_html
 </table>

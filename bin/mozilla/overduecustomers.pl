@@ -29,7 +29,7 @@ sub report {
   my $dbh = $form->dbconnect(\%myconfig);
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
-           c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
+           c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
            e.name AS salesperson,
            concat_ws(', ', NULLIF(addr.address1,''), NULLIF(addr.address2,''),
                           NULLIF(addr.city,''), NULLIF(addr.state,''),
@@ -48,7 +48,7 @@ sub report {
      WHERE a.approved = '1'
        AND a.paid != a.amount
      GROUP BY c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
-              c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
+              c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,
               e.name, addr.address1, addr.address2, addr.city, addr.state,
               addr.zipcode, addr.country
     HAVING COUNT(*) FILTER (WHERE a.duedate < current_date) > 0
@@ -79,7 +79,7 @@ sub report {
     my $customer = '<a href="ct.pl?action=edit&db=customer&id='.$r->{id}
       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>';
     $rows_html .= '<tr class=listrow'.$j.'>'
-      . '<td>'.htmlescape($r->{customernumber}).'</td>'
+      . '<td>'.htmlescape($r->{billing_type}).'</td>'
       . '<td>'.$customer.'</td>'
       . '<td>'.htmlescape($r->{contact}).'</td>'
       . '<td>'.htmlescape($r->{phone}).'</td>'
@@ -137,7 +137,7 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
-    <th class=listheading align=left>No. customer</th>
+    <th class=listheading align=left>Jenis Pembayaran</th>
     <th class=listheading align=left>Customer</th>
     <th class=listheading align=left>Contact</th>
     <th class=listheading align=left>Phone</th>

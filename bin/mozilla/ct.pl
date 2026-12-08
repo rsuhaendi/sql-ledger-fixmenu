@@ -715,7 +715,7 @@ sub search_name {
   my @now = localtime;
   my $today = sprintf '%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3];
 
-  $form->all_employees(\%myconfig, undef, $today, 0);
+  $form->all_employees(\%myconfig, undef, $today, 1);
   
   if (@{ $form->{all_employee} }) {
     $form->{selectemployee} = "\n";

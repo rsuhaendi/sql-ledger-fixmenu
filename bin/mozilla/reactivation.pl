@@ -112,9 +112,11 @@ sub report {
 $done
 <table width=100% border=0 cellpadding=2>
   <tr>
-    <th class=listheading align=right nowrap>Customer Name</th>
-    <td><input name=customername value="$customername_esc" size=35></td>
-    <td><input class=submit type=submit name=action value="Continue"></td>
+    <th align=right nowrap style="background-color: transparent; color: inherit">Customer Name</th>
+    <td nowrap>
+      <input name=customername value="$customername_esc" size=35>
+      <input class=submit type=submit name=action value="Continue">
+    </td>
   </tr>
 </table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">

@@ -364,6 +364,9 @@ sub login {
     $form->{callback} .= "&main=company_logo";
   }
 
+  # Kirim cookie sesi baru bersama redirect supaya halaman berikutnya
+  # memakai sesi ini (bukan cookie sesi lama).
+  $form->set_cookie;
   $form->redirect;
   
 }
@@ -380,6 +383,7 @@ sub logout {
     User->logout(\%myconfig, \%$form);
   }
 
+  User::clear_session($userspath, $form->{login});
   $form->redirect;
 
 }

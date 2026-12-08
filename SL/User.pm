@@ -100,7 +100,29 @@ sub login {
 
     $self->{password} = $form->{password};
 
+    # Satu sesi per user: tolak login baru jika sesi user ini masih aktif di
+    # perangkat lain, kecuali request ini memang dari sesi tersebut.
+    if ($ENV{HTTP_USER_AGENT}) {
+      my $same_session = 0;
+      if (-f "$userspath/$self->{login}.active") {
+        my ($ck_sessionkey, $ck_password) = ('', '');
+        if (open(my $cfh, '<', "$userspath/$self->{login}.conf")) {
+          my $conf = do { local $/; <$cfh> };
+          close($cfh);
+          ($ck_sessionkey) = $conf =~ /sessionkey\s*=>\s*'([^']*)'/;
+          ($ck_password)   = $conf =~ /password\s*=>\s*'([^']*)'/;
+        }
+        $same_session = session_cookie_valid($self->{login}, request_cookie($self->{login}),
+                                            $ck_sessionkey, $ck_password);
+      }
+      if (!$same_session && session_active($userspath, $self->{login}, $self->{timeout})) {
+        $form->error("User $self->{login} sedang login di perangkat lain. Logout dulu di perangkat tersebut atau tunggu sesinya berakhir.");
+      }
+    }
+
     return -1 unless $self->create_config("$userspath/$self->{login}.conf");
+
+    touch_session($userspath, $self->{login});
     
     $self->{dbpasswd} = unpack 'u', $self->{dbpasswd};
   
@@ -203,6 +225,85 @@ sub logout {
   
   $dbh->disconnect;
 
+}
+
+
+# Satu sesi per user: penanda aktivitas sesi terakhir.
+# File users/<login>.active di-update selama sesi dipakai; login baru
+# ditolak selama penanda masih segar (belum melewati timeout).
+sub session_timeout {
+  my ($timeout) = @_;
+
+  $timeout ||= 1800;
+  $timeout = 1800 if $timeout > 1800;
+
+  $timeout;
+}
+
+sub request_cookie {
+  my ($login) = @_;
+
+  my $cklogin = $login;
+  $cklogin =~ s/(\@| )/_/g;
+  my $ck = '';
+  my $envck = $ENV{HTTP_COOKIE} || '';
+  $envck =~ s/;\s*/;/g;
+  for (split /;/, $envck) {
+    my ($name, $val) = split /=/, $_, 2;
+    $ck = $val if (defined $val && $name eq "SL-$cklogin");
+  }
+
+  $ck;
+}
+
+sub session_cookie_valid {
+  my ($login, $cookie, $sessionkey, $password) = @_;
+
+  return 0 unless $cookie && $sessionkey && defined $password;
+
+  my $s = '';
+  my %ndx = ();
+  for my $i (0 .. length($cookie) - 1) {
+    my $j = substr($sessionkey, $i * 2, 2);
+    $ndx{$j} = substr($cookie, $i, 1);
+  }
+  for (sort keys %ndx) { $s .= $ndx{$_} }
+
+  my $flogin = $login;
+  $flogin =~ s/(\@| )/_/g;
+  my $ckuser = substr($s, 0, length($login));
+  my $ckpass = substr($s, length($login), length($s) - length($login) - 10);
+
+  (($ckuser eq $flogin) && (crypt($ckpass, substr($login, 0, 2)) eq $password)) ? 1 : 0;
+}
+
+sub session_active {
+  my ($userspath, $login, $timeout) = @_;
+
+  return 0 unless $ENV{HTTP_USER_AGENT} && $userspath && $login;
+  my $actfile = "$userspath/$login.active";
+  return 0 unless -f $actfile;
+
+  (time - (stat($actfile))[9]) < session_timeout($timeout) ? 1 : 0;
+}
+
+sub touch_session {
+  my ($userspath, $login) = @_;
+
+  return unless $ENV{HTTP_USER_AGENT} && $userspath && $login;
+  my $actfile = "$userspath/$login.active";
+  # Tulis maksimal sekali semenit supaya tidak membebani tiap request.
+  return if -f $actfile && (time - (stat($actfile))[9]) < 60;
+  if (open(my $fh, '>', $actfile)) {
+    print $fh time;
+    close($fh);
+  }
+}
+
+sub clear_session {
+  my ($userspath, $login) = @_;
+
+  unlink "$userspath/$login.active" if $userspath && $login;
 }
 
 

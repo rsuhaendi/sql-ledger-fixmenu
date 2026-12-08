@@ -141,6 +141,9 @@ if ($form->{action}) {
 
 sub check_password {
 
+  # Request hasil redirect internal setelah login sudah terautentikasi.
+  return if $ENV{SL_INTERNAL_REDIRECT};
+
   if ($myconfig{password}) {
 
     require "$form->{path}/pw.pl";
@@ -156,12 +159,22 @@ sub check_password {
       } else {
         # password checked out, create session
 	if ($ENV{HTTP_USER_AGENT}) {
-	  # create new session
 	  use SL::User;
+	  my $ck = User::request_cookie($form->{login});
+	  my $same_session = ($ck && $myconfig{sessionkey})
+	    ? User::session_cookie_valid($form->{login}, $ck, $myconfig{sessionkey}, $myconfig{password})
+	    : 0;
+	  # Satu sesi per user: tolak login baru jika sesi user ini masih aktif
+	  # di perangkat lain, kecuali request ini memang dari sesi tersebut.
+	  if (!$same_session && User::session_active($userspath, $form->{login}, $myconfig{timeout})) {
+	    $form->error("User $form->{login} sedang login di perangkat lain. Logout dulu di perangkat tersebut atau tunggu sesinya berakhir.");
+	  }
+	  # create new session
 	  $user = new User $memberfile, $form->{login};
 	  $user->{password} = $form->{password};
 	  $user->create_config("$userspath/$form->{login}.conf");
 	  $form->{sessioncookie} = $user->{sessioncookie};
+	  User::touch_session($userspath, $form->{login});
 	}
       }
     } else {
@@ -207,6 +220,8 @@ sub check_password {
 	    &getpassword(1);
 	    exit;
 	  }
+	  use SL::User;
+	  User::touch_session($userspath, $form->{login});
 
 	} else {
 

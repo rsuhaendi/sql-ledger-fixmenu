@@ -528,6 +528,8 @@ sub redirect {
 
     my ($script, $argv) = split(/\?/, $self->{callback});
     my @args = ($^X, $script, $argv);
+    # Request hasil redirect internal sudah terautentikasi di proses login.
+    $ENV{SL_INTERNAL_REDIRECT} = 1;
     exec (@args) or $self->error("$args[0] $args[1]: $!");;
    
   } else {

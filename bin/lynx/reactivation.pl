@@ -119,7 +119,7 @@ $done
     </td>
   </tr>
 </table>
-<table width=100% border=0 cellpadding=2 style="table-layout:auto">
+<table width=100% border=0 cellpadding=1 style="table-layout:auto">
   <tr>
     <th class=listheading colspan=9>Reactivation customers</th>
   </tr>

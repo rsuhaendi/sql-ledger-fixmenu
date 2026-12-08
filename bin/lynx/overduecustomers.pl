@@ -130,27 +130,27 @@ sub report {
 <input type=hidden name=path value="$path_esc">
 <input type=hidden name=login value="$login_esc">
 <table width=100%>
-  <tr><th class=listtop>OverDue</th></tr>
+  <tr><th class=listheading>OverDue</th></tr>
   <tr height="5"></tr>
   <tr><td align=left>$summary</td></tr>
 </table>
 $done
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-  <tr class=listheading>
-    <th class=listheading align=left>Customer</th>
-    <th class=listheading align=left>Contact</th>
-    <th class=listheading align=left>Phone</th>
-    <th class=listheading align=left>Address</th>
-    <th class=listheading align=left>Salesperson</th>
-    <th class=listheading align=left>Jenis Pembayaran</th>
-    <th class=listheading align=right>Terms</th>
-    <th class=listheading align=right>Inv overdue</th>
-    <th class=listheading align=left>Due Date</th>
-    <th class=listheading align=right>Hari telat</th>
-    <th class=listheading align=left>Status</th>
-    <th class=listheading>Suspend</th>
-    <th class=listheading align=right>Overdue</th>
-    <th class=listheading align=right>Outstanding</th>
+  <tr>
+    <th>Customer</th>
+    <th>Contact</th>
+    <th>Phone</th>
+    <th>Address</th>
+    <th>Salesperson</th>
+    <th>Jenis Pembayaran</th>
+    <th>Terms</th>
+    <th>Inv overdue</th>
+    <th>Due Date</th>
+    <th>Hari telat</th>
+    <th>Status</th>
+    <th>Suspend</th>
+    <th>Overdue</th>
+    <th>Outstanding</th>
   </tr>
   $rows_html
   $total_html

@@ -120,16 +120,19 @@ $done
   </tr>
 </table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-  <tr class=listheading>
-    <th class=listheading><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
-    <th class=listheading align=left>Customer</th>
-    <th class=listheading align=left>Contact</th>
-    <th class=listheading align=left>Address</th>
-    <th class=listheading align=left>Salesperson</th>
-    <th class=listheading align=left>Startdate</th>
-    <th class=listheading align=right>Terms</th>
-    <th class=listheading align=left>Jenis Pembayaran</th>
-    <th class=listheading align=left>Last Suspend</th>
+  <tr>
+    <th class=listheading colspan=9>Reactivation customers</th>
+  </tr>
+  <tr>
+    <th><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
+    <th>Customer</th>
+    <th>Contact</th>
+    <th>Address</th>
+    <th>Salesperson</th>
+    <th>Startdate</th>
+    <th>Terms</th>
+    <th>Jenis Pembayaran</th>
+    <th>Last Suspend</th>
   </tr>
   $rows_html
 </table>

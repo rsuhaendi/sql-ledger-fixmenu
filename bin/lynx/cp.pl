@@ -363,6 +363,30 @@ sub overdue_norm_date {
   return sprintf('%04d-%02d-%02d', $y, $m, $dd);
 }
 
+# Tanggal invoice berikutnya (>= hari ini) mengikuti siklus bulanan
+# dari startdate customer (cron menerbitkan invoice sesuai startdate).
+sub next_invoice_date {
+  my ($startdate, $today) = @_;
+  $startdate = &overdue_norm_date($startdate);
+  $today     = &overdue_norm_date($today);
+  return '' unless $startdate && $today;
+  my (undef, undef, $day) = split /-/, $startdate;
+  my $y = int(substr($today, 0, 4));
+  my $m = int(substr($today, 5, 2));
+  for my $k (0 .. 24) {
+    my $mm = $m + $k;
+    my $yy = $y + int(($mm - 1) / 12);
+    $mm = (($mm - 1) % 12) + 1;
+    my @md = (31,28,31,30,31,30,31,31,30,31,30,31);
+    my $last = $md[$mm - 1];
+    $last = 29 if ($mm == 2 && (($yy % 4 == 0 && $yy % 100 != 0) || $yy % 400 == 0));
+    my $dd = ($day > $last) ? $last : $day;
+    my $cand = sprintf('%04d-%02d-%02d', $yy, $mm, $dd);
+    return $cand if $cand ge $today;
+  }
+  return '';
+}
+
 # Selisih hari antara dua tanggal: hasil = $to - $from.
 sub overdue_days {
   my ($from, $to) = @_;
@@ -740,7 +764,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate lasttrans paydate));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate lasttrans paydate startdate));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -771,8 +795,15 @@ sub invoices_due {
         my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
         my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
         if ($due_val < 0) {
-          my $paydate = $form->{"paydate_$i"} || $today_iso;
-          $overdue_disp = -&overdue_days($lastinv, $paydate);
+          # Deposit: hitungan mundur ke invoice berikutnya (siklus startdate).
+          # 0 tepat di tanggal invoice, minus sebelum invoice terbit.
+          my $nextinv = &next_invoice_date($form->{"startdate_$i"}, $today_iso);
+          if ($nextinv) {
+            $overdue_disp = &overdue_days($nextinv, $today_iso);
+          } else {
+            my $paydate = $form->{"paydate_$i"} || $today_iso;
+            $overdue_disp = -&overdue_days($lastinv, $paydate);
+          }
         } else {
           $overdue_disp = &overdue_days($lastinv, $today_iso);
         }
@@ -1033,6 +1064,7 @@ sub update_payments {
       if (($ref->{transdate} || '') gt ($form->{"lasttrans_$i"} || '')) {
         $form->{"lasttrans_$i"} = $ref->{transdate};
       }
+      $form->{"startdate_$i"} = $ref->{startdate} || $form->{"startdate_$i"};
       if (($ref->{paydate} || '') gt ($form->{"paydate_$i"} || '')) {
         $form->{"paydate_$i"} = $ref->{paydate};
       }

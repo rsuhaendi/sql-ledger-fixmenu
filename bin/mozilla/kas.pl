@@ -494,7 +494,9 @@ sub view {
   my $cs_active = $cs_total - $cs_susp;
   $dbh->disconnect;
 
-  my $balancing  = $tot_akhir - $outstanding_ap - $proj_total_1010 - $paid_outside_amount;
+  my $balancing  = $tot_akhir - $outstanding_ap - $paid_outside_amount;
+  # Card Outstanding AP menampilkan AP + total proyeksi Accrual.
+  my $outstanding_ap_acc = $outstanding_ap + $proj_total_acc;
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
@@ -685,7 +687,7 @@ sub view {
     </td>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP</div>
-      <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap).qq|</div>
+      <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap_acc).qq|</div>
     </td>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Balancing</div>

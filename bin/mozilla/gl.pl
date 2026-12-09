@@ -1245,8 +1245,6 @@ sub form_header {
   for (qw(reference description notes)) { $form->{$_} = $form->quote($form->{$_}) }
   
   $reference_documents = &references;
-  # Tabel Reference Documents rata kanan agar tidak mengganggu form.
-  $reference_documents =~ s/<table>/<table align=right>/;
 
   if (($rows = $form->numtextrows($form->{description}, 50)) > 1) {
     $description = qq|<textarea name=description rows=$rows cols=50 wrap=soft>$form->{description}</textarea>|;
@@ -1348,6 +1346,7 @@ sub form_header {
   <tr>
     <td>
       <table>
+	<tr><td colspan=4 align=left>$reference_documents</td></tr>
 	<tr>
           $reference
 	  $transdate
@@ -1364,7 +1363,6 @@ sub form_header {
 	  <th align=right>|.$locale->text('Notes').qq|</th>
 	  <td colspan=3>$notes</td>
 	</tr>
-	$reference_documents
       </table>
     </td>
   </tr>

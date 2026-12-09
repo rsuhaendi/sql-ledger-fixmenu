@@ -1356,7 +1356,7 @@ sub form_header {
 	  $exchangerate
 	</tr>
 	<tr>
-	  <th align=right>|.$locale->text('Memo').qq|</th>
+	  <th align=right>|.$locale->text('Description').qq|</th>
 	  <td colspan=3>$description</td>
 	</tr>
 	<tr>

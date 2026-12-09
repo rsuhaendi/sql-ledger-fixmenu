@@ -789,12 +789,16 @@ sub invoices_due {
       # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
       # tanggal bayar ke tanggal invoice.
       my $overdue_disp = '';
+      my $overdue_style = '';
       my $lastinv = $form->{"lastinvdate_$i"} || $form->{"lasttrans_$i"} || '';
       if ($lastinv) {
         my @now = localtime;
         my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
         my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
         if ($due_val < 0) {
+          # Tandai baris deposit agar 0 milik deposit (dibayar di muka)
+          # beda dengan 0 milik invoice biasa.
+          $overdue_style = ' style="color:#0a7d12" title="Deposit"';
           # Deposit: hitungan mundur ke invoice berikutnya (siklus startdate).
           # 0 tepat di tanggal invoice, minus sebelum invoice terbit.
           my $nextinv = &next_invoice_date($form->{"startdate_$i"}, $today_iso);
@@ -808,7 +812,7 @@ sub invoices_due {
           $overdue_disp = &overdue_days($lastinv, $today_iso);
         }
       }
-      $column_data{overdue} = qq|<td align=right>$overdue_disp&nbsp;</td>|;
+      $column_data{overdue} = qq|<td align=right$overdue_style>$overdue_disp&nbsp;</td>|;
     }
     
     $column_data{memo} = qq|<td align=center><input name="memo_$i" size=20 value="|.$form->quote($form->{"memo_$i"}).qq|"></td>|;

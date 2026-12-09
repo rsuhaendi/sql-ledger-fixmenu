@@ -164,7 +164,7 @@ sub payment {
 
   # setup customer/vendor selection for open invoices
   if ($form->{all_vc}) {
-    $form->all_vc(\%myconfig, $form->{vc}, $form->{ARAP}, undef, $form->{datepaid});
+    $form->all_vc(\%myconfig, $form->{vc}, $form->{ARAP}, undef, $form->{datepaid}, undef, undef, undef, 1);
   } else {
     CP->get_openvc(\%myconfig, \%$form);
     if ($myconfig{vclimit} > 0) {
@@ -1132,7 +1132,7 @@ sub update_payment {
       $form->{paymentmethod} = "";
       $form->{oldpaymentmethod} = "";
       
-      $form->all_vc(\%myconfig, $form->{vc}, $form->{ARAP}, undef, $form->{datepaid});
+      $form->all_vc(\%myconfig, $form->{vc}, $form->{ARAP}, undef, $form->{datepaid}, undef, undef, undef, 1);
       
       if (@{ $form->{"all_$form->{vc}"} }) {
         for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }

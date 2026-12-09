@@ -2760,7 +2760,7 @@ sub get_defaults {
 
   
 sub all_vc {
-  my ($self, $myconfig, $vc, $module, $dbh, $transdate, $job, $openinv, $openord) = @_;
+  my ($self, $myconfig, $vc, $module, $dbh, $transdate, $job, $openinv, $openord, $exc_suspend) = @_;
   
   my $ref;
   my $disconnect;
@@ -2789,6 +2789,11 @@ sub all_vc {
   if ($transdate) {
     $where .= qq| AND (vc.startdate IS NULL OR vc.startdate <= '$transdate')
                   AND (vc.enddate IS NULL OR vc.enddate >= '$transdate')|;
+  }
+  # Customer Suspend tidak ditampilkan (mis. di halaman cash receipts);
+  # muncul lagi otomatis setelah statusnya aktif kembali.
+  if ($exc_suspend && $vc eq 'customer') {
+    $where .= " AND coalesce(vc.isp_status,'Aktif') != 'Suspend'";
   }
 
   $query .= qq|SELECT count(*) FROM $vc vc

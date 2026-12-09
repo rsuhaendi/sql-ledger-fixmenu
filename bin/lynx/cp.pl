@@ -773,7 +773,13 @@ sub invoices_due {
     $form->hide_form("$form->{vc}_id_$i", "$form->{vc}number_$i");
     
     $form->{"checked_$i"} = ($form->{"checked_$i"}) ? "checked" : "";
-    $column_data{checked} = qq|<td align=center><input name="checked_$i" type=checkbox class=checkbox $form->{"checked_$i"} onChange="javascript:document.main.submit()"></td>|;
+    # Baris deposit (Due negatif): checkbox tengah membuka mode detail
+    # per invoice agar rapi, bukan mengisi Amount otomatis.
+    my $checked_action = 'javascript:document.main.submit()';
+    if ($form->parse_amount(\%myconfig, $form->{"due_$i"}) < 0) {
+      $checked_action = "javascript:document.main.detail_$i.checked=true;document.main.submit()";
+    }
+    $column_data{checked} = qq|<td align=center><input name="checked_$i" type=checkbox class=checkbox $form->{"checked_$i"} onChange="$checked_action"></td>|;
     
     $form->{"detail_$i"} = ($form->{"detail_$i"}) ? "checked" : "";
     $column_data{detail} = qq|<td align=center><input name="detail_$i" type=checkbox class=checkbox $form->{"detail_$i"} onChange="javascript:document.main.submit()"></td>|;

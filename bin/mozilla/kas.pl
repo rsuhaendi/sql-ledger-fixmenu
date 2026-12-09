@@ -668,6 +668,21 @@ $base_hidden
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=60% style="padding-right:0">
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+      <colgroup><col><col style="width:33%"></colgroup>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
+      <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
+      <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
+      <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
+      <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
+      <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
+      <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
+    </table>
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+      <colgroup><col><col style="width:33%"></colgroup>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
+      <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
+    </table>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir</th></tr>
       <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
@@ -688,21 +703,6 @@ $base_hidden
       <tr style="background:#f7f3e3; color:#6b5c3e; font-size:11px"><th align=left style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Account</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Opening</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Income</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Expense</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Ending</th></tr>
       $balance_rows_html
       <tr style="background:#FBFFE7"><th align=left style="padding:7px 8px; border-top:1px solid #d9ceb2; color:#5a4a2f">TOTAL</th><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
-    </table>
-    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
-      <colgroup><col><col style="width:33%"></colgroup>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
-      <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
-      <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
-      <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
-      <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
-      <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
-      <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
-    </table>
-    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
-      <colgroup><col><col style="width:33%"></colgroup>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
-      <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

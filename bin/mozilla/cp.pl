@@ -654,7 +654,7 @@ sub invoices_due {
     <td>
       <table width=100%>
         <tr>
-          <td colspan=$colspan align=left><b>$vc_count $vcname</b></td>
+          <td colspan=$colspan align=left><b>$vc_count</b></td>
         </tr>
         <tr>
           <th class=listheading colspan=$colspan>$invoice</th>

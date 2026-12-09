@@ -428,12 +428,21 @@ sub view {
       AND a.billing_cycle IS NOT NULL
       AND a.transdate >= date '$period_start_sql' AND a.transdate <= date '$period_end_sql'|);
 
-  # Deposit customer: kelebihan bayar (paid > amount) per customer.
+  # Deposit customer: kelebihan bayar (paid > amount) per customer,
+  # dipisah per akun bank/kas tujuan uangnya (acc_trans 10xx).
   my $dep_rows = $dbh->selectall_arrayref(qq|
-    SELECT c.name, MAX(a.datepaid) AS lastpaid, SUM(a.paid - a.amount) AS deposit
+    SELECT c.name, MAX(a.datepaid) AS lastpaid, ch.accno, ch.description AS acctdesc,
+           SUM(a.paid - a.amount) AS deposit
       FROM ar a JOIN customer c ON c.id = a.customer_id
+      LEFT JOIN LATERAL (
+        SELECT ch2.accno, ch2.description
+          FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+         WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+         ORDER BY abs(ac2.amount) DESC
+         LIMIT 1
+      ) ch ON true
      WHERE a.approved = '1' AND a.paid > a.amount + 0.005
-     GROUP BY c.name
+     GROUP BY c.name, ch.accno, ch.description
      ORDER BY lastpaid DESC NULLS LAST, name|, { Slice => {} });
   my $dep_total = 0;
   my $deposit_rows_html = '';
@@ -442,9 +451,11 @@ sub view {
     my $depdate = $d->{lastpaid} || '';
     $depdate =~ s/\D//g;
     $depdate = cf_date($depdate) if $depdate;
+    my $akun = $d->{acctdesc} || $d->{accno} || '-';
     $deposit_rows_html .= qq|<tr><td align=left>|.
       ($depdate ? $depdate.' - ' : '').
       htmlescape($d->{name}).
+      qq|</td><td align=left>|.htmlescape($akun).
       qq|</td><td align=right>|.$fmt->($d->{deposit}).qq|</td></tr>|;
   }
 
@@ -685,10 +696,11 @@ $base_hidden
       <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
-      <colgroup><col><col style="width:33%"></colgroup>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
+      <colgroup><col><col><col style="width:32%"></colgroup>
+      <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
+      <tr><th align=left>Customer</th><th align=left>Akun</th><th align=right>Jumlah</th></tr>
       $deposit_rows_html
-      <tr><td align=left style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
+      <tr><td align=left colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

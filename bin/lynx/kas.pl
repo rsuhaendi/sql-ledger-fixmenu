@@ -627,6 +627,17 @@ sub view {
 
 <p style="margin:2pt 0; padding-left:8px"><b>$cs_total Customers, <span style="color:#0a7d12">$cs_active aktif</span>, <span style="color:#c00">$cs_susp suspend</span></b></p>
 
+<table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+  <colgroup><col><col style="width:33%"></colgroup>
+  <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
+  <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
+  <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
+  <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
+  <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
+  <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
+  <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
+</table>
+
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
@@ -666,16 +677,6 @@ $base_hidden
 <table width=100% border=0 cellpadding=4>
 <tr valign=top>
   <td width=60% style="padding-right:0">
-    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
-      <colgroup><col><col style="width:33%"></colgroup>
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
-      <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
-      <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
-      <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
-      <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
-      <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
-      <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
-    </table>
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
       <colgroup><col><col style="width:33%"></colgroup>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>

@@ -523,6 +523,12 @@ sub get_openinvoices {
 		   AND vc.business_id = $id| if $id;
 		   
   }
+
+  # Customer Suspend tidak ditampilkan di daftar pembayaran;
+  # muncul lagi otomatis setelah statusnya aktif kembali.
+  if ($form->{vc} eq 'customer') {
+    $where .= qq| AND coalesce(vc.isp_status,'Aktif') != 'Suspend'|;
+  }
   
   # Kolom tambahan untuk halaman Cash -> Receipts: alamat dan site pelanggan,
   # serta salesperson yang tercatat di invoice (ar.employee_id).

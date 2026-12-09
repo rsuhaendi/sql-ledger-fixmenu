@@ -342,14 +342,36 @@ sub prepare_payments_header {
 }
 
 
-# Selisih hari antara dua tanggal ISO (YYYY-MM-DD): hasil = $to - $from.
+# Normalisasi tanggal ke ISO (YYYY-MM-DD). Menerima ISO dari database
+# maupun format tampilan user (mm-dd-yyyy / dd-mm-yyyy sesuai dateformat).
+sub overdue_norm_date {
+  my ($d) = @_;
+  return '' unless $d;
+  my @n = ($d =~ /(\d+)/g);
+  return '' unless @n >= 3;
+  my ($y, $m, $dd);
+  if ($n[0] > 31) {
+    ($y, $m, $dd) = @n[0 .. 2];
+  } elsif ($n[2] > 31) {
+    $y = $n[2];
+    if (($myconfig{dateformat} || 'mm-dd-yy') =~ /^dd/) { ($dd, $m) = ($n[0], $n[1]) }
+    else                                               { ($m, $dd) = ($n[0], $n[1]) }
+  } else {
+    return '';
+  }
+  return '' unless $m >= 1 && $m <= 12 && $dd >= 1 && $dd <= 31;
+  return sprintf('%04d-%02d-%02d', $y, $m, $dd);
+}
+
+# Selisih hari antara dua tanggal: hasil = $to - $from.
 sub overdue_days {
   my ($from, $to) = @_;
+  $from = &overdue_norm_date($from);
+  $to   = &overdue_norm_date($to);
   return 0 unless $from && $to;
   require Time::Local;
   my @a = split /-/, $from;
   my @b = split /-/, $to;
-  return 0 unless @a == 3 && @b == 3;
   my $t1 = Time::Local::timegm(0, 0, 12, $a[2], $a[1] - 1, $a[0]);
   my $t2 = Time::Local::timegm(0, 0, 12, $b[2], $b[1] - 1, $b[0]);
   return int(($t2 - $t1) / 86400);

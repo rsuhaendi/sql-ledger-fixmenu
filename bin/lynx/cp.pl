@@ -739,9 +739,9 @@ sub invoices_due {
       $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;
       $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
 
-      # OverDue: jumlah hari sejak startdate customer.
+      # OverDue: selisih hari terhadap startdate customer (0 bila pas).
       # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
-      # tanggal bayar ke startdate; 0 bila tanggalnya sama.
+      # tanggal bayar ke startdate.
       my $overdue_disp = '';
       my $startdate = $form->{"startdate_$i"} || '';
       if ($startdate) {
@@ -752,7 +752,7 @@ sub invoices_due {
           my $paydate = $form->{"paydate_$i"} || $today_iso;
           $overdue_disp = -&overdue_days($startdate, $paydate);
         } else {
-          $overdue_disp = &overdue_days($startdate, $today_iso) + 1;
+          $overdue_disp = &overdue_days($startdate, $today_iso);
         }
       }
       $column_data{overdue} = qq|<td align=right>$overdue_disp&nbsp;</td>|;

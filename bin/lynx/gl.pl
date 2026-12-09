@@ -1284,7 +1284,7 @@ sub form_header {
 	  $exchangerate
 	</tr>
 	<tr>
-	  <th align=right>|.$locale->text('Description').qq|</th>
+	  <th align=right>|.$locale->text('Description').qq| <font color=red>*</font></th>
 	  <td colspan=3>$description</td>
 	</tr>
 	<tr>

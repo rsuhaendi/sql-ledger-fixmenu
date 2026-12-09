@@ -390,13 +390,11 @@ sub view {
            COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') != 'Suspend' AND c.enddate IS NULL),
            COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') = 'Suspend' OR c.enddate IS NOT NULL)
     FROM customer c
-    WHERE coalesce(c.isp_status,'Aktif') != 'Suspend'
-      AND c.enddate IS NULL
-      AND EXISTS (
-        SELECT 1 FROM customertax ct
-        JOIN chart ch ON ch.id = ct.chart_id
-        WHERE ct.customer_id = c.id AND ch.accno = '2310'
-      )|);
+    WHERE EXISTS (
+      SELECT 1 FROM customertax ct
+      JOIN chart ch ON ch.id = ct.chart_id
+      WHERE ct.customer_id = c.id AND ch.accno = '2310'
+    )|);
   $proj_base_1010 ||= 0;
   $proj_base_accrual ||= 0;
   $proj_cust_total ||= 0;

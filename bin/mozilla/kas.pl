@@ -683,26 +683,25 @@ $base_hidden
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
       <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
     </table>
+    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #d9ceb2; border-radius:8px; border-collapse:separate; overflow:hidden">
+      <tr><th colspan=5 align=left style="padding:8px 8px; border-bottom:1px solid #d9ceb2; font-size:12px; color:#5a4a2f; font-weight:600; background:#FBFFE7">Saldo GL &mdash; |.htmlescape($period_text).qq|</th></tr>
+      <tr style="background:#f7f3e3; color:#6b5c3e; font-size:11px"><th align=left style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Account</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Opening</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Income</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Expense</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Ending</th></tr>
+      $balance_rows_html
+      <tr style="background:#FBFFE7"><th align=left style="padding:7px 8px; border-top:1px solid #d9ceb2; color:#5a4a2f">TOTAL</th><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
+    </table>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir</th></tr>
       <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
       $mutasi_rows
     </table>
-    <br>
+  </td>
+  <td width=40% style="padding-left:16px">
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse; table-layout:fixed">
       <colgroup><col style="width:67%"><col style="width:20%"><col style="width:13%"></colgroup>
       <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
       <tr><th align=left>Customer</th><th align=left>Akun</th><th align=right>Jumlah</th></tr>
       $deposit_rows_html
       <tr><td align=left colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
-    </table>
-  </td>
-  <td width=40% style="padding-left:16px">
-    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #d9ceb2; border-radius:8px; border-collapse:separate; overflow:hidden">
-      <tr><th colspan=5 align=left style="padding:8px 8px; border-bottom:1px solid #d9ceb2; font-size:12px; color:#5a4a2f; font-weight:600; background:#FBFFE7">Saldo GL &mdash; |.htmlescape($period_text).qq|</th></tr>
-      <tr style="background:#f7f3e3; color:#6b5c3e; font-size:11px"><th align=left style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Account</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Opening</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Income</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Expense</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Ending</th></tr>
-      $balance_rows_html
-      <tr style="background:#FBFFE7"><th align=left style="padding:7px 8px; border-top:1px solid #d9ceb2; color:#5a4a2f">TOTAL</th><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

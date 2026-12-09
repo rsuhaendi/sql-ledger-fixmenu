@@ -641,10 +641,21 @@ sub invoices_due {
     $vcnumber = $locale->text('Vendor Number');
   }
 
+  # Hitung customer/vendor unik yang muncul di daftar.
+  my %vc_seen;
+  for my $row (1 .. $form->{rowcount}) {
+    my $vcid = $form->{"$form->{vc}_id_$row"} || $form->{"name_$row"};
+    $vc_seen{$vcid} = 1 if defined $vcid && $vcid ne '';
+  }
+  my $vc_count = scalar keys %vc_seen;
+
   print qq|
   <tr>
     <td>
       <table width=100%>
+        <tr>
+          <td colspan=$colspan align=left><b>$vc_count $vcname</b></td>
+        </tr>
         <tr>
           <th class=listheading colspan=$colspan>$invoice</th>
         </tr>

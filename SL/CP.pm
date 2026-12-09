@@ -156,6 +156,12 @@ sub get_openvc {
   $form->{vc} =~ s/;//g;
   my $arap = ($form->{vc} eq 'customer') ? 'ar' : 'ap';
 
+  # Customer Suspend tidak ditampilkan di daftar pembayaran;
+  # muncul lagi otomatis setelah statusnya aktif kembali.
+  if ($form->{vc} eq 'customer') {
+    $where .= qq| AND coalesce(vc.isp_status,'Aktif') != 'Suspend'|;
+  }
+
   my $sth;
   my $ref;
   my $i = 0;

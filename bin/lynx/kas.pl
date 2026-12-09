@@ -346,7 +346,23 @@ sub view {
   # memakai SEMUA customer yang ditandai PPN (bukan hanya yang lunas).
   # Proyeksi memakai periode BULAN KALENDER (1 s/d akhir bulan),
   # berbeda dari siklus tagihan 16-15 yang dipakai bagian lain.
-  my ($pjy, $pjm) = (int(substr($r->{rdnum},0,4)), int(substr($r->{rdnum},4,2)));
+  # Default: bulan SEBELUM tanggal rekonsiliasi (recon Des -> November),
+  # bisa diganti dengan parameter projmonth=YYYYMM.
+  my $recon_ym = substr($r->{rdnum}, 0, 6);
+  my $proj_ym;
+  if ($form->{projmonth} && $form->{projmonth} =~ /^(\d{6})$/) {
+    $proj_ym = $1;
+  } else {
+    my $py = int(substr($recon_ym,0,4));
+    my $pm = int(substr($recon_ym,4,2)) - 1;
+    if ($pm == 0) { $pm = 12; $py--; }
+    $proj_ym = sprintf('%04d%02d', $py, $pm);
+  }
+  my ($pjy, $pjm) = (int(substr($proj_ym,0,4)), int(substr($proj_ym,4,2)));
+  my ($pry, $prm) = ($pjm == 1) ? ($pjy-1, 12) : ($pjy, $pjm-1);
+  my ($nxy, $nxm) = ($pjm == 12) ? ($pjy+1, 1) : ($pjy, $pjm+1);
+  my $proj_prev_ym = sprintf('%04d%02d', $pry, $prm);
+  my $proj_next_ym = sprintf('%04d%02d', $nxy, $nxm);
   my @pj_mdays = (31,28,31,30,31,30,31,31,30,31,30,31);
   my $pj_days = $pj_mdays[$pjm-1];
   $pj_days = 29 if ($pjm == 2 && (($pjy % 4 == 0 && $pjy % 100 != 0) || $pjy % 400 == 0));
@@ -649,7 +665,7 @@ sub view {
 
 <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
   <colgroup><col><col style="width:18%"><col style="width:13%"></colgroup>
-  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN <span style="float:right; font-weight:normal">|.htmlescape($proj_period_text).qq|</span></th></tr>
+  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN <span style="float:right; font-weight:normal"><a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym">&laquo;</a> |.htmlescape($proj_period_text).qq| <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym">&raquo;</a></span></th></tr>
   <tr><th align=left>&nbsp;</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
   <tr><td align=left>Total Pelanggan Billing</td><td align=right colspan=2>|.$proj_cust_label.qq|</td></tr>
   <tr><td></td><td align=right>|.$fmt->($proj_base_accrual).qq|</td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>

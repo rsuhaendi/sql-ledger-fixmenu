@@ -352,12 +352,13 @@ sub view {
   $pj_days = 29 if ($pjm == 2 && (($pjy % 4 == 0 && $pjy % 100 != 0) || $pjy % 400 == 0));
   my $proj_period_start_sql = sprintf('%04d-%02d-01', $pjy, $pjm);
   my $proj_period_end_sql   = sprintf('%04d-%02d-%02d', $pjy, $pjm, $pj_days);
-  my ($proj_base_1010) = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(a.amount), 0)
+  # Cash = invoice lunas; Accrual = semua invoice terbit di bulan itu.
+  my ($proj_base_1010, $proj_base_accrual) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(CASE WHEN a.amount = a.paid THEN a.amount ELSE 0 END), 0),
+           COALESCE(SUM(a.amount), 0)
     FROM ar a
     JOIN customer c ON c.id = a.customer_id
     WHERE a.approved = '1'
-      AND a.amount = a.paid
       AND a.transdate >= date '$proj_period_start_sql'
       AND a.transdate <= date '$proj_period_end_sql'
       AND EXISTS (
@@ -376,6 +377,7 @@ sub view {
       WHERE ct.customer_id = c.id AND ch.accno = '2310'
     )|);
   $proj_base_1010 ||= 0;
+  $proj_base_accrual ||= 0;
   $proj_cust_total ||= 0;
   $proj_cust_aktif ||= 0;
   $proj_cust_suspend ||= 0;
@@ -384,6 +386,13 @@ sub view {
   my $proj_ppn_1010   = $proj_dpp_1010 * 0.11;
   my $proj_bhp_1010   = $proj_dpp_1010 * 0.0175;
   my $proj_total_1010 = $proj_ppn_1010 + $proj_bhp_1010;
+  my $proj_dpp_acc    = $proj_base_accrual / 1.11;
+  my $proj_ppn_acc    = $proj_dpp_acc * 0.11;
+  my $proj_bhp_acc    = $proj_dpp_acc * 0.0175;
+  my $proj_total_acc  = $proj_ppn_acc + $proj_bhp_acc;
+  my $ps_disp = $proj_period_start_sql; $ps_disp =~ s/-//g;
+  my $pe_disp = $proj_period_end_sql;   $pe_disp =~ s/-//g;
+  my $proj_period_text = 'Periode '.cf_date($ps_disp).' s/d '.cf_date($pe_disp);
 
   # Pembayaran di luar periode (setelah periode aktif)
   my ($paid_outside_count, $paid_outside_amount) = $dbh->selectrow_array(qq|
@@ -643,14 +652,15 @@ sub view {
 <p style="margin:2pt 0; padding-left:2px"><b>$cs_total Customers, <span style="color:#0a7d12">$cs_active aktif</span>, <span style="color:#c00">$cs_susp suspend</span></b></p>
 
 <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
-  <colgroup><col><col style="width:33%"></colgroup>
-  <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN</th></tr>
-  <tr><td align=left>Total Pelanggan Billing</td><td align=right>|.$proj_cust_label.qq|</td></tr>
-  <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
-  <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
-  <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
-  <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
-  <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
+  <colgroup><col><col style="width:18%"><col style="width:18%"></colgroup>
+  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN <span style="float:right; font-weight:normal">|.htmlescape($proj_period_text).qq|</span></th></tr>
+  <tr><th align=left>&nbsp;</th><th align=right>Cash</th><th align=right>Accrual</th></tr>
+  <tr><td align=left>Total Pelanggan Billing</td><td align=right colspan=2>|.$proj_cust_label.qq|</td></tr>
+  <tr><td></td><td align=right>|.$fmt->($proj_base_1010).qq|</td><td align=right>|.$fmt->($proj_base_accrual).qq|</td></tr>
+  <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td><td align=right>|.$fmt->($proj_dpp_acc).qq|</td></tr>
+  <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td><td align=right>|.$fmt->($proj_ppn_acc).qq|</td></tr>
+  <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td><td align=right>|.$fmt->($proj_bhp_acc).qq|</td></tr>
+  <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_acc).qq|</b></td></tr>
 </table>
 
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">

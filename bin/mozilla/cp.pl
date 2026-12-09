@@ -1046,7 +1046,12 @@ sub update_payments {
   }
   if ($filters_changed) {
     $form->remove_locks(\%myconfig, undef, $form->{arap});
+    # 'overdue' bukan kolom SQL: ambil daftar dengan urutan default,
+    # tampilan diurutkan menurut OverDue setelahnya.
+    my $sort_save = $form->{sort};
+    $form->{sort} = 'name' if (($sort_save || '') eq 'overdue');
     CP->get_openinvoices(\%myconfig, \%$form);
+    $form->{sort} = $sort_save;
     $form->{redo} = 1;
   }
  

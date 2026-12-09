@@ -344,8 +344,14 @@ sub view {
   # Proyeksi BHP/USO+PPN dari customer yang ditandai PPN.
   # Angka rupiah memakai invoice lunas periode ini; hitungan pelanggan
   # memakai SEMUA customer yang ditandai PPN (bukan hanya yang lunas).
-  my $proj_period_start_sql = sql_date(period_start($r->{rdnum}));
-  my $proj_period_end_sql   = sql_date(period_end($r->{rdnum}));
+  # Proyeksi memakai periode BULAN KALENDER (1 s/d akhir bulan),
+  # berbeda dari siklus tagihan 16-15 yang dipakai bagian lain.
+  my ($pjy, $pjm) = (int(substr($r->{rdnum},0,4)), int(substr($r->{rdnum},4,2)));
+  my @pj_mdays = (31,28,31,30,31,30,31,31,30,31,30,31);
+  my $pj_days = $pj_mdays[$pjm-1];
+  $pj_days = 29 if ($pjm == 2 && (($pjy % 4 == 0 && $pjy % 100 != 0) || $pjy % 400 == 0));
+  my $proj_period_start_sql = sprintf('%04d-%02d-01', $pjy, $pjm);
+  my $proj_period_end_sql   = sprintf('%04d-%02d-%02d', $pjy, $pjm, $pj_days);
   my ($proj_base_1010) = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.amount), 0)
     FROM ar a

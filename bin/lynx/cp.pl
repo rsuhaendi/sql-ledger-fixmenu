@@ -1943,6 +1943,9 @@ sub back {
 
   $form->{olddatepaid} = "";
   $form->{redo} = "";
+  # Jangan bawa nilai amount dari halaman detail ke filter receipts.
+  $form->{amount} = "";
+  $form->{oldamount} = "";
   for $i (1 .. $form->{rowcount}) {
     for (qw(checked amount due paid totaldue id)) { $form->{"${_}_$i"} = "" }
   }

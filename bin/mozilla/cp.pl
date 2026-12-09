@@ -740,7 +740,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson startdate paydate));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate paydate));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -761,20 +761,20 @@ sub invoices_due {
       $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;
       $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
 
-      # OverDue: selisih hari terhadap startdate customer (0 bila pas).
+      # OverDue: selisih hari terhadap invoice terakhir (0 bila pas).
       # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
-      # tanggal bayar ke startdate.
+      # tanggal bayar ke tanggal invoice.
       my $overdue_disp = '';
-      my $startdate = $form->{"startdate_$i"} || '';
-      if ($startdate) {
+      my $lastinv = $form->{"lastinvdate_$i"} || '';
+      if ($lastinv) {
         my @now = localtime;
         my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
         my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
         if ($due_val < 0) {
           my $paydate = $form->{"paydate_$i"} || $today_iso;
-          $overdue_disp = -&overdue_days($startdate, $paydate);
+          $overdue_disp = -&overdue_days($lastinv, $paydate);
         } else {
-          $overdue_disp = &overdue_days($startdate, $today_iso);
+          $overdue_disp = &overdue_days($lastinv, $today_iso);
         }
       }
       $column_data{overdue} = qq|<td align=right>$overdue_disp&nbsp;</td>|;
@@ -1029,7 +1029,10 @@ sub update_payments {
       $form->{"name_$i"} = $ref->{name};
       for (qw(address site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
-      $form->{"startdate_$i"} = $ref->{startdate} || '';
+      # Tanggal invoice terakhir (baris dengan amount > 0) dan pembayaran terakhir.
+      if (($ref->{amount} || 0) > 0 && ($ref->{transdate} || '') gt ($form->{"lastinvdate_$i"} || '')) {
+        $form->{"lastinvdate_$i"} = $ref->{transdate};
+      }
       if (($ref->{paydate} || '') gt ($form->{"paydate_$i"} || '')) {
         $form->{"paydate_$i"} = $ref->{paydate};
       }

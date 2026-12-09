@@ -920,6 +920,11 @@ sub payments_footer {
   if (! $form->{payments_detail}) {
     delete $button{'Back'};
   }
+
+  # Pindah deposit ke customer lain hanya di halaman Receipts (list).
+  if ($form->{vc} eq 'customer' && ! $form->{payments_detail}) {
+    $button{'Pindah Deposit'} = { ndx => 8, key => 'T', value => 'Pindah Deposit' };
+  }
   
   $form->print_button(\%button);
 
@@ -1970,6 +1975,60 @@ sub back {
 
 }
 
+
+sub pindah_deposit {
+
+  # Pindahkan baris deposit (kelebihan bayar) milik satu customer
+  # ke customer lain yang invoice-nya dicentang. Setelah itu deposit
+  # tampil sebagai kredit di customer tujuan dan bisa diterapkan
+  # lewat tombol Post seperti biasa (mekanisme resmi SQL-Ledger).
+  $form->error('Fitur ini hanya untuk halaman Receipts.') unless $form->{vc} eq 'customer';
+
+  my ($dep_row, $target_row);
+  for my $i (1 .. $form->{rowcount}) {
+    next unless $form->{"checked_$i"};
+    my $due = $form->parse_amount(\%myconfig, $form->{"due_$i"});
+    $dep_row = $i if $due < 0;
+    $target_row = $i if $due > 0 && ! $target_row;
+  }
+  $form->error('Centang satu baris deposit dan satu baris invoice customer tujuan!')
+    unless defined $dep_row && defined $target_row;
+
+  my $target_id = $form->{"$form->{vc}_id_$target_row"} || 0;
+  $form->error('Customer tujuan tidak valid!') unless $target_id;
+  $target_id *= 1;
+
+  my $dbh = $form->dbconnect_noauto(\%myconfig);
+  my @dep_ids = split / /, ($form->{"id_$dep_row"} || '');
+  my $moved = 0;
+  for my $id (@dep_ids) {
+    next unless $id =~ /^\d+$/;
+    my $rv = $dbh->do(qq|UPDATE ar SET customer_id = $target_id
+                          WHERE id = $id AND paid > amount + 0.005|);
+    $moved += $rv || 0;
+  }
+
+  if ($moved) {
+    $dbh->commit;
+    $dbh->disconnect;
+    $form->{amount} = "";
+    $form->{oldamount} = "";
+    for my $i (1 .. $form->{rowcount}) { $form->{"checked_$i"} = "" }
+    $form->{allbox} = 0;
+    CP->get_openinvoices(\%myconfig, \%$form);
+    $form->{redo} = 1;
+    &update_payments;
+    return;
+  }
+
+  $dbh->rollback;
+  $dbh->disconnect;
+  $form->error('Tidak ada deposit yang bisa dipindahkan.');
+
+}
+
+# Alias agar tombol "Pindah Deposit" (nama action ber-spasi) bisa didispatch.
+*{"Pindah Deposit"} = \&pindah_deposit;
 
 sub post { &{"post_$form->{payment}"} }
 

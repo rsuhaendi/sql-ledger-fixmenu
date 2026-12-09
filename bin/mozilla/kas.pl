@@ -398,17 +398,6 @@ sub view {
   my @proj_mnames = qw(January February March April May June July August September October November December);
   my $proj_period_text = 'Periode '.$proj_mnames[$pjm-1].', '.$pjy;
 
-  # Pembayaran di luar periode (setelah periode aktif)
-  my ($paid_outside_count, $paid_outside_amount) = $dbh->selectrow_array(qq|
-    SELECT COUNT(*), COALESCE(SUM(a.amount), 0)
-    FROM ar a
-    WHERE a.approved = '1'
-      AND a.amount = a.paid
-      AND a.transdate > date '$proj_period_end_sql'
-  |);
-  $paid_outside_count ||= 0;
-  $paid_outside_amount ||= 0;
-
   # Outstanding AR & AP
   my $outstanding_ar = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.amount - a.paid), 0)
@@ -494,7 +483,7 @@ sub view {
   my $cs_active = $cs_total - $cs_susp;
   $dbh->disconnect;
 
-  my $balancing  = $tot_akhir - $outstanding_ap - $paid_outside_amount;
+  my $balancing  = $tot_akhir - $outstanding_ap;
   # Card Outstanding AP menampilkan AP + total proyeksi Accrual.
   my $outstanding_ap_acc = $outstanding_ap + $proj_total_acc;
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";

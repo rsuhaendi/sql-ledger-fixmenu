@@ -342,6 +342,19 @@ sub prepare_payments_header {
 }
 
 
+# Selisih hari antara dua tanggal ISO (YYYY-MM-DD): hasil = $to - $from.
+sub overdue_days {
+  my ($from, $to) = @_;
+  return 0 unless $from && $to;
+  require Time::Local;
+  my @a = split /-/, $from;
+  my @b = split /-/, $to;
+  return 0 unless @a == 3 && @b == 3;
+  my $t1 = Time::Local::timegm(0, 0, 12, $a[2], $a[1] - 1, $a[0]);
+  my $t2 = Time::Local::timegm(0, 0, 12, $b[2], $b[1] - 1, $b[0]);
+  return int(($t2 - $t1) / 86400);
+}
+
 sub payments {
   
   if ($form->{type} eq 'receipt') {
@@ -624,8 +637,11 @@ sub invoices_due {
 
   @column_index = ();
   push @column_index, qw(detail name);
-  push @column_index, qw(address site salesperson) if $form->{vc} eq 'customer';
-  push @column_index, "$form->{vc}number";
+  if ($form->{vc} eq 'customer') {
+    push @column_index, qw(address site salesperson overdue);
+  } else {
+    push @column_index, "$form->{vc}number";
+  }
   push @column_index, qw(amount due checked paid memo source);
   push @column_index, "language" if $form->{selectlanguage};
   
@@ -663,6 +679,7 @@ sub invoices_due {
 
   $column_data{detail} = qq|<th></th>|;
   $column_data{"$form->{vc}number"} = qq|<th>$vcnumber</th>|;
+  $column_data{overdue} = qq|<th>OverDue</th>|;
   $column_data{name} = qq|<th>$vcname</th>|;
   if ($form->{vc} eq 'customer') {
     $column_data{address} = qq|<th>Address</th>|;
@@ -701,7 +718,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson startdate paydate));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -721,6 +738,24 @@ sub invoices_due {
       $column_data{address} = qq|<td>$form->{"address_$i"}&nbsp;</td>|;
       $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;
       $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
+
+      # OverDue: jumlah hari sejak startdate customer.
+      # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
+      # tanggal bayar ke startdate; 0 bila tanggalnya sama.
+      my $overdue_disp = '';
+      my $startdate = $form->{"startdate_$i"} || '';
+      if ($startdate) {
+        my @now = localtime;
+        my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+        my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
+        if ($due_val < 0) {
+          my $paydate = $form->{"paydate_$i"} || $today_iso;
+          $overdue_disp = -&overdue_days($startdate, $paydate);
+        } else {
+          $overdue_disp = &overdue_days($startdate, $today_iso) + 1;
+        }
+      }
+      $column_data{overdue} = qq|<td align=right>$overdue_disp&nbsp;</td>|;
     }
     
     $column_data{memo} = qq|<td align=center><input name="memo_$i" size=20 value="|.$form->quote($form->{"memo_$i"}).qq|"></td>|;
@@ -967,6 +1002,10 @@ sub update_payments {
       $form->{"name_$i"} = $ref->{name};
       for (qw(address site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
+      $form->{"startdate_$i"} = $ref->{startdate} || '';
+      if (($ref->{paydate} || '') gt ($form->{"paydate_$i"} || '')) {
+        $form->{"paydate_$i"} = $ref->{paydate};
+      }
 
       $sameid = $ref->{"$form->{vc}_id"};
 

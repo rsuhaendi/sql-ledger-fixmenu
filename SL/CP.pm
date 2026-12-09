@@ -532,11 +532,12 @@ sub get_openinvoices {
   
   # Kolom tambahan untuk halaman Cash -> Receipts: alamat dan site pelanggan,
   # serta salesperson yang tercatat di invoice (ar.employee_id).
-  my ($address_field, $site_field, $sales_field, $extra_join) = ('', '', '', '');
+  my ($address_field, $site_field, $sales_field, $start_field, $extra_join) = ('', '', '', '', '');
   if ($form->{vc} eq 'customer') {
     $address_field = "concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,";
     $site_field = 'vc.site,';
     $sales_field = 'COALESCE(e.name, ce.name) AS salesperson,';
+    $start_field = 'vc.startdate, a.datepaid AS paydate,';
     $extra_join = qq|LEFT JOIN address addr ON (addr.trans_id = vc.id)
 		 LEFT JOIN employee e ON (e.id = a.employee_id)
 		 LEFT JOIN employee ce ON (ce.id = vc.employee_id)|;
@@ -548,6 +549,7 @@ sub get_openinvoices {
 		 $address_field
 		 $site_field
 		 $sales_field
+		 $start_field
 		 a.amount, a.paid, a.curr, vc.$form->{vc}number, vc.name,
 		 vc.language_code, vc.threshold, vc.curr AS currency,
 		 vc.payment_accno_id,

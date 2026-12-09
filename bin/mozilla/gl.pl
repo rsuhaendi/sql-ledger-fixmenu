@@ -1245,6 +1245,8 @@ sub form_header {
   for (qw(reference description notes)) { $form->{$_} = $form->quote($form->{$_}) }
   
   $reference_documents = &references;
+  # Tabel Reference Documents rata kanan agar tidak mengganggu form.
+  $reference_documents =~ s/<table>/<table align=right>/;
 
   if (($rows = $form->numtextrows($form->{description}, 50)) > 1) {
     $description = qq|<textarea name=description rows=$rows cols=50 wrap=soft>$form->{description}</textarea>|;

@@ -740,7 +740,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate paydate));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate lasttrans paydate));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -765,7 +765,7 @@ sub invoices_due {
       # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
       # tanggal bayar ke tanggal invoice.
       my $overdue_disp = '';
-      my $lastinv = $form->{"lastinvdate_$i"} || '';
+      my $lastinv = $form->{"lastinvdate_$i"} || $form->{"lasttrans_$i"} || '';
       if ($lastinv) {
         my @now = localtime;
         my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
@@ -1024,9 +1024,14 @@ sub update_payments {
       $form->{"name_$i"} = $ref->{name};
       for (qw(address site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
-      # Tanggal invoice terakhir (baris dengan amount > 0) dan pembayaran terakhir.
+      # Tanggal invoice terakhir (baris dengan amount > 0), tanggal transaksi
+      # terakhir (fallback untuk customer yang hanya punya deposit),
+      # dan pembayaran terakhir.
       if (($ref->{amount} || 0) > 0 && ($ref->{transdate} || '') gt ($form->{"lastinvdate_$i"} || '')) {
         $form->{"lastinvdate_$i"} = $ref->{transdate};
+      }
+      if (($ref->{transdate} || '') gt ($form->{"lasttrans_$i"} || '')) {
+        $form->{"lasttrans_$i"} = $ref->{transdate};
       }
       if (($ref->{paydate} || '') gt ($form->{"paydate_$i"} || '')) {
         $form->{"paydate_$i"} = $ref->{paydate};

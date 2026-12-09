@@ -725,7 +725,7 @@ $base_hidden
   </td>
   <td width=40% style="padding-left:16px">
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse; table-layout:fixed">
-      <colgroup><col style="width:67%"><col style="width:20%"><col style="width:13%"></colgroup>
+      <colgroup><col style="width:67%"><col style="width:15%"><col style="width:18%"></colgroup>
       <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
       <tr><th align=left>Customer</th><th align=left>Akun</th><th align=right>Jumlah</th></tr>
       $deposit_rows_html

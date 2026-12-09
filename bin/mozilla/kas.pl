@@ -564,7 +564,7 @@ sub view {
     JOIN chart ch ON (ch.id = ac.chart_id)
     WHERE ac.approved = '1'
     ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
-    LIMIT 24|, { Slice => {} });
+    LIMIT 32|, { Slice => {} });
   my %mopp;
   my @mids = map { $_->{trans_id} } @$mrows;
   if (@mids) {

@@ -920,11 +920,6 @@ sub payments_footer {
   if (! $form->{payments_detail}) {
     delete $button{'Back'};
   }
-
-  # Transfer deposit antar customer hanya di halaman Receipts (list).
-  if ($form->{vc} eq 'customer' && ! $form->{payments_detail}) {
-    $button{'Transfer Deposit'} = { ndx => 8, key => 'T', value => 'Transfer Deposit' };
-  }
   
   $form->print_button(\%button);
 
@@ -1966,98 +1961,6 @@ sub back {
 
 }
 
-
-sub transfer_deposit {
-
-  # Pindahkan kelebihan bayar (deposit) customer "belum diketahui"
-  # ke invoice customer lain yang dicentang di halaman Receipts.
-  $form->error('Fitur ini hanya untuk halaman Receipts.') unless $form->{vc} eq 'customer';
-
-  my $dbh = $form->dbconnect_noauto(\%myconfig);
-  my $precision = $form->{precision} || 2;
-
-  my (@dep_ids, @inv_ids);
-  for my $i (1 .. $form->{rowcount}) {
-    next unless $form->{"checked_$i"};
-    my $due = $form->parse_amount(\%myconfig, $form->{"due_$i"});
-    my @ids = split / /, ($form->{"id_$i"} || '');
-    push @dep_ids, @ids if $due < 0;
-    push @inv_ids, @ids if $due > 0;
-  }
-  $dbh->disconnect;
-  $form->error('Centang satu baris deposit dan minimal satu invoice tujuan!')
-    unless @dep_ids && @inv_ids;
-
-  $dbh = $form->dbconnect_noauto(\%myconfig);
-  my $ar_chart = $dbh->selectrow_array(qq|SELECT id FROM chart WHERE accno = '1200'|);
-  my $sth = $dbh->prepare(qq|SELECT id, amount, paid FROM ar WHERE id = ? FOR UPDATE|) || $form->dberror;
-  my $upd = $dbh->prepare(qq|UPDATE ar SET paid = paid + ? WHERE id = ?|) || $form->dberror;
-  my $ins = $dbh->prepare(qq|INSERT INTO acc_trans (trans_id, chart_id, amount, source, memo)
-                             VALUES (?, ?, ?, '', ?)|) || $form->dberror;
-
-  # Saldo deposit tersedia per baris ar.
-  my @deposits;
-  for my $id (@dep_ids) {
-    $sth->execute($id);
-    my ($aid, $amt, $pd) = $sth->fetchrow_array;
-    $sth->finish;
-    next unless defined $aid;
-    my $avail = ($pd || 0) - ($amt || 0);
-    push @deposits, [$aid, $avail] if $avail > 0.005;
-  }
-
-  my $ok = 1;
-  my $applied = 0;
-  my $di = 0;
-  for my $id (@inv_ids) {
-    last if $di > $#deposits;
-    $sth->execute($id);
-    my ($aid, $amt, $pd) = $sth->fetchrow_array;
-    $sth->finish;
-    next unless defined $aid;
-    my $need = ($amt || 0) - ($pd || 0);
-    next if $need <= 0.005;
-    while ($need > 0.005 && $di <= $#deposits) {
-      my ($dep_id, $dep_avail) = @{ $deposits[$di] };
-      my $x = ($dep_avail < $need) ? $dep_avail : $need;
-      $x = $form->round_amount($x, $precision);
-      last unless $x > 0.005;
-      my $memo = "Transfer deposit ke invoice $aid";
-      $ok &&= $upd->execute($x, $aid);      # invoice: paid bertambah
-      $ok &&= $upd->execute(-$x, $dep_id);  # deposit: paid berkurang
-      # Piutang (1200) hanya berpindah antar customer: netto 0.
-      $ok &&= $ins->execute($aid, $ar_chart, $x, $memo);
-      $ok &&= $ins->execute($dep_id, $ar_chart, -$x, $memo);
-      $deposits[$di][1] = $dep_avail - $x;
-      $di++ if $deposits[$di][1] <= 0.005;
-      $pd += $x;
-      $need -= $x;
-      $applied += $x;
-    }
-  }
-
-  if ($ok && $applied > 0) {
-    $dbh->commit;
-    $dbh->disconnect;
-    $form->{amount} = "";
-    $form->{oldamount} = "";
-    for my $i (1 .. $form->{rowcount}) { $form->{"checked_$i"} = "" }
-    $form->{allbox} = 0;
-    CP->get_openinvoices(\%myconfig, \%$form);
-    $form->{redo} = 1;
-    &update_payments;
-    return;
-  }
-
-  $dbh->rollback;
-  $dbh->disconnect;
-  $form->error($applied > 0 ? 'Gagal menyimpan transfer deposit.'
-                           : 'Tidak ada deposit atau sisa invoice yang bisa ditransfer.');
-
-}
-
-# Alias agar tombol "Transfer Deposit" (nama action ber-spasi) bisa didispatch.
-*{"Transfer Deposit"} = \&transfer_deposit;
 
 sub post { &{"post_$form->{payment}"} }
 

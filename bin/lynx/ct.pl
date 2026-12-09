@@ -615,7 +615,7 @@ sub search {
  </tr>
         <tr>
    <th align=right nowrap>|.$locale->text('Tax').qq|</th>
-   <td><input name="ppn_yes" type=checkbox class=checkbox value=Y checked>&nbsp;PPn 10%
+   <td><input name="ppn_yes" type=checkbox class=checkbox value=Y checked>&nbsp;PPn 11%
        &nbsp;<input name="ppn_no" type=checkbox class=checkbox value=Y checked>&nbsp;Non PPn</td>
  </tr>
         <tr>

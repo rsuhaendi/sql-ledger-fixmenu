@@ -341,14 +341,13 @@ sub view {
     $tot_keluar += $br->{keluar}; $tot_akhir += $br->{akhir};
   }
 
-  # Proyeksi BHP/USO+PPN dari customer yang ditandai PPN (invoice sudah dibayar, periode ini)
+  # Proyeksi BHP/USO+PPN dari customer yang ditandai PPN.
+  # Angka rupiah memakai invoice lunas periode ini; hitungan pelanggan
+  # memakai SEMUA customer yang ditandai PPN (bukan hanya yang lunas).
   my $proj_period_start_sql = sql_date(period_start($r->{rdnum}));
   my $proj_period_end_sql   = sql_date(period_end($r->{rdnum}));
-  my ($proj_base_1010, $proj_cust_total, $proj_cust_aktif, $proj_cust_suspend) = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(a.amount), 0),
-           COUNT(DISTINCT c.id),
-           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') != 'Suspend' AND c.enddate IS NULL),
-           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') = 'Suspend' OR c.enddate IS NOT NULL)
+  my ($proj_base_1010) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount), 0)
     FROM ar a
     JOIN customer c ON c.id = a.customer_id
     WHERE a.approved = '1'
@@ -360,6 +359,16 @@ sub view {
         JOIN chart ch ON ch.id = ct.chart_id
         WHERE ct.customer_id = c.id AND ch.accno = '2310'
       )|);
+  my ($proj_cust_total, $proj_cust_aktif, $proj_cust_suspend) = $dbh->selectrow_array(qq|
+    SELECT COUNT(DISTINCT c.id),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') != 'Suspend' AND c.enddate IS NULL),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') = 'Suspend' OR c.enddate IS NOT NULL)
+    FROM customer c
+    WHERE EXISTS (
+      SELECT 1 FROM customertax ct
+      JOIN chart ch ON ch.id = ct.chart_id
+      WHERE ct.customer_id = c.id AND ch.accno = '2310'
+    )|);
   $proj_base_1010 ||= 0;
   $proj_cust_total ||= 0;
   $proj_cust_aktif ||= 0;

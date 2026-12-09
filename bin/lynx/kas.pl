@@ -482,9 +482,10 @@ sub view {
   my $cs_active = $cs_total - $cs_susp;
   $dbh->disconnect;
 
-  my $balancing  = $tot_akhir - $outstanding_ap;
-  # Card Outstanding AP menampilkan AP + total proyeksi Accrual.
+  # Card Outstanding AP menampilkan AP + total proyeksi Accrual,
+  # dan Balancing memakai nilai yang sama (basis Accrual).
   my $outstanding_ap_acc = $outstanding_ap + $proj_total_acc;
+  my $balancing  = $tot_akhir - $outstanding_ap_acc;
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 

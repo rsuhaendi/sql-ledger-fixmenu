@@ -387,6 +387,26 @@ sub next_invoice_date {
   return '';
 }
 
+# Nilai OverDue satu baris daftar receipts.
+# - Invoice biasa: selisih hari terhadap invoice terakhir (0 bila pas).
+# - Deposit: hitungan mundur ke invoice berikutnya (siklus startdate);
+#   tanpa invoice, minus dari selisih tanggal bayar ke transaksi terakhir.
+sub row_overdue {
+  my ($i) = @_;
+  my $lastinv = $form->{"lastinvdate_$i"} || $form->{"lasttrans_$i"} || '';
+  return '' unless $lastinv;
+  my @now = localtime;
+  my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+  my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
+  if ($due_val < 0) {
+    my $nextinv = &next_invoice_date($form->{"startdate_$i"}, $today_iso);
+    return &overdue_days($nextinv, $today_iso) if $nextinv;
+    my $paydate = $form->{"paydate_$i"} || $today_iso;
+    return -&overdue_days($lastinv, $paydate);
+  }
+  return &overdue_days($lastinv, $today_iso);
+}
+
 # Selisih hari antara dua tanggal: hasil = $to - $from.
 sub overdue_days {
   my ($from, $to) = @_;
@@ -712,6 +732,8 @@ sub invoices_due {
   my $vc_count = scalar keys %vc_seen;
 
   print qq|
+  <input type=hidden name=sort value="$form->{sort}">
+  <input type=hidden name=direction value="$form->{direction}">
   <tr>
     <td>
       <table width=100%>
@@ -723,10 +745,16 @@ sub invoices_due {
         </tr>
 |;
 
+  # Header yang bisa diklik untuk sort (seperti halaman search customer).
+  my $sort_field = $form->{sort} || '';
+  my $sort_dir   = (($form->{direction} || 'ASC') eq 'DESC') ? 'DESC' : 'ASC';
+  my $name_next_dir = ($sort_field eq 'name' && $sort_dir eq 'ASC') ? 'DESC' : 'ASC';
+  my $ov_next_dir   = ($sort_field eq 'overdue' && $sort_dir eq 'ASC') ? 'DESC' : 'ASC';
+
   $column_data{detail} = qq|<th></th>|;
   $column_data{"$form->{vc}number"} = qq|<th>$vcnumber</th>|;
-  $column_data{overdue} = qq|<th>OverDue</th>|;
-  $column_data{name} = qq|<th>$vcname</th>|;
+  $column_data{overdue} = qq|<th><a href="javascript:void(0)" onclick="document.main.sort.value='overdue';document.main.direction.value='$ov_next_dir';document.main.submit()">OverDue</a></th>|;
+  $column_data{name} = qq|<th><a href="javascript:void(0)" onclick="document.main.sort.value='name';document.main.direction.value='$name_next_dir';document.main.submit()">$vcname</a></th>|;
   if ($form->{vc} eq 'customer') {
     $column_data{address} = qq|<th>Address</th>|;
     $column_data{site} = qq|<th>Site</th>|;
@@ -754,7 +782,19 @@ sub invoices_due {
 
   $sameid = 0;
 
-  for $i (1 .. $form->{rowcount}) {
+  # Urutkan tampilan menurut OverDue bila header diklik.
+  my @row_order = (1 .. $form->{rowcount});
+  if ($sort_field eq 'overdue') {
+    my %ov = map { $_ => &row_overdue($_) } @row_order;
+    my $dir = ($sort_dir eq 'DESC') ? -1 : 1;
+    @row_order = sort {
+      my $x = (defined $ov{$a} && $ov{$a} ne '') ? $ov{$a} : 9e18;
+      my $y = (defined $ov{$b} && $ov{$b} ne '') ? $ov{$b} : 9e18;
+      (($x <=> $y) * $dir) || ($a <=> $b)
+    } @row_order;
+  }
+
+  for $i (@row_order) {
 
     for (qw(amount paid due)) { $form->{"${_}_$i"} = $form->parse_amount(\%myconfig, $form->{"${_}_$i"}) }
     
@@ -785,33 +825,10 @@ sub invoices_due {
       $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;
       $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
 
-      # OverDue: selisih hari terhadap invoice terakhir (0 bila pas).
-      # Deposit (sisa bayar negatif) ditampilkan minus dari selisih
-      # tanggal bayar ke tanggal invoice.
-      my $overdue_disp = '';
-      my $overdue_style = '';
-      my $lastinv = $form->{"lastinvdate_$i"} || $form->{"lasttrans_$i"} || '';
-      if ($lastinv) {
-        my @now = localtime;
-        my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
-        my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
-        if ($due_val < 0) {
-          # Tandai baris deposit agar 0 milik deposit (dibayar di muka)
-          # beda dengan 0 milik invoice biasa.
-          $overdue_style = ' style="color:#0a7d12" title="Deposit"';
-          # Deposit: hitungan mundur ke invoice berikutnya (siklus startdate).
-          # 0 tepat di tanggal invoice, minus sebelum invoice terbit.
-          my $nextinv = &next_invoice_date($form->{"startdate_$i"}, $today_iso);
-          if ($nextinv) {
-            $overdue_disp = &overdue_days($nextinv, $today_iso);
-          } else {
-            my $paydate = $form->{"paydate_$i"} || $today_iso;
-            $overdue_disp = -&overdue_days($lastinv, $paydate);
-          }
-        } else {
-          $overdue_disp = &overdue_days($lastinv, $today_iso);
-        }
-      }
+      # OverDue dihitung oleh row_overdue (dipakai juga untuk sorting).
+      my $overdue_disp = &row_overdue($i);
+      my $overdue_style = ($form->parse_amount(\%myconfig, $form->{"due_$i"}) < 0)
+        ? ' style="color:#0a7d12" title="Deposit"' : '';
       $column_data{overdue} = qq|<td align=right$overdue_style>$overdue_disp&nbsp;</td>|;
     }
     
@@ -1016,7 +1033,7 @@ sub update_payments {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
   my $filters_changed = 0;
-  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount") {
+  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount", "sort", "direction") {
     if ($form->{$_} ne $form->{"old$_"}) {
       $filters_changed = 1;
     }

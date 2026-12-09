@@ -1780,7 +1780,7 @@ sub search {
   push @f, qq|<input name="l_paymentmethod" class=checkbox type=checkbox value=Y> |.$locale->text('Payment Method');
   push @f, qq|<input name="l_duedate" class=checkbox type=checkbox value=Y> |.$locale->text('Due Date');
   push @f, qq|<input name="l_due" class=checkbox type=checkbox value=Y> |.$locale->text('Due');
-  push @f, qq|<input name="l_memo" class=checkbox type=checkbox value=Y> |.$locale->text('Line Item');
+  push @f, qq|<input name="l_memo" class=checkbox type=checkbox value=Y checked> |.$locale->text('Line Item');
   push @f, qq|<input name="l_notes" class=checkbox type=checkbox value=Y> |.$locale->text('Notes');
   push @f, $l_till if $l_till;
   push @f, $l_warehouse if $l_warehouse;
@@ -1794,6 +1794,8 @@ sub search {
 
   &calendar;
   
+  my $today = $form->current_date(\%myconfig);
+
   print qq|
 <body>
 
@@ -1818,7 +1820,7 @@ sub search {
 	      $invnumber
 	      <tr>
 		<th align=right nowrap>|.$locale->text('From').qq|</th>
-		<td colspan=3 nowrap><input name=transdatefrom size=11 class=date title="$myconfig{dateformat}"> <b>|.&js_calendar("main", "transdatefrom").$locale->text('To').qq|</b> <input name=transdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "transdateto").qq|</td>
+		<td colspan=3 nowrap><input name=transdatefrom size=11 class=date title="$myconfig{dateformat}" value="$today"> <b>|.&js_calendar("main", "transdatefrom").$locale->text('To').qq|</b> <input name=transdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "transdateto").qq|</td>
 	      </tr>
 	      $selectfrom
 	    </table>

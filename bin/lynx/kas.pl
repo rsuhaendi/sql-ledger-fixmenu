@@ -590,41 +590,24 @@ sub view {
 
   # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir
   my $mdbh = $form->dbconnect(\%myconfig);
-  # Batas 18 berlaku per TRANSAKSI dan transaksi terakhir diinput
-  # (trans_id terbesar) tampil paling atas. Pencarian (msearch) mencari
-  # nomor transaksi / nama customer / memo / deskripsi GL tanpa batas 18.
-  my $msearch = $form->{msearch} || '';
-  my $msearch_where = '';
-  my $mlimit = 'LIMIT 18';
-  if ($msearch ne '') {
-    my $term = $msearch; $term =~ s/'/''/g;
-    my $lterm = '%' . lc($term) . '%';
-    $msearch_where = qq|
-      AND ( trans_id::text LIKE '%$term%'
-            OR EXISTS (SELECT 1 FROM ar x JOIN customer c2 ON c2.id = x.customer_id
-                        WHERE x.id = trans_id AND lower(c2.name) LIKE '$lterm')
-            OR EXISTS (SELECT 1 FROM ap x JOIN vendor v2 ON v2.id = x.vendor_id
-                        WHERE x.id = trans_id AND lower(v2.name) LIKE '$lterm')
-            OR EXISTS (SELECT 1 FROM gl g2
-                        WHERE g2.id = trans_id AND lower(coalesce(g2.description,'')) LIKE '$lterm') )|;
-    $mlimit = 'LIMIT 200';
-  }
+  # Urutkan berdasarkan AKTIVITAS terakhir per transaksi: timestamp dari
+  # audittrail (posting/pembayaran), fallback ke tanggal jurnal untuk
+  # transaksi lama. Batas 18 berlaku per transaksi.
   my $mrows = $mdbh->selectall_arrayref(qq|
     SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
     FROM acc_trans ac
     JOIN chart ch ON (ch.id = ac.chart_id)
+    JOIN (
+      SELECT ac2.trans_id, MAX(COALESCE(at.lastact, ac2.transdate::timestamp)) AS lastact
+      FROM acc_trans ac2
+      LEFT JOIN (SELECT trans_id, MAX(transdate) AS lastact FROM audittrail GROUP BY trans_id) at ON at.trans_id = ac2.trans_id
+      WHERE ac2.approved = '1'
+      GROUP BY ac2.trans_id
+      ORDER BY lastact DESC, ac2.trans_id DESC
+      LIMIT 18
+    ) lt ON lt.trans_id = ac.trans_id
     WHERE ac.approved = '1'
-      AND ac.trans_id IN (
-        SELECT trans_id FROM (
-          SELECT DISTINCT trans_id
-          FROM acc_trans
-          WHERE approved = '1'
-          $msearch_where
-          ORDER BY trans_id DESC
-          $mlimit
-        ) lasttrans
-      )
-    ORDER BY ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });
+    ORDER BY lt.lastact DESC, ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });
   my %mopp;
   my @mids = map { $_->{trans_id} } @$mrows;
   if (@mids) {
@@ -761,11 +744,6 @@ $base_hidden
     </table>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir</th></tr>
-      <tr><td colspan=2 align=left style="padding:2px 0">
-        <input id=msearch_in size=16 value="|.htmlescape($msearch).qq|" placeholder="Cari trans / nama">
-        <input class=submit type=button value="Cari" onclick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&msearch='+encodeURIComponent(document.getElementById('msearch_in').value)">
-        |.($msearch ne '' ? qq|<input class=submit type=button value="Reset" onclick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg'">| : '').qq|
-      </td></tr>
       <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
       $mutasi_rows
     </table>

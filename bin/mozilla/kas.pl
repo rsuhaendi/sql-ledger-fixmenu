@@ -684,8 +684,8 @@ sub view {
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
-  my $btn_prevmonth = qq|<input class=submit type=button value="&lt;-" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym'">|;
-  my $btn_nextmonth = qq|<input class=submit type=button value="-&gt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym'">|;
+  my $btn_prevmonth = qq|<input class=submit type=button value="&lt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym'">|;
+  my $btn_nextmonth = qq|<input class=submit type=button value="&gt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym'">|;
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="+ Pengeluaran"></a>|;
 

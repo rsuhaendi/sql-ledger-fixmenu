@@ -590,13 +590,24 @@ sub view {
 
   # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir
   my $mdbh = $form->dbconnect(\%myconfig);
+  # Batas 18 berlaku per TRANSAKSI (bukan per baris jurnal), sehingga satu
+  # pembayaran tidak tergeser keluar hanya karena transaksi lain lebih baru.
   my $mrows = $mdbh->selectall_arrayref(qq|
     SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
     FROM acc_trans ac
     JOIN chart ch ON (ch.id = ac.chart_id)
     WHERE ac.approved = '1'
-    ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC
-    LIMIT 18|, { Slice => {} });
+      AND ac.trans_id IN (
+        SELECT trans_id FROM (
+          SELECT trans_id, MAX(transdate) AS td
+          FROM acc_trans
+          WHERE approved = '1'
+          GROUP BY trans_id
+          ORDER BY td DESC, trans_id DESC
+          LIMIT 18
+        ) lasttrans
+      )
+    ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });
   my %mopp;
   my @mids = map { $_->{trans_id} } @$mrows;
   if (@mids) {
@@ -624,12 +635,20 @@ sub view {
   $mdbh->disconnect;
   my $mutasi_rows = '';
   my $mi = 0;
+  # Satu baris per transaksi; source/memo diambil dari baris mana pun
+  # yang memilikinya.
+  my (%m_src, %m_memo, %m_seen);
   for my $mr (@$mrows) {
-    $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
+    $m_src{$mr->{trans_id}}  = $mr->{source} if $mr->{source};
+    $m_memo{$mr->{trans_id}} = $mr->{memo}   if $mr->{memo};
+  }
+  for my $mr (@$mrows) {
     my $mtid = $mr->{trans_id};
+    next if $m_seen{$mtid}++;
+    $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
     my $ket = '';
-    $ket .= '<b>'.htmlescape($mr->{source}).'</b> ' if $mr->{source};
-    $ket .= htmlescape($mr->{memo}) if $mr->{memo};
+    $ket .= '<b>'.htmlescape($m_src{$mtid}).'</b> ' if $m_src{$mtid};
+    $ket .= htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
     if ($mopp{$mtid}) {
       my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
       $ket .= ($ket ? '<br>' : '') . '<span style="color:#555">'.$mo2.'</span>';

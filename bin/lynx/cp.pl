@@ -787,7 +787,8 @@ sub invoices_due {
 
   $sameid = 0;
 
-  # Urutkan tampilan menurut OverDue bila header diklik.
+  # Urutkan tampilan bila header diklik. Dilakukan di sini (bukan lewat
+  # query ulang) supaya isian tiap baris tidak tertukar antar customer.
   my @row_order = (1 .. $form->{rowcount});
   if ($sort_field eq 'overdue') {
     my %ov = map { $_ => &row_overdue($_) } @row_order;
@@ -796,6 +797,11 @@ sub invoices_due {
       my $x = (defined $ov{$a} && $ov{$a} ne '') ? $ov{$a} : 9e18;
       my $y = (defined $ov{$b} && $ov{$b} ne '') ? $ov{$b} : 9e18;
       (($x <=> $y) * $dir) || ($a <=> $b)
+    } @row_order;
+  } elsif ($sort_field eq 'name') {
+    my $dir = ($sort_dir eq 'DESC') ? -1 : 1;
+    @row_order = sort {
+      (lc($form->{"name_$a"} || '') cmp lc($form->{"name_$b"} || '')) * $dir || ($a <=> $b)
     } @row_order;
   }
 
@@ -1038,7 +1044,7 @@ sub update_payments {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
   my $filters_changed = 0;
-  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount", "sort", "direction") {
+  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount") {
     if ($form->{$_} ne $form->{"old$_"}) {
       $filters_changed = 1;
     }

@@ -656,7 +656,7 @@ sub view {
     push @pieces, htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
     if ($mopp{$mtid}) {
       my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
-      push @pieces, '<span style="color:#555">'.$mo2.'</span>';
+      push @pieces, $mo2;
     }
     my $ket = join('; ', @pieces);
     $ket = '&nbsp;' unless $ket;

@@ -749,8 +749,7 @@ $base_hidden
       <tr style="background:#FBFFE7"><th align=left style="padding:7px 8px; border-top:1px solid #d9ceb2; color:#5a4a2f">TOTAL</th><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_awal).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_masuk).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_keluar).qq|</b></td><td align=right style="padding:7px 8px; border-top:1px solid #d9ceb2"><b>|.$fmt->($tot_akhir).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Ringkasan Mutasi / Transaksi Terakhir</th></tr>
-      <tr><th align=center>Trans</th><th align=left>Keterangan</th></tr>
+      <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Transaksi Terakhir</th></tr>
       $mutasi_rows
     </table>
   </td>

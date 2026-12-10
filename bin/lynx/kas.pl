@@ -733,8 +733,8 @@ sub view {
   <tr>
     <td colspan=4></td>
     <td align=right>
-      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">&#10229;</a>
-      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">&#10230;</a>
+      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">&lt;- - -</a>
+      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">- - -&gt;</a>
     </td>
   </tr>
 </table>

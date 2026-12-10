@@ -117,11 +117,7 @@ sub login {
                                             $ck_sessionkey, $ck_password);
       }
       if (!$same_session && session_active($userspath, $self->{login}, $self->{timeout})) {
-        if ($form->{force_logout}) {
-          clear_session($userspath, $self->{login});
-        } else {
-          $form->error("User $self->{login} masih tercatat login di perangkat lain. Logout di perangkat tersebut, atau centang 'Paksa logout sesi lain' lalu login lagi.");
-        }
+        $form->error("User $self->{login} sedang login di perangkat lain. Logout dulu di perangkat tersebut atau tunggu sesinya berakhir.");
       }
     }
 

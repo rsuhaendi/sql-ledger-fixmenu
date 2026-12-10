@@ -62,6 +62,8 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 
 `admin.pl` hanya punya tombol **Add Dataset**; tidak ada tombol Add User. Login `admin@<nama_dataset>` dibuat otomatis dari field **Password** saat Add Dataset.
 
+> Pastikan repo di server sudah versi terbaru (`git pull`) **sebelum** Add Dataset: chart default diambil dari `sql/Default-chart.sql` yang ada di repo, dan chart hanya dimuat saat dataset dibuat. Dataset yang sudah ada tidak ikut berubah.
+
 ### A. Fresh install
 
 1. Buka `http://SERVER/sql-ledger/admin.pl`, password `0d619b2a02ba76733b`.

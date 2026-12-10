@@ -99,6 +99,10 @@ tar -xzf "$BACKUP_DIR/sql-ledger-app.tar.gz" -C "$APP_DIR"
 chown -R www-data:www-data "$APP_DIR"
 chmod 711 "$APP_DIR/users" "$APP_DIR/templates" "$APP_DIR/spool" || true
 
+# Hapus penanda sesi lama agar user bisa login setelah restore
+# (kalau tidak, muncul "sedang login di perangkat lain").
+rm -f "$APP_DIR"/users/*.active
+
 # Restore cron: utamakan file /etc/cron.d; fallback ke crontab root lama.
 restored_cron=0
 for cron_file in "$BACKUP_DIR"/cron/sql-ledger-*; do

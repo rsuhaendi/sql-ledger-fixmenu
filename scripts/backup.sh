@@ -37,6 +37,7 @@ tar -czf "$DEST/sql-ledger-app.tar.gz" \
   --exclude='*.log' \
   --exclude='*.bak' \
   --exclude='*.bak[0-9]*' \
+  --exclude='users/*.active' \
   sql-ledger.conf users templates spool menu.ini config scripts sql \
   bin SL css js locale images \
   *.pl index.html favicon.ico

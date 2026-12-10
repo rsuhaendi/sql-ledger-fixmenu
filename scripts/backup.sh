@@ -30,10 +30,16 @@ cd "$APP_DIR"
 sudo -u postgres pg_dump -Fc "$DB_NAME" > "$DEST/${DB_NAME}.dump"
 
 # App/config backup. users/ contains credentials - keep backup private.
+# Termasuk kode (bin, SL), tampilan (css, js, locale, images), dan skrip
+# root *.pl agar restore mengembalikan perubahan tampilan juga.
 tar -czf "$DEST/sql-ledger-app.tar.gz" \
   --exclude='.git' \
   --exclude='*.log' \
-  sql-ledger.conf users templates spool menu.ini config scripts sql
+  --exclude='*.bak' \
+  --exclude='*.bak[0-9]*' \
+  sql-ledger.conf users templates spool menu.ini config scripts sql \
+  bin SL css js locale images \
+  *.pl index.html favicon.ico
 
 # Cron backup: file sistem /etc/cron.d dan crontab root (format lama).
 mkdir -p "$DEST/cron"

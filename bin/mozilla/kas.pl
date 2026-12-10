@@ -650,14 +650,15 @@ sub view {
     my $mtid = $mr->{trans_id};
     next if $m_seen{$mtid}++;
     $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
-    my $ket = '';
-    $ket .= '<b>'.htmlescape($mname{$mtid}).'</b><br>' if $mname{$mtid};
-    $ket .= '<b>'.htmlescape($m_src{$mtid}).'</b> ' if $m_src{$mtid};
-    $ket .= htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
+    my @pieces;
+    push @pieces, htmlescape($mname{$mtid}) if $mname{$mtid};
+    push @pieces, htmlescape($m_src{$mtid}) if $m_src{$mtid};
+    push @pieces, htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
     if ($mopp{$mtid}) {
       my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
-      $ket .= ($ket ? '<br>' : '') . '<span style="color:#555">'.$mo2.'</span>';
+      push @pieces, '<span style="color:#555">'.$mo2.'</span>';
     }
+    my $ket = join('; ', @pieces);
     $ket = '&nbsp;' unless $ket;
     my $tlink = $mlink{$mtid} ? qq|<a href="$mlink{$mtid}&path=$p&login=$lg">$mtid</a>| : htmlescape($mtid);
     $mutasi_rows .= qq|

@@ -241,7 +241,7 @@ sub login {
 	      $login{$login} = $company if $company;
 	    }
 	    $_ = shift @members;
-	  } until /^\s+$/;
+	  } until !defined($_) || /^\s+$/;
 	}
       }
     }

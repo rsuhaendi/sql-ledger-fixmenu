@@ -729,7 +729,7 @@ sub view {
   </tr>
 </table>
 
-<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
+<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-top:-8px; margin-bottom:8px">
   <tr>
     <td colspan=4></td>
     <td align=right>

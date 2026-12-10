@@ -658,7 +658,7 @@ sub view {
     my $tmark = '';
     if (($mtype{$mtid} || '') eq 'AR')     { $tmark = '<span style="color:#0a7d12">&#8595;</span> ' }
     elsif (($mtype{$mtid} || '') eq 'AP')  { $tmark = '<span style="color:#c00">&#8593;</span> ' }
-    elsif (($mtype{$mtid} || '') eq 'G')   { $tmark = '<span style="color:#333">G</span> ' }
+    elsif (($mtype{$mtid} || '') eq 'G')   { $tmark = '<span style="color:#333">&bull;</span> ' }
     push @pieces, $tmark.$mname{$mtid} if $mname{$mtid};
     push @pieces, $tmark if ! $mname{$mtid} && $tmark;
     push @pieces, htmlescape($m_src{$mtid}) if $m_src{$mtid};

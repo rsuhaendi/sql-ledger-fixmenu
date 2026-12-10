@@ -1576,7 +1576,15 @@ sub payment_header {
 
   } else {
     if ($form->{"select$form->{vc}"}) {
-      $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($form->{"select$form->{vc}"}, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>
+      # Saring dropdown sesuai isian Search nama customer.
+      my $vc_list = $form->{"select$form->{vc}"};
+      if ($form->{customername}) {
+        my $nf = lc $form->{customername};
+        my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 }
+                   split /\r?\n/, $form->unescape($vc_list);
+        $vc_list = join("\n", @keep);
+      }
+      $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($vc_list, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>
       <input name=action type=hidden value=update>
 		</tr>
   |;

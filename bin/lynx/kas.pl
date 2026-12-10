@@ -619,21 +619,24 @@ sub view {
         ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
     for (@$mo) { push @{ $mopp{$_->{trans_id}} }, $_ }
   }
-  my (%mlink, %mname, %mglmemo);
+  my (%mlink, %mname, %mglmemo, %mtype);
   if (@mids) {
     my $min = join(',', map { int($_) } @mids);
     for (@{ $mdbh->selectall_arrayref("SELECT a.id, a.invoice, c.name FROM ar a LEFT JOIN customer c ON c.id = a.customer_id WHERE a.id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "is.pl?action=edit&id=$_->{id}" : "ar.pl?action=edit&id=$_->{id}";
       $mname{$_->{id}} = $_->{name} if $_->{name};
+      $mtype{$_->{id}} = 'AR';
     }
     for (@{ $mdbh->selectall_arrayref("SELECT a.id, a.invoice, v.name FROM ap a LEFT JOIN vendor v ON v.id = a.vendor_id WHERE a.id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
       $mname{$_->{id}} = $_->{name} if $_->{name};
+      $mtype{$_->{id}} = 'AP';
     }
     for (@{ $mdbh->selectall_arrayref("SELECT id, description, notes FROM gl WHERE id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
       $mname{$_->{id}} = $_->{description} if $_->{description};
       $mglmemo{$_->{id}} = $_->{notes} if $_->{notes};
+      $mtype{$_->{id}} = 'G';
     }
   }
   $mdbh->disconnect;
@@ -651,7 +654,13 @@ sub view {
     next if $m_seen{$mtid}++;
     $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
     my @pieces;
-    push @pieces, htmlescape($mname{$mtid}) if $mname{$mtid};
+    # Penanda tipe: AR turun hijau, AP naik merah, GL "G".
+    my $tmark = '';
+    if (($mtype{$mtid} || '') eq 'AR')     { $tmark = '<span style="color:#0a7d12">&#8595;</span> ' }
+    elsif (($mtype{$mtid} || '') eq 'AP')  { $tmark = '<span style="color:#c00">&#8593;</span> ' }
+    elsif (($mtype{$mtid} || '') eq 'G')   { $tmark = '<span style="color:#333">G</span> ' }
+    push @pieces, $tmark.$mname{$mtid} if $mname{$mtid};
+    push @pieces, $tmark if ! $mname{$mtid} && $tmark;
     push @pieces, htmlescape($m_src{$mtid}) if $m_src{$mtid};
     push @pieces, htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
     push @pieces, htmlescape($mglmemo{$mtid}) if $mglmemo{$mtid} && ! $m_memo{$mtid};

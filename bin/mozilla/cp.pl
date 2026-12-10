@@ -758,8 +758,8 @@ sub invoices_due {
 
   $column_data{detail} = qq|<th></th>|;
   $column_data{"$form->{vc}number"} = qq|<th>$vcnumber</th>|;
-  $column_data{overdue} = qq|<th><a href="javascript:void(0)" onclick="document.main.sort.value='overdue';document.main.direction.value='$ov_next_dir';document.main.submit()">OverDue</a></th>|;
-  $column_data{name} = qq|<th><a href="javascript:void(0)" onclick="document.main.sort.value='name';document.main.direction.value='$name_next_dir';document.main.submit()">$vcname</a></th>|;
+  $column_data{overdue} = qq|<th><a href="javascript:void(0)" style="color:#000" onclick="document.main.sort.value='overdue';document.main.direction.value='$ov_next_dir';document.main.submit()">OverDue</a></th>|;
+  $column_data{name} = qq|<th><a href="javascript:void(0)" style="color:#000" onclick="document.main.sort.value='name';document.main.direction.value='$name_next_dir';document.main.submit()">$vcname</a></th>|;
   if ($form->{vc} eq 'customer') {
     $column_data{address} = qq|<th>Address</th>|;
     $column_data{site} = qq|<th>Site</th>|;

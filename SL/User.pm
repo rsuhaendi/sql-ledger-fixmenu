@@ -100,8 +100,9 @@ sub login {
 
     $self->{password} = $form->{password};
 
-    # Satu sesi per user: tolak login baru jika sesi user ini masih aktif di
-    # perangkat lain, kecuali request ini memang dari sesi tersebut.
+    # Satu sesi per user: tolak login baru selama sesi lama masih tercatat di
+    # perangkat lain, kecuali request ini berasal dari sesi tersebut atau user
+    # memilih "Paksa logout sesi lain" (dengan password yang benar).
     if ($ENV{HTTP_USER_AGENT}) {
       my $same_session = 0;
       if (-f "$userspath/$self->{login}.active") {
@@ -115,8 +116,12 @@ sub login {
         $same_session = session_cookie_valid($self->{login}, request_cookie($self->{login}),
                                             $ck_sessionkey, $ck_password);
       }
-      if (!$same_session && session_active($userspath, $self->{login}, $self->{timeout})) {
-        $form->error("User $self->{login} sedang login di perangkat lain. Logout dulu di perangkat tersebut atau tunggu sesinya berakhir.");
+      if (!$same_session && -f "$userspath/$self->{login}.active") {
+        if ($form->{force_logout}) {
+          clear_session($userspath, $self->{login});
+        } else {
+          $form->error("User $self->{login} masih tercatat login di perangkat lain. Logout di perangkat tersebut, atau centang 'Paksa logout sesi lain' lalu login lagi.");
+        }
       }
     }
 

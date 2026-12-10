@@ -124,6 +124,10 @@ function jsp() {
 		<th align=right>|.$locale->text('Password').qq|</th>
 		<td><input class=login type=password name=password size=30></td>
 	      </tr>
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Paksa logout sesi lain').qq|</th>
+		<td><input type=checkbox class=checkbox name=force_logout value=1></td>
+	      </tr>
 	    </table>
 
 	    <br>

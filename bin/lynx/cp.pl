@@ -186,7 +186,12 @@ sub payment {
 
   $form->{"select$form->{vc}"} = "";
   if (@{ $form->{"all_$form->{vc}"} }) {
-    for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }
+    # Saring pilihan customer/vendor sesuai isian search nama.
+    my $name_filter = $form->{customername} ? lc $form->{customername} : '';
+    for (@{ $form->{"all_$form->{vc}"} }) {
+      next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
+      $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
+    }
   }
 
   if (@{ $form->{all_language} }) {
@@ -1512,12 +1517,21 @@ sub payment_header {
 		<th align=right>|.$locale->text($vc{$form->{vc}}{name}).qq|</th>
 |;
 
+  # Search nama customer tepat di bawah checkbox All.
+  $vcsearch = qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Search').qq|</th>
+		<td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"></td>
+	      </tr>
+|;
+
   $duedate = '';
 
   $vcref = qq|<a href=ct.pl?action=edit&db=$form->{vc}&id=$form->{"$form->{vc}_id"}&login=$form->{login}&path=$form->{path} target=_blank>?</a>|;
 
   if ($form->{payments_detail}) {
     $allvc = "";
+    $vcsearch = "";
 
     $name = $form->{"$form->{vc}"};
     $name =~ s/--.*//;
@@ -1668,6 +1682,7 @@ javascript:window.history.forward(1);
 	  <td>
 	    <table>
 	      $allvc
+	      $vcsearch
 
 	      $duedate
 	      

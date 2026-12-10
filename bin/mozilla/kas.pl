@@ -703,10 +703,6 @@ sub view {
   <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999"><span style="font-weight:normal; font-size:11px"><a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 6px; color:#333; background:#f5f5f5">&lsaquo;</a> <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 6px; color:#333; background:#f5f5f5">&rsaquo;</a></span><span style="float:right; font-weight:normal; font-size:11px">|.htmlescape($proj_period_text).qq|</span></th></tr>
   <tr><td align=left>Total Pelanggan Billing</td><td align=right colspan=2>|.$proj_cust_label.qq|</td></tr>
   <tr><th align=left>&nbsp;</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
-  <tr><td></td><td align=right>|.$fmt->($proj_base_accrual).qq|</td><td align=right>|.$fmt->($proj_base_1010).qq|</td></tr>
-  <tr><td>DPP</td><td align=right>|.$fmt->($proj_dpp_acc).qq|</td><td align=right>|.$fmt->($proj_dpp_1010).qq|</td></tr>
-  <tr><td>PPN 11%</td><td align=right>|.$fmt->($proj_ppn_acc).qq|</td><td align=right>|.$fmt->($proj_ppn_1010).qq|</td></tr>
-  <tr><td>BHP USO 1,75%</td><td align=right>|.$fmt->($proj_bhp_acc).qq|</td><td align=right>|.$fmt->($proj_bhp_1010).qq|</td></tr>
   <tr><td style="border-top:1px solid #999">Proyeksi BHP/USO+PPN</td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_acc).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
 </table>
 

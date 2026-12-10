@@ -619,14 +619,16 @@ sub view {
         ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
     for (@$mo) { push @{ $mopp{$_->{trans_id}} }, $_ }
   }
-  my %mlink;
+  my (%mlink, %mname);
   if (@mids) {
     my $min = join(',', map { int($_) } @mids);
-    for (@{ $mdbh->selectall_arrayref("SELECT id, invoice FROM ar WHERE id IN ($min)", { Slice => {} }) }) {
+    for (@{ $mdbh->selectall_arrayref("SELECT a.id, a.invoice, c.name FROM ar a LEFT JOIN customer c ON c.id = a.customer_id WHERE a.id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "is.pl?action=edit&id=$_->{id}" : "ar.pl?action=edit&id=$_->{id}";
+      $mname{$_->{id}} = $_->{name} if $_->{name};
     }
-    for (@{ $mdbh->selectall_arrayref("SELECT id, invoice FROM ap WHERE id IN ($min)", { Slice => {} }) }) {
+    for (@{ $mdbh->selectall_arrayref("SELECT a.id, a.invoice, v.name FROM ap a LEFT JOIN vendor v ON v.id = a.vendor_id WHERE a.id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
+      $mname{$_->{id}} = $_->{name} if $_->{name};
     }
     for (@{ $mdbh->selectall_arrayref("SELECT id FROM gl WHERE id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
@@ -647,6 +649,7 @@ sub view {
     next if $m_seen{$mtid}++;
     $mi++; my $mrclass = ($mi % 2) ? 'listrow1' : 'listrow0';
     my $ket = '';
+    $ket .= '<b>'.htmlescape($mname{$mtid}).'</b><br>' if $mname{$mtid};
     $ket .= '<b>'.htmlescape($m_src{$mtid}).'</b> ' if $m_src{$mtid};
     $ket .= htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
     if ($mopp{$mtid}) {

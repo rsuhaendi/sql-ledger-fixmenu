@@ -661,7 +661,7 @@ javascript:window.history.forward(1);
 		</td>
 	      </tr>
 	      <tr>
-		<th align=right nowrap>|.$locale->text('Customer Name').qq|</th>
+		<th align=right nowrap>|.$locale->text('Customer').qq|</th>
 		<td><input name=customername value="$form->{customername}" size=35></td>
 	      </tr>
 	      <tr>

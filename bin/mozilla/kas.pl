@@ -606,7 +606,7 @@ sub view {
       WHERE ac2.approved = '1'
       GROUP BY ac2.trans_id
       ORDER BY lastact DESC, ac2.trans_id DESC
-      LIMIT 18
+      LIMIT 24
     ) lt ON lt.trans_id = ac.trans_id
     WHERE ac.approved = '1'
     ORDER BY lt.lastact DESC, ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });

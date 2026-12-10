@@ -566,8 +566,13 @@ sub get_openinvoices {
 		 LEFT JOIN exchangerate ex ON (ex.curr = vc.curr AND ex.transdate = a.transdate)
 		 $where|;
 
+  # 'overdue' hanya kolom tampilan, bukan kolom SQL: pakai urutan default
+  # agar query tidak error (tampilan tetap diurutkan menurut OverDue).
+  my $sort_saved = $form->{sort};
+  $form->{sort} = 'name' if (($sort_saved || '') eq 'overdue');
   my %ordinal = $form->ordinal_order($dbh, $query);
   $query .= qq| ORDER BY | .$form->sort_order(\@sf, \%ordinal);
+  $form->{sort} = $sort_saved;
 
   my $sth = $dbh->prepare($query);
   $sth->execute || $form->dberror($query);

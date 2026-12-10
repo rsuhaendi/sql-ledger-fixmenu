@@ -662,7 +662,7 @@ sub view {
     $mutasi_rows .= qq|
       <tr class=$mrclass>
         <td align=center>$tlink</td>
-        <td>$ket</td>
+        <td style="color:#555">$ket</td>
       </tr>|;
   }
   $mutasi_rows = $mutasi_rows || qq|<tr><td colspan=2>Belum ada mutasi.</td></tr>|;

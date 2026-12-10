@@ -684,6 +684,8 @@ sub view {
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
+  my $btn_prevmonth = qq|<input class=submit type=button value="&lt;-" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym'">|;
+  my $btn_nextmonth = qq|<input class=submit type=button value="-&gt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym'">|;
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="+ Pengeluaran"></a>|;
 
@@ -727,16 +729,6 @@ sub view {
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Balancing</div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($balancing).qq|</div>
-    </td>
-  </tr>
-</table>
-
-<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-top:-8px; margin-bottom:8px">
-  <tr>
-    <td colspan=4></td>
-    <td align=right>
-      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">&lt;-</a>
-      <a href="$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym" style="text-decoration:none; border:1px solid #bbb; border-radius:3px; padding:0 18px; color:#333; background:#f5f5f5">-&gt;</a>
     </td>
   </tr>
 </table>
@@ -802,7 +794,7 @@ $base_hidden
 <hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
-  <td align=right nowrap>$btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 

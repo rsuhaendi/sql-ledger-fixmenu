@@ -762,6 +762,7 @@ $base_hidden
     </table>
     <table width=100% border=0 cellpadding=2 style="table-layout:auto">
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Transaksi Terakhir</th></tr>
+      <tr><th></th><th align=left>Keterangan</th></tr>
       $mutasi_rows
     </table>
   </td>

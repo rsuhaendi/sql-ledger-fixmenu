@@ -116,7 +116,7 @@ sub login {
         $same_session = session_cookie_valid($self->{login}, request_cookie($self->{login}),
                                             $ck_sessionkey, $ck_password);
       }
-      if (!$same_session && -f "$userspath/$self->{login}.active") {
+      if (!$same_session && session_active($userspath, $self->{login}, $self->{timeout})) {
         if ($form->{force_logout}) {
           clear_session($userspath, $self->{login});
         } else {

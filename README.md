@@ -28,7 +28,7 @@ sudo systemctl enable --now apache2 postgresql cron
 ## 2. Clone dan permission
 
 ```bash
-sudo git clone --branch fixmenu https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
+sudo git clone --branch main https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members

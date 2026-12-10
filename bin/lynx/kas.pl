@@ -590,8 +590,8 @@ sub view {
 
   # Opsi 1: Ringkasan Mutasi / Transaksi Terakhir
   my $mdbh = $form->dbconnect(\%myconfig);
-  # Batas 18 berlaku per TRANSAKSI (bukan per baris jurnal), sehingga satu
-  # pembayaran tidak tergeser keluar hanya karena transaksi lain lebih baru.
+  # Batas 18 berlaku per TRANSAKSI dan transaksi terakhir diinput
+  # (trans_id terbesar) tampil paling atas.
   my $mrows = $mdbh->selectall_arrayref(qq|
     SELECT ac.transdate, ac.trans_id, ac.source, ac.memo, ac.amount, ch.accno, ch.description
     FROM acc_trans ac
@@ -599,15 +599,14 @@ sub view {
     WHERE ac.approved = '1'
       AND ac.trans_id IN (
         SELECT trans_id FROM (
-          SELECT trans_id, MAX(transdate) AS td
+          SELECT DISTINCT trans_id
           FROM acc_trans
           WHERE approved = '1'
-          GROUP BY trans_id
-          ORDER BY td DESC, trans_id DESC
+          ORDER BY trans_id DESC
           LIMIT 18
         ) lasttrans
       )
-    ORDER BY ac.transdate DESC, ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });
+    ORDER BY ac.trans_id DESC, ac.chart_id DESC|, { Slice => {} });
   my %mopp;
   my @mids = map { $_->{trans_id} } @$mrows;
   if (@mids) {

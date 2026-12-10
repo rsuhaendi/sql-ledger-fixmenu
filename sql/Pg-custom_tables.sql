@@ -1,0 +1,307 @@
+-- Skema kustom yang dimuat otomatis saat membuat dataset baru
+-- (create_dataset memuat sql/Pg-custom_tables.sql setelah tabel standar)
+-- Isi sama dengan Pg-upgrade-all-custom.sql; aman dijalankan berulang.
+
+
+-- ---------------------------------------------------------------------------
+-- Customer: field jaringan / ISP, koordinat, status, PPN
+-- ---------------------------------------------------------------------------
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS site text;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS coordinate varchar(100);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS odp_location text;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pon varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS cable_length varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS signal_dbm varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS device_type varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS ip_address varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pppoe_username varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS pppoe_password varchar(64);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS bandwidth varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS registration_fee varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS monthly_fee varchar(32);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_type varchar(16);
+ALTER TABLE vendor ADD COLUMN IF NOT EXISTS billing_type varchar(16);
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS isp_status varchar(32);
+UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
+-- Awal siklus tagih setelah reaktivasi dari Suspend.
+-- Siklus sebelum tanggal ini sengaja dilewati (layanan mati), tidak di-backfill.
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_resume date;
+
+-- Riwayat perubahan Status ISP (Suspend / Aktif) lengkap dengan waktu.
+CREATE TABLE IF NOT EXISTS customer_isp_status_history (
+  id int DEFAULT nextval('id'),
+  customer_id int NOT NULL,
+  status varchar(32) NOT NULL,
+  changed_at timestamp NOT NULL DEFAULT now(),
+  login text,
+  resume_date date,
+  PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS customer_isp_status_history_customer_idx
+  ON customer_isp_status_history (customer_id, changed_at DESC);
+GRANT ALL ON customer_isp_status_history TO "sql-ledger";
+CREATE TABLE IF NOT EXISTS customer_package_history (
+  id int DEFAULT nextval('id'),
+  customer_id int NOT NULL,
+  changed_at timestamp NOT NULL DEFAULT now(),
+  old_part_id int,
+  new_part_id int,
+  old_monthly_fee varchar(32),
+  new_monthly_fee varchar(32),
+  login text,
+  PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS customer_package_history_customer_idx
+  ON customer_package_history (customer_id, changed_at DESC);
+GRANT ALL ON customer_package_history TO "sql-ledger";
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;
+
+UPDATE customer
+   SET latitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 1), '')::double precision,
+       longitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 2), '')::double precision
+ WHERE coordinate IS NOT NULL
+   AND coordinate LIKE '%,%'
+   AND latitude IS NULL
+   AND longitude IS NULL
+   AND split_part(replace(coordinate, ' ', ''), ',', 1) ~ '^-?[0-9]+(\.[0-9]+)?$'
+   AND split_part(replace(coordinate, ' ', ''), ',', 2) ~ '^-?[0-9]+(\.[0-9]+)?$';
+
+-- ---------------------------------------------------------------------------
+-- Contact: No. KTP terpisah dari Title
+-- ---------------------------------------------------------------------------
+ALTER TABLE contact ADD COLUMN IF NOT EXISTS ktp varchar(64);
+
+UPDATE contact
+   SET ktp = contacttitle
+ WHERE contacttitle ~ '^[0-9]{16}$'
+   AND (ktp IS NULL OR ktp = '')
+   AND trans_id IN (SELECT id FROM customer);
+
+UPDATE contact
+   SET contacttitle = NULL
+ WHERE contacttitle ~ '^[0-9]{16}$'
+   AND trans_id IN (SELECT id FROM customer);
+
+-- ---------------------------------------------------------------------------
+-- Daftar Site (Customers > Tampilkan Site)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site (
+  id int DEFAULT nextval('id'),
+  site text
+);
+CREATE INDEX IF NOT EXISTS site_id_key ON site (id);
+CREATE UNIQUE INDEX IF NOT EXISTS site_key ON site (site);
+
+INSERT INTO site (site)
+SELECT DISTINCT btrim(c.site)
+  FROM customer c
+ WHERE c.site IS NOT NULL
+   AND btrim(c.site) <> ''
+   AND NOT EXISTS (SELECT 1 FROM site s WHERE s.site = btrim(c.site));
+
+-- ---------------------------------------------------------------------------
+-- Komisi salesperson: employee, ar, dan hutang komisi
+-- ---------------------------------------------------------------------------
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS employeenumber varchar(32);
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
+
+-- Salespersons imported from a name only had no employeenumber. Give every
+-- existing employee a stable, unique number before exporting them again.
+WITH empties AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rn
+    FROM employee
+   WHERE employeenumber IS NULL OR btrim(employeenumber) = ''
+), base AS (
+  SELECT COALESCE(max(employeenumber::int), 0) AS mx
+    FROM employee
+   WHERE employeenumber ~ '^[0-9]+$'
+)
+UPDATE employee e
+   SET employeenumber = (base.mx + empties.rn)::text
+  FROM empties, base
+ WHERE e.id = empties.id;
+
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_net numeric(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS commission_posted boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS commission_payable (
+  id             integer PRIMARY KEY DEFAULT nextval('id'),
+  ar_id          integer NOT NULL UNIQUE,
+  invnumber      text,
+  employee_id    integer NOT NULL,
+  gross          numeric(14,2) NOT NULL DEFAULT 0,
+  deduction      numeric(14,2) NOT NULL DEFAULT 0,
+  net            numeric(14,2) NOT NULL DEFAULT 0,
+  transdate      date NOT NULL,
+  accrual_posted boolean NOT NULL DEFAULT false,
+  paid           numeric(14,2) NOT NULL DEFAULT 0,
+  paid_date      date,
+  payment_accno  text,
+  payment_source text,
+  payment_id     integer,
+  gl_id          integer
+);
+
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'commission_deduction', '10'
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'commission_deduction');
+
+-- ---------------------------------------------------------------------------
+-- Tagih otomatis paket internet (item pada Parts Group "Paket Internet")
+-- ---------------------------------------------------------------------------
+-- Pastikan penomoran invoice sudah ada agar post_invoice tidak commit di tengah
+-- transaksi saat nomor pertama kali dibuat.
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'sinumber', '1'
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'sinumber');
+
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'isp_package_partsgroup_id', ''
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'isp_package_partsgroup_id');
+
+UPDATE defaults
+   SET fldvalue = (SELECT id::text FROM partsgroup
+                    WHERE lower(partsgroup) = 'paket internet'
+                    ORDER BY id LIMIT 1)
+ WHERE fldname = 'isp_package_partsgroup_id'
+   AND (fldvalue IS NULL OR fldvalue = '')
+   AND EXISTS (SELECT 1 FROM partsgroup WHERE lower(partsgroup) = 'paket internet');
+
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS billing_cycle date;
+CREATE UNIQUE INDEX IF NOT EXISTS ar_billing_cycle_key
+    ON ar (customer_id, billing_cycle)
+ WHERE billing_cycle IS NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- Akun-akun yang dipakai fitur fork
+-- ---------------------------------------------------------------------------
+-- Kas/bank: dipakai sebagai payment account di AR/AP. Aman dijalankan ulang.
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1010', 'Bank BCA', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1010');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1011', 'Bank Mandiri', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1011');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1012', 'a/c DANA', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1012');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1013', 'Kas Umar', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1013');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1014', 'Kas B''Opi', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1014');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1015', 'Kas Rupiah', 'A', 'A', 'AR_paid:AP_paid'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1015');
+
+-- Akun jasa internet final: 4310 (di bawah heading PENDAPATAN KONSULTASI).
+-- DB lama yang masih memakai 4010/4040 ikut diganti nomornya.
+UPDATE chart
+   SET accno = '4310', link = 'AR_amount:IC_income'
+ WHERE accno IN ('4010', '4040')
+   AND description = 'Jasa Layanan Koneksi Internet'
+   AND NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4310');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '4310', 'Jasa Layanan Koneksi Internet', 'A', 'I', 'AR_amount:IC_income'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4310');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '5480', 'Biaya Komisi', 'E', 'E', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '5480');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '2290', 'Hutang Komisi', 'L', 'L', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2290');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '4490', 'Pendapatan Potongan Komisi', 'I', 'I', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '4490');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '2310', 'PPn (11%)', 'A', 'L', 'AR_tax:AP_tax:IC_taxpart:IC_taxservice'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '2310');
+
+-- Deskripsi dan tarif harus konsisten: PPn 11%.
+UPDATE chart SET description = 'PPn (11%)' WHERE accno = '2310';
+UPDATE tax SET rate = 0.11
+ WHERE chart_id = (SELECT id FROM chart WHERE accno = '2310');
+INSERT INTO tax (chart_id, rate)
+SELECT c.id, 0.11
+  FROM chart c
+ WHERE c.accno = '2310'
+   AND NOT EXISTS (SELECT 1 FROM tax t WHERE t.chart_id = c.id);
+
+INSERT INTO chart (accno, description, charttype, category, link, contra, closed)
+SELECT '3400', 'Prive', 'A', 'Q', '', true, false
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '3400');
+
+-- ---------------------------------------------------------------------------
+-- Perbaiki typo mata uang bawaan chart Bahasa Indonesia: IRD -> IDR
+-- ---------------------------------------------------------------------------
+UPDATE curr SET curr = 'IDR'
+ WHERE curr = 'IRD'
+   AND NOT EXISTS (SELECT 1 FROM curr WHERE curr = 'IDR');
+
+DELETE FROM curr
+ WHERE curr = 'IRD'
+   AND EXISTS (SELECT 1 FROM curr WHERE curr = 'IDR');
+
+UPDATE customer SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE vendor SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE ar SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE ap SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE gl SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE oe SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE partscustomer SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE partsvendor SET curr = 'IDR' WHERE curr = 'IRD';
+UPDATE exchangerate SET curr = 'IDR' WHERE curr = 'IRD';
+
+-- ---------------------------------------------------------------------------
+-- CashFlow: tabel rekonsiliasi kas harian
+-- Kas Aktual = entitas uang fisik di luar chart of accounts (accno 'KAS_AKTUAL'),
+-- dibandingkan dengan saldo GL 1015 Kas Rupiah (chart_id). Satu-satunya alur input.
+-- ---------------------------------------------------------------------------
+CREATE SEQUENCE IF NOT EXISTS cash_recon_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE IF NOT EXISTS cash_recon (
+    id           integer NOT NULL DEFAULT nextval('cash_recon_id_seq'),
+    recon_date   date NOT NULL,
+    chart_id     integer NOT NULL,
+    accno        text NOT NULL,
+    account_desc text,
+    book_balance double precision NOT NULL DEFAULT 0,
+    actual_total double precision NOT NULL DEFAULT 0,
+    selisih      double precision NOT NULL DEFAULT 0,
+    status       text NOT NULL DEFAULT 'OK',
+    note         text,
+    entered_by   text,
+    created_at   timestamp without time zone NOT NULL DEFAULT now(),
+    CONSTRAINT cash_recon_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS cash_recon_denom (
+    recon_id     integer NOT NULL,
+    label        text NOT NULL,
+    denomination integer NOT NULL,
+    qty          integer NOT NULL DEFAULT 0,
+    amount       double precision NOT NULL DEFAULT 0,
+    CONSTRAINT cash_recon_denom_recon_id_fkey
+        FOREIGN KEY (recon_id) REFERENCES cash_recon(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS cash_recon_date_idx       ON cash_recon (recon_date DESC);
+CREATE INDEX IF NOT EXISTS cash_recon_accno_idx      ON cash_recon (accno);
+CREATE INDEX IF NOT EXISTS cash_recon_denom_recon_idx ON cash_recon_denom (recon_id);

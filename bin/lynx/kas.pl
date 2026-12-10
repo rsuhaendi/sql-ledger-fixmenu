@@ -619,7 +619,7 @@ sub view {
         ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
     for (@$mo) { push @{ $mopp{$_->{trans_id}} }, $_ }
   }
-  my (%mlink, %mname);
+  my (%mlink, %mname, %mglmemo);
   if (@mids) {
     my $min = join(',', map { int($_) } @mids);
     for (@{ $mdbh->selectall_arrayref("SELECT a.id, a.invoice, c.name FROM ar a LEFT JOIN customer c ON c.id = a.customer_id WHERE a.id IN ($min)", { Slice => {} }) }) {
@@ -630,8 +630,10 @@ sub view {
       $mlink{$_->{id}} = ($_->{invoice} && $_->{invoice} ne '0' && $_->{invoice} ne 'f') ? "ir.pl?action=edit&id=$_->{id}" : "ap.pl?action=edit&id=$_->{id}";
       $mname{$_->{id}} = $_->{name} if $_->{name};
     }
-    for (@{ $mdbh->selectall_arrayref("SELECT id FROM gl WHERE id IN ($min)", { Slice => {} }) }) {
+    for (@{ $mdbh->selectall_arrayref("SELECT id, description, notes FROM gl WHERE id IN ($min)", { Slice => {} }) }) {
       $mlink{$_->{id}} = "gl.pl?action=edit&id=$_->{id}";
+      $mname{$_->{id}} = $_->{description} if $_->{description};
+      $mglmemo{$_->{id}} = $_->{notes} if $_->{notes};
     }
   }
   $mdbh->disconnect;
@@ -652,6 +654,7 @@ sub view {
     push @pieces, htmlescape($mname{$mtid}) if $mname{$mtid};
     push @pieces, htmlescape($m_src{$mtid}) if $m_src{$mtid};
     push @pieces, htmlescape($m_memo{$mtid}) if $m_memo{$mtid};
+    push @pieces, htmlescape($mglmemo{$mtid}) if $mglmemo{$mtid} && ! $m_memo{$mtid};
     if ($mopp{$mtid}) {
       my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
       push @pieces, $mo2;

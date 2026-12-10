@@ -32,6 +32,8 @@ sudo git clone --branch main https://github.com/rsuhaendi/sql-ledger-fixmenu.git
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+# agar git sebagai root tidak menolak "unsafe repository":
+sudo git config --global --add safe.directory /sql-ledger
 ```
 
 Template default ada di `templates/ledger`; jangan rename atau hapus folder itu. File runtime `users/*.conf` tidak di-commit.

@@ -107,6 +107,12 @@ Pasang cron ini agar invoice bulanan dibuat otomatis (cukup sekali):
 sudo bash /sql-ledger/scripts/install-cron.sh
 ```
 
+Jika dulu cron pernah dipasang lewat crontab root, `install-cron.sh` akan menolak memasang (supaya invoice tidak dibuat dua kali). Hapus baris lama itu dengan:
+
+```bash
+sudo crontab -u root -e    # hapus baris yang memuat generate-invoice-cron.pl
+```
+
 Cron membuat invoice bulanan untuk customer yang punya paket dan status bukan Suspend.
 
 - **Prabayar**: siklus pertama = `startdate`.
@@ -136,12 +142,6 @@ Isi file cron setelah terpasang:
 
 ```cron
 0 23 * * * root cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
-```
-
-Jika dulu cron pernah dipasang lewat crontab root, `install-cron.sh` akan menolak memasang (supaya invoice tidak dibuat dua kali). Hapus baris lama itu dengan:
-
-```bash
-sudo crontab -u root -e    # hapus baris yang memuat generate-invoice-cron.pl
 ```
 
 Hasil tagih otomatis bisa dipantau di **AR → Reports → Status Cron**: daftar antrean invoice yang dibuat cron, lengkap dengan filter (Customer, From/To, Status ISP, Tagihan, Salesperson, Paket, Invoice Number, dll.), pilihan kolom lewat **Include in Report**, dan baris **Total**.

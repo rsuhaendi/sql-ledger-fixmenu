@@ -75,11 +75,13 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
    - **User**: `sql-ledger`, **Password**: `bc02c45ea85fbfaed6e7b915`
    - **Password** Administrator: password untuk `admin@db1`
    - **Use Templates**: `ledger`, **Multibyte Encoding**: `UTF8`
-3. Skema kustom (tabel `cash_recon`, history status customer, `site`, `commission_payable`, dll.) **dimuat otomatis** saat Add Dataset melalui `sql/Pg-custom_tables.sql`. Langkah manual di bawah hanya diperlukan untuk database **lama**:
+3. Terapkan seluruh penyesuaian kustom setelah dataset dibuat (skema asli dulu, baru custom). Perintah ini idempotent dan aman diulang:
 
 ```bash
 sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
 ```
+
+Catatan: sebagian skema kustom juga dimuat otomatis saat Add Dataset melalui `sql/Pg-custom_tables.sql`, tetapi menjalankan langkah ini memastikan semuanya terpasang (termasuk untuk database lama).
 
 4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1`.
 

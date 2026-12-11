@@ -1590,7 +1590,7 @@ sub search {
     $vc = qq|
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.action.value='search';document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.action.value='search';document.main.submit();}"></td>
+	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"> <button class=submit type=submit name=action value="search">|.$locale->text('Search').qq|</button></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>
@@ -1920,7 +1920,6 @@ sub search {
 </table>
 
 <br>
-<input type=hidden name=action value=continue>
 <input class=submit type=submit name=action value="|.$locale->text('Continue').qq|">|;
 
   $form->hide_form(qw(nextsub path login));

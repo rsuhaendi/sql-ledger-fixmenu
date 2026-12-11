@@ -107,7 +107,7 @@ Pasang cron ini agar invoice bulanan dibuat otomatis (cukup sekali):
 sudo bash /sql-ledger/scripts/install-cron.sh
 ```
 
-Jika dulu cron pernah dipasang lewat crontab root, `install-cron.sh` akan menolak memasang (supaya invoice tidak dibuat dua kali). Hapus baris lama itu dengan:
+Pada fresh install tidak ada langkah tambahan. Jika `install-cron.sh` menolak dengan pesan cron lama, artinya server itu dulu pernah memakai cron versi lama di crontab root (supaya invoice tidak dibuat dua kali). Hapus baris lamanya dengan:
 
 ```bash
 sudo crontab -u root -e    # hapus baris yang memuat generate-invoice-cron.pl

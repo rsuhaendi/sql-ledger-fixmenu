@@ -252,14 +252,21 @@ Script ini dirancang aman dari kegagalan: dump divalidasi dulu, restore dilakuka
 ```bash
 cd /sql-ledger
 sudo git config --global --add safe.directory /sql-ledger
+# simpan file runtime yang dikelola aplikasi (akan tertimpa git reset):
+sudo mkdir -p /tmp/sl-users-runtime
+sudo cp -a users/members "users/root login.conf" /tmp/sl-users-runtime/ 2>/dev/null || true
 sudo git fetch origin
 sudo git reset --hard origin/main
+sudo cp -a /tmp/sl-users-runtime/members users/members 2>/dev/null || true
+sudo cp -a "/tmp/sl-users-runtime/root login.conf" "users/root login.conf" 2>/dev/null || true
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/members
 sudo chmod 640 /sql-ledger/users/*.conf 2>/dev/null || true
 sudo systemctl restart apache2
 ```
+
+> `git reset --hard` akan mengembalikan file yang ter-track di git ke versi repo. `users/members` dan `users/root login.conf` adalah file runtime — tanpa langkah simpan/pulihkan di atas, daftar dataset dan password admin.pl bisa hilang.
 
 Setelah update, tekan **Ctrl+F5** di browser.
 

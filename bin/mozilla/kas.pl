@@ -690,6 +690,14 @@ sub view {
           }
           push @pieces, $piece;
         }
+        # Baris sisanya (selain kas yang sudah dipasangkan dan baris memo)
+        # tetap ditampilkan agar lengkap.
+        my %memo_line = map { $_ => 1 } @memo_lines;
+        for my $ln (@{ $mopp{$mtid} }) {
+          next if ($ln->{accno} || '') =~ /^10/;
+          next if $memo_line{$ln};
+          push @pieces, htmlescape($ln->{accno}).' '.htmlescape(substr($ln->{description}, 0, 24)).' '.$fmt->($ln->{amount});
+        }
       } else {
         my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
         push @pieces, $mo2;

@@ -9,15 +9,19 @@ set -uo pipefail
 # Usage:
 #   sudo bash scripts/restore-db.sh latest
 #   sudo bash scripts/restore-db.sh /var/backups/sql-ledger/db/YYYYMMDD-HHMMSS
-#   sudo DB_NAME=db1 bash scripts/restore-db.sh latest
+#   sudo bash scripts/restore-db.sh /path/ke/file.dump
+#   sudo DB_NAME=db7 bash scripts/restore-db.sh latest
 #
 # Env:
-#   DB_NAME   nama database tujuan (default: ledger)
+#   DB_NAME   nama database tujuan (default: ledger) - pilih db6/db7 dll di sini
 #   DB_ROLE   role pemilik objek    (default: sql-ledger)
 
 DB_NAME="${DB_NAME:-ledger}"
 DB_ROLE="${DB_ROLE:-sql-ledger}"
-BACKUP_DIR="${1:-}"
+BACKUP_ARG="${1:-}"
+BACKUP_DIR="$BACKUP_ARG"
+DUMP_DIRECT=""
+[[ -n "$BACKUP_ARG" && -f "$BACKUP_ARG" ]] && DUMP_DIRECT="$BACKUP_ARG"
 TMP_DB="${DB_NAME}_restore_tmp"
 ERR_FILE="$(mktemp /tmp/sql-ledger-restore-db-err-XXXXXX)"
 
@@ -56,14 +60,14 @@ resolve_latest() {
   return 1
 }
 
-if [[ "$BACKUP_DIR" == "latest" ]]; then
+if [[ -z "$DUMP_DIRECT" && "$BACKUP_DIR" == "latest" ]]; then
   BACKUP_DIR="$(resolve_latest || true)"
   [[ -n "$BACKUP_DIR" ]] || fail "backup database terbaru tidak ditemukan di /mnt/nas-db-sql/db atau /var/backups/sql-ledger/db"
   echo "Menggunakan backup terbaru: $BACKUP_DIR"
 fi
 
 # Jika diberi folder induk, pilih subfolder terbaru yang berisi dump.
-if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" && ! -f "$BACKUP_DIR/${DB_NAME}.dump" ]]; then
+if [[ -z "$DUMP_DIRECT" && -n "$BACKUP_DIR" && -d "$BACKUP_DIR" && ! -f "$BACKUP_DIR/${DB_NAME}.dump" ]]; then
   picked=""
   while IFS= read -r d; do
     [[ -n "$d" ]] || continue
@@ -76,13 +80,15 @@ if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" && ! -f "$BACKUP_DIR/${DB_NAME}.dump"
   [[ -n "$picked" ]] && BACKUP_DIR="$picked" && echo "Menggunakan backup terbaru: $BACKUP_DIR"
 fi
 
-[[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]] || fail "folder backup tidak ditemukan. Usage: sudo bash scripts/restore-db.sh /path/to/backup-dir|latest"
 [[ $EUID -eq 0 ]] || fail "jalankan sebagai root (sudo)"
-[[ -f "$BACKUP_DIR/${DB_NAME}.dump" ]] || fail "dump '${DB_NAME}.dump' tidak ada di $BACKUP_DIR"
-[[ -s "$BACKUP_DIR/${DB_NAME}.dump" ]] || fail "dump kosong: $BACKUP_DIR/${DB_NAME}.dump"
+if [[ -z "$DUMP_DIRECT" ]]; then
+  [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]] || fail "folder backup tidak ditemukan. Usage: sudo bash scripts/restore-db.sh /path/backup-dir|/path/file.dump|latest"
+fi
+DUMP_SRC="${DUMP_DIRECT:-$BACKUP_DIR/${DB_NAME}.dump}"
+[[ -f "$DUMP_SRC" ]] || fail "dump tidak ada: $DUMP_SRC"
+[[ -s "$DUMP_SRC" ]] || fail "dump kosong: $DUMP_SRC"
 
 # Salin dump ke file temp bila postgres tidak bisa membacanya (mount NAS).
-DUMP_SRC="$BACKUP_DIR/${DB_NAME}.dump"
 DUMP_FILE="$DUMP_SRC"
 DUMP_TMP=""
 if ! sudo -u postgres test -r "$DUMP_SRC"; then

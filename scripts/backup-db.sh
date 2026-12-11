@@ -5,11 +5,18 @@ set -euo pipefail
 # Jalankan sebagai root: sudo bash scripts/backup-db.sh
 #
 # Env opsional:
-#   DB_NAMES="ledger"          daftar database, pisahkan dengan spasi
+#   DB_NAMES="db1 ledger"      daftar database, pisahkan dengan spasi.
+#                              Jika kosong: otomatis SEMUA database aplikasi.
 #   OUT_DIR=/var/backups/sql-ledger/db
 #   KEEP_DAYS=14               hapus backup lebih lama dari N hari
 
-DB_NAMES="${DB_NAMES:-ledger}"
+if [[ -z "${DB_NAMES:-}" ]]; then
+  # Deteksi otomatis semua database non-template (kecuali postgres).
+  DB_NAMES="$(sudo -u postgres psql -t -A -d postgres \
+      -c "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> 'postgres'" 2>/dev/null | tr '\n' ' ')"
+  DB_NAMES="${DB_NAMES:-ledger}"
+  echo "Database terdeteksi otomatis: $DB_NAMES"
+fi
 OUT_DIR="${OUT_DIR:-/var/backups/sql-ledger/db}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 KEEP_COUNT="${KEEP_COUNT:-1}"
@@ -31,18 +38,25 @@ if ! flock -n 9; then
   exit 0
 fi
 
+DUMP_RC=0
 for db in $DB_NAMES; do
   tmp="$DEST/${db}.dump.tmp"
   trap 'rm -f "$tmp"' EXIT
 
   if ! sudo -u postgres pg_dump -Fc "$db" > "$tmp"; then
-    echo "GAGAL dump database: $db" >&2
-    exit 1
+    echo "GAGAL dump database: $db (lanjut ke database berikutnya)" >&2
+    rm -f "$tmp"
+    trap - EXIT
+    DUMP_RC=1
+    continue
   fi
 
   if [[ ! -s "$tmp" ]]; then
     echo "GAGAL: hasil dump kosong untuk database: $db" >&2
-    exit 1
+    rm -f "$tmp"
+    trap - EXIT
+    DUMP_RC=1
+    continue
   fi
 
   mv "$tmp" "$DEST/${db}.dump"
@@ -107,3 +121,4 @@ else
 fi
 
 echo "Selesai: backup database di $DEST"
+[[ $DUMP_RC -eq 0 ]] || { echo "PERINGATAN: ada database yang gagal di-dump." >&2; exit 1; }

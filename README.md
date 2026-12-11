@@ -179,11 +179,11 @@ Jika `NAS_DIR` diisi dan mount point NAS aktif (`/mnt/nas-db-sql`), backup penuh
 Backup database dibuat otomatis tiap hari pukul **02:00 WIB** melalui cron.
 
 ```bash
-sudo env DB_NAMES="ledger" KEEP_DAYS=14 NAS_DIR=/mnt/nas-db-sql/db NAS_REQUIRED=0 NAS_KEEP_DAYS=14 NAS_KEEP_COUNT=1 \
+sudo env KEEP_DAYS=14 NAS_DIR=/mnt/nas-db-sql/db NAS_REQUIRED=0 NAS_KEEP_DAYS=14 NAS_KEEP_COUNT=1 \
   bash /sql-ledger/scripts/install-backup-cron.sh
 ```
 
-Untuk beberapa database sekaligus, pisahkan dengan spasi, mis. `DB_NAMES="db6 db7"`.
+Tanpa `DB_NAMES`, **semua database aplikasi** (selain `postgres` dan template) otomatis dibackup masing-masing. Untuk membatasi ke database tertentu, isi daftarnya dipisah spasi, mis. `DB_NAMES="db6 db7"`. Satu database gagal tidak menghentikan backup database lainnya.
 
 Hasil:
 

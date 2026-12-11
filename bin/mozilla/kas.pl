@@ -690,12 +690,10 @@ sub view {
           }
           push @pieces, $piece;
         }
-        # Baris sisanya (selain kas yang sudah dipasangkan dan baris memo)
-        # tetap ditampilkan agar lengkap.
-        my %memo_line = map { $_ => 1 } @memo_lines;
+        # Semua baris non-kas lainnya tetap ditampilkan (termasuk akun
+        # beban/pendapatan pemilik baris memo).
         for my $ln (@{ $mopp{$mtid} }) {
           next if ($ln->{accno} || '') =~ /^10/;
-          next if $memo_line{$ln};
           push @pieces, htmlescape($ln->{accno}).' '.htmlescape(substr($ln->{description}, 0, 24)).' '.$fmt->($ln->{amount});
         }
       } else {

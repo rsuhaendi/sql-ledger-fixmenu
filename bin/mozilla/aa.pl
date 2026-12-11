@@ -1597,11 +1597,11 @@ sub search {
     $cn_js =~ s/'/\\'/g;
     $vc = qq|
               <tr>
-	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
+	        <th align=right nowrap>$vclabel</th>
 	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onkeydown="if(event.keyCode==13){if(this.value=='$cn_js'){return true;}event.preventDefault();document.getElementById('action_hidden').value='search';document.main.submit();}"></td>
 	      </tr>
               <tr>
-	        <th align=right nowrap>$vclabel</th>
+	        <th></th>
 	        <td colspan=3><select name="$form->{vc}" onkeydown="if(event.keyCode==13){document.getElementById('action_hidden').value='continue';document.main.submit();}">|
 		.$form->select_option($form->{"select$form->{vc}"}, undef, 1)
 		.qq|</select>

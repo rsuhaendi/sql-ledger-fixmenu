@@ -217,19 +217,19 @@ Script akan:
 
 Folder backup bisa berasal dari mana saja (lokal, NAS, atau hasil salin manual) selama isinya `ledger.dump` + `sql-ledger-app.tar.gz`.
 
-**Restore database saja** (dari backup harian `backup-db.sh` yang hanya berisi dump):
+**Restore database saja** (dari backup harian `backup-db.sh` yang hanya berisi dump) memakai script terpisah:
 
 ```bash
-sudo bash /sql-ledger/scripts/restore.sh latest-db
+sudo bash /sql-ledger/scripts/restore-db.sh latest
 
 # atau folder backup tertentu:
-sudo DB_ONLY=1 bash /sql-ledger/scripts/restore.sh /var/backups/sql-ledger/db/<tanggal-jam>
+sudo bash /sql-ledger/scripts/restore-db.sh /var/backups/sql-ledger/db/<tanggal-jam>
 ```
 
-Mode `latest-db` hanya memulihkan isi database — file aplikasi di `/sql-ledger` tidak disentuh. Jika dataset Anda bernama lain (mis. `db1`), sesuaikan:
+Script ini hanya memulihkan isi database (meminta konfirmasi `ya` sebelum menimpa) — file aplikasi di `/sql-ledger` tidak disentuh. Jika dataset Anda bernama lain (mis. `db1`), sesuaikan:
 
 ```bash
-sudo DB_NAME=db1 bash /sql-ledger/scripts/restore.sh latest-db
+sudo DB_NAME=db1 bash /sql-ledger/scripts/restore-db.sh latest
 ```
 
 Jangan restore ke database yang sedang dipakai tanpa bersiap kehilangan isinya.

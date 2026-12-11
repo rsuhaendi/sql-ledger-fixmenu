@@ -104,7 +104,7 @@ sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-l
 ### C. Migrasi dataset lama
 
 ```bash
-psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
+sudo -u postgres psql -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
 ```
 
 File ini aman dijalankan berulang kali dan mencakup seluruh penyesuaian skema kustom.
@@ -128,6 +128,8 @@ PostgreSQL
   Host     : localhost | Port: 5432
   User     : sql-ledger | Password: bc02c45ea85fbfaed6e7b915
 ```
+
+> Password `admin.pl` tersimpan di `users/members` bagian `[root login]`. Jika server pernah di-restore dari backup lama, file itu bisa tertimpa sehingga password berubah — cek isi `users/members` bila login admin.pl ditolak.
 
 ## 7. Cron tagih otomatis
 
@@ -184,7 +186,7 @@ Perubahan paket (biaya bulanan) customer juga dicatat otomatis; lihat **Customer
 Untuk data lama, isi default status customer dengan:
 
 ```bash
-psql -U sql-ledger -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
+sudo -u postgres psql -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
 ```
 
 ## 9. CashFlow
@@ -289,7 +291,7 @@ Script akan:
 cd /sql-ledger
 sudo git config --global --add safe.directory /sql-ledger
 sudo git fetch origin
-sudo git reset --hard origin/fixmenu
+sudo git reset --hard origin/main
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
 sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members

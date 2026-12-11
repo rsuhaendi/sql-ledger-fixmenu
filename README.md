@@ -103,6 +103,10 @@ PostgreSQL
 
 Bagian ini **opsional** — hanya perlu jika Anda ingin invoice bulanan dibuat otomatis. Cukup dipasang **sekali**; cron tidak perlu di-install ulang setiap kali.
 
+```bash
+sudo bash /sql-ledger/scripts/install-cron.sh
+```
+
 Cron membuat invoice bulanan untuk customer yang punya paket dan status bukan Suspend.
 
 - **Prabayar**: siklus pertama = `startdate`.
@@ -116,12 +120,6 @@ Tes tanpa membuat invoice:
 cd /sql-ledger
 perl bin/generate-invoice-cron.pl --dry-run
 perl bin/generate-invoice-cron.pl --login=admin@nama_dataset --dry-run
-```
-
-Pasang cron sebagai file sistem `/etc/cron.d/sql-ledger-isp-invoice`:
-
-```bash
-sudo bash /sql-ledger/scripts/install-cron.sh
 ```
 
 Default jadwalnya setiap hari pukul **23:00 WIB**. Untuk mengganti jam, pilih salah satu:

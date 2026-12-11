@@ -646,10 +646,15 @@ sub view {
   my $mi = 0;
   # Satu baris per transaksi; source/memo diambil dari baris mana pun
   # yang memilikinya.
-  my (%m_src, %m_memo, %m_seen);
+  my (%m_src, %m_memo, %m_seen, %m_memo_uniq);
   for my $mr (@$mrows) {
-    $m_src{$mr->{trans_id}}  = $mr->{source} if $mr->{source};
-    $m_memo{$mr->{trans_id}} = $mr->{memo}   if $mr->{memo};
+    my $tid = $mr->{trans_id};
+    $m_src{$tid} = $mr->{source} if $mr->{source};
+    # Gabungkan SEMUA memo berbeda per transaksi (bisa lebih dari satu baris).
+    my $mm = $mr->{memo} || '';
+    if ($mm ne '' && !$m_memo_uniq{"$tid|$mm"}++) {
+      $m_memo{$tid} = defined $m_memo{$tid} ? "$m_memo{$tid}; $mm" : $mm;
+    }
   }
   for my $mr (@$mrows) {
     my $mtid = $mr->{trans_id};

@@ -64,7 +64,7 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 
 ## 5. Dataset
 
-`admin.pl` hanya punya tombol **Add Dataset**; tidak ada tombol Add User. Login `admin@<nama_dataset>` dibuat otomatis dari field **Password** saat Add Dataset.
+`admin.pl` hanya punya tombol **Add Dataset**; tidak ada tombol Add User. Login `admin@<nama_dataset>` dibuat otomatis dari field **Password** saat Add Dataset. Pada instalasi fresh, daftar dataset kosong (hanya entri `root login` di `users/members`) sampai Anda membuat dataset pertama.
 
 > Pastikan repo di server sudah versi terbaru (`git pull`) **sebelum** Add Dataset: chart default diambil dari `sql/Default-chart.sql` yang ada di repo, dan chart hanya dimuat saat dataset dibuat. Dataset yang sudah ada tidak ikut berubah.
 

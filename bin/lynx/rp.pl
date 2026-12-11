@@ -122,6 +122,12 @@ sub report {
 	</tr>
 | if $form->{selectdepartment};
 
+  # Default tanggal From = hari ini untuk laporan Receipts/Payments
+  # saat halaman pertama dibuka (kalau dikosongkan user, tetap kosong).
+  if (($form->{reportcode} || '') =~ /(receipts|payments)$/ && ! defined $form->{fromdate}) {
+    $form->{fromdate} = $form->current_date(\%myconfig);
+  }
+
   $fromto = qq|
         <tr>
 	  <th align=right>|.$locale->text('From').qq|</th>
@@ -410,10 +416,6 @@ sub report {
     }
     push @input, $form->{vc};
     push @input, "$form->{vc}number" unless $myconfig{vclimit};
-
-    # Default tanggal From = hari ini saat halaman pertama dibuka
-    # (kalau dikosongkan user, tetap kosong).
-    $form->{fromdate} = $form->current_date(\%myconfig) unless defined $form->{fromdate};
 
     %radio = ( interval => { 0 => 0, 1 => 1, 3 => 2, 12 => 3 } );
 

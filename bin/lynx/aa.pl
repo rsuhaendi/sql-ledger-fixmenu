@@ -1593,7 +1593,7 @@ sub search {
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>
-	        <td colspan=3><select name="$form->{vc}">|
+	        <td colspan=3><select name="$form->{vc}" onkeydown="if(event.keyCode==13){document.getElementById('action_hidden').value='continue';document.main.submit();}">|
 		.$form->select_option($form->{"select$form->{vc}"}, undef, 1)
 		.qq|</select>
 	        </td>

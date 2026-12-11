@@ -46,7 +46,7 @@ sub report {
       LEFT JOIN employee e ON (e.id = c.employee_id)
       LEFT JOIN address addr ON (addr.trans_id = c.id)
      WHERE a.approved = '1'
-       AND a.paid != a.amount
+       AND a.amount > a.paid
        AND coalesce(c.isp_status, 'Aktif') != 'Suspend'
      GROUP BY c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
               c.billing_type, c.isp_status, c.enddate, c.monthly_fee, c.package_part_id,

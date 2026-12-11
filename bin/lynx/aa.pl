@@ -1838,12 +1838,6 @@ sub search {
         <tr valign=top>
 	  <td>
 	    <table>
-	      <tr>
-		<th align=right>|.$locale->text('Account').qq|</th>
-		<td colspan=3><select name=$form->{ARAP}>|
-		.$form->select_option($form->{"select$form->{ARAP}"})
-		.qq|</select></td>
-	      </tr>
 	      $vc
 	      $invnumber
 	      <tr>
@@ -1856,6 +1850,12 @@ sub search {
 
 	  <td>
 	    <table>
+	      <tr>
+		<th align=right>|.$locale->text('Account').qq|</th>
+		<td colspan=3><select name=$form->{ARAP}>|
+		.$form->select_option($form->{"select$form->{ARAP}"})
+		.qq|</select></td>
+	      </tr>
 	      $employee
 	      $department
 	      $warehouse

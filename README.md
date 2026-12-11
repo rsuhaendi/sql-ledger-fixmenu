@@ -70,18 +70,18 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 
 1. Buka `http://SERVER/sql-ledger/admin.pl`, password `0d619b2a02ba76733b`.
 2. Klik **Add Dataset**, isi:
-   - **Dataset**: `db-1` (jangan `ledger`; nama ini dipakai untuk restore repo)
+   - **Dataset**: `db1` (jangan `ledger`; nama ini dipakai untuk restore repo)
    - **Host**: `localhost`, **Port**: `5432`
    - **User**: `sql-ledger`, **Password**: `bc02c45ea85fbfaed6e7b915`
-   - **Password** Administrator: password untuk `admin@db-1`
+   - **Password** Administrator: password untuk `admin@db1`
    - **Use Templates**: `ledger`, **Multibyte Encoding**: `UTF8`
 3. Skema kustom (tabel `cash_recon`, history status customer, `site`, `commission_payable`, dll.) **dimuat otomatis** saat Add Dataset melalui `sql/Pg-custom_tables.sql`. Langkah manual di bawah hanya diperlukan untuk database **lama**:
 
 ```bash
-sudo -u postgres psql -d db-1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
+sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
 ```
 
-4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db-1`.
+4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1`.
 
 ### B. Restore database bawaan repo
 

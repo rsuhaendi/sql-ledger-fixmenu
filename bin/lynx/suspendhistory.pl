@@ -97,6 +97,12 @@ sub report {
   $sth->finish;
   $dbh->disconnect;
 
+  unless ($submitted) {
+    my $today = $form->current_date(\%myconfig);
+    $form->{fromdate} = $today unless $form->{fromdate};
+    $form->{todate}   = $today unless $form->{todate};
+  }
+
   my $sel = sub {
     my ($name, @opts) = @_;
     my $out = qq{<select name="$name">};

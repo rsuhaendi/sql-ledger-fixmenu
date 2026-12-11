@@ -274,7 +274,14 @@ Script akan:
 7. Menjalankan Apache kembali.
 8. Pesan akhir: `Ctrl+F5 di browser`.
 
-**Catatan:** Restore akan Menimpa data database dan file aplikasi. Pastikan tidak ada transaksi sedang dibaca sebelum restore.
+**Catatan penting:**
+
+- Restore **menimpa** database `ledger` (default `DB_NAME`) dan seluruh file aplikasi di `/sql-ledger`.
+- Jangan jalankan dengan `DB_NAME=db1` jika tidak ingin database aktif `db1` di-**drop** dan diganti isi backup.
+- File `users/` ikut kembali ke versi saat backup dibuat: entri `users/members` dan login seperti `admin@db1` yang dibuat setelahnya bisa **hilang/berubah**.
+- Penanda sesi `users/*.active` otomatis dibersihkan setelah restore agar bisa login.
+- Sebaiknya amankan kondisi sekarang dulu: `sudo bash /sql-ledger/scripts/backup.sh`.
+- Pastikan tidak ada transaksi sedang dibaca sebelum restore.
 
 ## 11. Update aplikasi
 

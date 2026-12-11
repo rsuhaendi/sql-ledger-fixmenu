@@ -411,6 +411,10 @@ sub report {
     push @input, $form->{vc};
     push @input, "$form->{vc}number" unless $myconfig{vclimit};
 
+    # Default tanggal From = hari ini saat halaman pertama dibuka
+    # (kalau dikosongkan user, tetap kosong).
+    $form->{fromdate} = $form->current_date(\%myconfig) unless defined $form->{fromdate};
+
     %radio = ( interval => { 0 => 0, 1 => 1, 3 => 2, 12 => 3 } );
 
   }

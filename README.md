@@ -68,8 +68,6 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 
 > Pastikan repo di server sudah versi terbaru (`git pull`) **sebelum** Add Dataset: chart default diambil dari `sql/Default-chart.sql` yang ada di repo, dan chart hanya dimuat saat dataset dibuat. Dataset yang sudah ada tidak ikut berubah.
 
-### A. Fresh install
-
 1. Buka `http://SERVER/sql-ledger/admin.pl`, password `0d619b2a02ba76733b`.
 2. Klik **Add Dataset** → layar pertama (koneksi database):
    - **Host**: `localhost`, **Port**: `5432`
@@ -82,12 +80,10 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
    - **Name**: `Admin`
    - **Password** Administrator: password untuk `admin@db1`
    - **Use Templates**: `ledger`
-   - **Chart of Accounts**: `Default` (chart Indonesia yang ada di repo)
+   - **Chart of Accounts**: `Default` (chart Indonesia 76 akun yang ada di repo)
    - **Multibyte Encoding**: `UTF8`
    - Klik **Continue**.
 4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1` dengan password yang Anda isi tadi.
-
-Skema kustom (tabel `cash_recon`, history customer, `site`, `commission_payable`, dll.) dimuat otomatis saat dataset dibuat dari `sql/Pg-custom_tables.sql`.
 
 ## 6. Kredensial
 

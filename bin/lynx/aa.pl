@@ -1543,6 +1543,9 @@ sub yes {
 }
 
 
+# Tombol "submit" di isian Search: proses filter tanpa pindah halaman.
+sub submit { &search }
+
 sub search {
 
   # Default kolom yang dicentang di AR Transactions. AP sengaja tidak diubah.
@@ -1571,9 +1574,10 @@ sub search {
   }
 
   if (@{ $form->{"all_$form->{vc}"} }) {
-    $form->{"select$form->{vc}"} = "\n";
     # Saring pilihan customer/vendor sesuai isian search nama.
+    # Saat ada filter, opsi kosong tidak ditampilkan.
     my $name_filter = $form->{customername} ? lc $form->{customername} : '';
+    $form->{"select$form->{vc}"} = $name_filter ? "" : "\n";
     for (@{ $form->{"all_$form->{vc}"} }) {
       next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
@@ -1581,7 +1585,7 @@ sub search {
     $vc = qq|
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"> <button class=submit type=submit name=action value="search">|.$locale->text('Search').qq|</button></td>
+	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"> <input class=submit type=submit name=action value="submit"></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>

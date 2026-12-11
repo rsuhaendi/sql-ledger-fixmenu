@@ -31,7 +31,9 @@ sudo systemctl enable --now apache2 postgresql cron
 sudo git clone --branch main https://github.com/rsuhaendi/sql-ledger-fixmenu.git /sql-ledger
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
-sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+sudo chmod 640 /sql-ledger/users/members
+# users/*.conf baru ada setelah login pertama, jadi jangan gagal bila belum ada:
+sudo chmod 640 /sql-ledger/users/*.conf 2>/dev/null || true
 # agar git sebagai root tidak menolak "unsafe repository":
 sudo git config --global --add safe.directory /sql-ledger
 ```

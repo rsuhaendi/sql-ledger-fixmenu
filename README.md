@@ -87,23 +87,6 @@ Catatan: sebagian skema kustom juga dimuat otomatis saat Add Dataset melalui `sq
 
 4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1`.
 
-### B. Migrasi dataset lama (opsional)
-
-Dipakai **hanya** jika dataset sudah ada sebelumnya (dibuat dengan versi lama, atau hasil restore backup lama) sehingga ada tabel/kolom kustom yang belum terpasang. Untuk instalasi fresh, lewati bagian ini.
-
-```bash
-# ganti db1 dengan nama dataset Anda
-sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
-```
-
-Script ini hanya menambah yang belum ada (`IF NOT EXISTS`) dan aman dijalankan berulang kali.
-
-Setelah itu, untuk customer lama yang status ISP-nya masih kosong, isi nilai default-nya:
-
-```bash
-sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
-```
-
 ## 6. Kredensial
 
 ```text
@@ -272,4 +255,18 @@ sudo chmod 640 /sql-ledger/users/*.conf 2>/dev/null || true
 sudo systemctl restart apache2
 ```
 
-Setelah update, tekan **Ctrl+F5** di browser. Jika ada perubahan skema, jalankan ulang `sql/Pg-upgrade-all-custom.sql`.
+Setelah update, tekan **Ctrl+F5** di browser.
+
+Jika ada perubahan skema (update dari versi lama), jalankan penyesuaian kustom untuk dataset Anda:
+
+```bash
+sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
+```
+
+Untuk customer lama yang status ISP-nya masih kosong:
+
+```bash
+sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
+```
+
+Kedua script hanya menambah/mengisi yang belum ada dan aman dijalankan berulang kali; tidak menghapus data.

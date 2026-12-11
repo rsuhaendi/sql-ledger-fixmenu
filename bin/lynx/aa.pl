@@ -1582,10 +1582,14 @@ sub search {
       next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
     }
+    # Nilai terakhir yang sudah difilter (untuk JS Enter kedua -> Continue).
+    my $cn_js = $form->{customername} || '';
+    $cn_js =~ s/\\/\\\\/g;
+    $cn_js =~ s/'/\\'/g;
     $vc = qq|
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"> <input class=submit type=submit name=action value="submit"></td>
+	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onkeydown="if(event.keyCode==13){if(this.value=='$cn_js'){return true;}event.preventDefault();document.main.action.value='search';document.main.submit();}"></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>

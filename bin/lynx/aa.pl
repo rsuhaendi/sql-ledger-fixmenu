@@ -1572,8 +1572,17 @@ sub search {
 
   if (@{ $form->{"all_$form->{vc}"} }) {
     $form->{"select$form->{vc}"} = "\n";
-    for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }
+    # Saring pilihan customer/vendor sesuai isian search nama.
+    my $name_filter = $form->{customername} ? lc $form->{customername} : '';
+    for (@{ $form->{"all_$form->{vc}"} }) {
+      next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
+      $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
+    }
     $vc = qq|
+              <tr>
+	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
+	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"></td>
+	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>
 	        <td colspan=3><select name="$form->{vc}">|

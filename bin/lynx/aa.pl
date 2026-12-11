@@ -1581,7 +1581,7 @@ sub search {
     $vc = qq|
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.action.value='search';document.main.submit()"></td>
+	        <td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.action.value='search';document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.action.value='search';document.main.submit();}"></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vclabel</th>

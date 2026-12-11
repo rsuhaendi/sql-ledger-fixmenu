@@ -144,6 +144,24 @@ Isi file cron setelah terpasang:
 0 23 * * * root cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
+Cek apakah cron sudah terpasang dan jadwalnya benar:
+
+```bash
+# 1. service cron berjalan
+systemctl is-active cron
+
+# 2. file cron ada dan jadwalnya (kolom 1 = menit, 2 = jam)
+cat /etc/cron.d/sql-ledger-isp-invoice
+
+# 3. tidak ada cron dobel di crontab root
+sudo crontab -u root -l | grep -i generate-invoice || echo "tidak ada cron dobel"
+
+# 4. hasil tagih terakhir (setelah jadwal berjalan)
+tail -20 /var/log/sql-ledger-isp-invoice.log
+```
+
+Catatan: file di `/etc/cron.d/` tidak muncul di `crontab -l` — itu normal, cron membacanya terpisah dari crontab user.
+
 Hasil tagih otomatis bisa dipantau di **AR → Reports → Status Cron**: daftar antrean invoice yang dibuat cron, lengkap dengan filter (Customer, From/To, Status ISP, Tagihan, Salesperson, Paket, Invoice Number, dll.), pilihan kolom lewat **Include in Report**, dan baris **Total**.
 
 ## 8. Backup dan restore

@@ -405,7 +405,7 @@ sub form_header {
 
   $vc = qq|<input type="hidden" name="action" value="update">
               <tr>
-	        <th align=right nowrap>$vcname</th>
+	        <th></th>
 		<td nowrap><input name=customername size=35 value="|.$form->quote($form->{customername}).qq|" onChange="javascript:document.main.submit()"></td>
 	      </tr>
               <tr>

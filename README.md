@@ -101,7 +101,7 @@ PostgreSQL
 
 ## 7. Cron tagih otomatis
 
-Bagian ini **opsional** — hanya perlu jika Anda ingin invoice bulanan dibuat otomatis. Cukup dipasang **sekali**; cron tidak perlu di-install ulang setiap kali.
+Pasang cron ini agar invoice bulanan dibuat otomatis (cukup sekali):
 
 ```bash
 sudo bash /sql-ledger/scripts/install-cron.sh

@@ -101,12 +101,15 @@ if ! sudo -u postgres test -r "$DUMP_SRC"; then
   DUMP_FILE="$DUMP_TMP"
 fi
 
-cleanup_dump_tmp() { [[ -n "$DUMP_TMP" ]] && rm -f "$DUMP_TMP"; }
-trap cleanup_dump_tmp EXIT
+# Selalu bersihkan file temp dan nyalakan Apache kembali, termasuk saat error.
+cleanup_on_exit() {
+  [[ -n "$DUMP_TMP" ]] && rm -f "$DUMP_TMP"
+  systemctl start apache2 2>/dev/null || true
+}
+trap cleanup_on_exit EXIT
 
 sudo -u postgres pg_restore -d "$DB_NAME" --no-owner --role="$DB_ROLE" "$DUMP_FILE"
-cleanup_dump_tmp
 trap - EXIT
+cleanup_on_exit
 
-systemctl start apache2
 echo "Restore database '$DB_NAME' selesai. Ctrl+F5 di browser."

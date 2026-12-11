@@ -233,7 +233,7 @@ sudo bash /sql-ledger/scripts/restore-db.sh /var/backups/sql-ledger/db/<tanggal-
 sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /path/ke/ledger.dump
 
 # contoh lengkap: restore ke db7 dari folder backup tertentu
-sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /backup-sql/db/20261212-020001
+sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /home/ubuntu/backup-sql/db/20261212-020001
 ```
 
 Jika argumennya folder, script mencari `<DB_NAME>.dump`; bila tidak ada tetapi folder hanya berisi **satu** file dump (mis. `ledger.dump`), file itu otomatis dipakai. Kalau ada beberapa dump, sebutkan salah satu file-nya langsung.

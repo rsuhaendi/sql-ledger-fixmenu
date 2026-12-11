@@ -101,10 +101,18 @@ if ! sudo -u postgres test -r "$DUMP_SRC"; then
   DUMP_FILE="$DUMP_TMP"
 fi
 
-# Selalu bersihkan file temp dan nyalakan Apache kembali, termasuk saat error.
+# Selalu bersihkan file temp dan nyalakan Apache kembali. Jika restore
+# gagal, tampilkan informasi kegagalan yang jelas.
 cleanup_on_exit() {
+  local rc=$?
   [[ -n "$DUMP_TMP" ]] && rm -f "$DUMP_TMP"
   systemctl start apache2 2>/dev/null || true
+  if [[ $rc -ne 0 ]]; then
+    echo "" >&2
+    echo "RESTORE GAGAL (kode $rc). Database '$DB_NAME' mungkin setengah ter-restore." >&2
+    echo "Periksa pesan error di atas, lalu jalankan ulang restore setelah dump dipastikan lengkap." >&2
+  fi
+  return $rc
 }
 trap cleanup_on_exit EXIT
 

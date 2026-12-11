@@ -61,6 +61,10 @@ sub report {
     push @where, "(c.name ILIKE '%$c%' OR c.customernumber ILIKE '%$c%')";
   }
 
+  # Hanya perubahan manual (ada login user); operasi massal/import
+  # tidak ditampilkan kecuali diminta.
+  push @where, "coalesce(h.login,'') != ''" unless $form->{show_all};
+
   my $where = @where ? ('WHERE '.join(' AND ', @where)) : '';
 
   my $dbh = $form->dbconnect(\%myconfig);

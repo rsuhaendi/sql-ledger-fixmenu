@@ -2,7 +2,7 @@
 
 Fork SQL-Ledger untuk kebutuhan ISP: paket internet, status pelanggan **Aktif/Suspend**, tagih otomatis, field jaringan, komisi salesperson, dan CashFlow.
 
-Fresh install tetap bersih. Backup produksi disimpan terpisah di `db/` dan **tidak aktif otomatis** saat clone.
+Fresh install tetap bersih.
 
 ## Fitur utama
 
@@ -72,7 +72,7 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 
 1. Buka `http://SERVER/sql-ledger/admin.pl`, password `0d619b2a02ba76733b`.
 2. Klik **Add Dataset**, isi:
-   - **Dataset**: `db1` (jangan `ledger`; nama ini dipakai untuk restore repo)
+   - **Dataset**: `db1` (hindari nama `ledger` karena dipakai script backup/restore default)
    - **Host**: `localhost`, **Port**: `5432`
    - **User**: `sql-ledger`, **Password**: `bc02c45ea85fbfaed6e7b915`
    - **Password** Administrator: password untuk `admin@db1`
@@ -87,31 +87,19 @@ Catatan: sebagian skema kustom juga dimuat otomatis saat Add Dataset melalui `sq
 
 4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1`.
 
-### B. Restore database bawaan repo
-
-1. Di `admin.pl`, klik **Add Dataset** dan buat dataset baru, mis. `ledger_repo`.
-2. Isi field **Password** untuk login `admin@ledger_repo`.
-3. Timpa isi dataset dengan dump repo:
-
-```bash
-sudo -u postgres dropdb ledger_repo
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger_repo
-sudo -u postgres pg_restore -d ledger_repo --no-owner --role="sql-ledger" /sql-ledger/db/ledger.dump
-```
-
-4. Login sebagai `admin@ledger_repo`.
-
-> Jangan menyalin `db/ledger.members` pada alur restore. File itu backup members produksi dan tidak boleh aktif otomatis saat clone.
->
-> Jangan restore ke database yang sedang dipakai. Jika nama dataset berbeda, sesuaikan perintah dan login `admin@<nama_db>`.
-
-### C. Migrasi dataset lama
+### B. Migrasi dataset lama
 
 ```bash
 sudo -u postgres psql -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
 ```
 
 File ini aman dijalankan berulang kali dan mencakup seluruh penyesuaian skema kustom.
+
+Untuk data lama yang belum punya status ISP, isi default-nya dengan:
+
+```bash
+sudo -u postgres psql -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
+```
 
 ## 6. Kredensial
 
@@ -122,10 +110,6 @@ admin.pl
 
 login.pl (fresh install)
   User     : admin@<nama_dataset>
-  Password : field Password saat Add Dataset
-
-login.pl (restore repo)
-  User     : admin@ledger_repo
   Password : field Password saat Add Dataset
 
 PostgreSQL
@@ -158,10 +142,14 @@ Pasang cron sebagai file sistem `/etc/cron.d/sql-ledger-isp-invoice`:
 sudo bash /sql-ledger/scripts/install-cron.sh
 ```
 
-Default jadwalnya setiap hari pukul **23:00 WIB**. Untuk mengganti jam:
+Default jadwalnya setiap hari pukul **23:00 WIB**. Untuk mengganti jam, pilih salah satu:
 
 ```bash
+# pasang ulang dengan jam baru
 sudo env CRON_HOUR=0 CRON_MINUTE=0 bash /sql-ledger/scripts/install-cron.sh
+
+# atau edit langsung file cron yang sudah terpasang (kolom 1 = menit, 2 = jam)
+sudo nano /etc/cron.d/sql-ledger-isp-invoice
 ```
 
 Isi file cron setelah terpasang:
@@ -174,46 +162,9 @@ Isi file cron setelah terpasang:
 
 Pantau antrean di **AR → Reports → Status Cron**. Filter utama: Customer, From/To, Jenis Pembayaran, Status ISP, Tagihan, Salesperson, Paket, dan Invoice Number. Kolom bisa dipilih lewat **Include in Report**; jumlah baris tidak dibatasi dan ada baris **Total**.
 
-## 8. Status customer dan History Suspend
+## 8. Backup dan restore
 
-Status diatur di **Edit Customer → Status**:
-
-- **Aktif**: tagihan berjalan normal.
-- **Suspend**: cron melewati customer; tidak ada invoice baru.
-
-Saat diubah dari Suspend ke Aktif, sistem mencatat `billing_resume` dan riwayat perubahan. Lihat **Customers → Reports → History Suspend** untuk tanggal dan jam perubahan, Address, Site, Salesperson, Status, Awal Siklus, dan Petugas.
-
-Perubahan paket (biaya bulanan) customer juga dicatat otomatis; lihat **Customers → Reports → History Paket** untuk paket lama/baru dan biaya lama/baru.
-
-**Awal Siklus** adalah tanggal 1 bulan saat reaktivasi, bukan tanggal reaktivasi persis. Contoh: diaktifkan kembali 30 Nov 2026 → Awal Siklus `11-01-2026`; invoice November tetap ditagih, April–Mei yang suspend tidak.
-
-Untuk data lama, isi default status customer dengan:
-
-```bash
-sudo -u postgres psql -d <nama_dataset> -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-default.sql
-```
-
-## 9. CashFlow
-
-Menu **Cash → CashFlow** langsung membuka satu halaman rekonsiliasi.
-
-- Uang fisik diinput per pecahan (**Kas Aktual**), lalu dibandingkan dengan GL **1015 Kas Rupiah**.
-- Akun 1010–1015 adalah akun pembukuan GL; tidak ada input bank terpisah.
-- Klik **Edit** untuk membuka kolom Jumlah, lalu **Simpan**. Setiap Simpan membuat **baris baru** di `cash_recon`.
-- Tanggal otomatis hari ini; format mengikuti Preferences, tahun selalu 4 digit.
-- Status: **OK** hijau, **SELISIH** orange bila fisik lebih besar, **SELISIH** merah bila lebih kecil, **BELUM DIHITUNG** orange.
-
-Tabel **Saldo GL**: 1010 Bank BCA, 1011 Bank Mandiri, 1012 a/c DANA, 1013 Kas Umar, 1014 Kas B'Opi, 1015 Kas Rupiah.
-
-Tombol: **Lacak Selisih**, **Print**, **History**, **Tambah Penerimaan**, **Tambah Pengeluaran**, **Edit/Simpan**.
-
-- **Tambah Penerimaan** → Cash → Receipts; **Tambah Pengeluaran** → form AP.
-- Kesalahan bayar (underpayment/overpayment) dilihat di **Cash → Reports → Payment Errors**; bagian AR menampilkan **Address | Site | Salesperson**. Bagian AP tidak diubah.
-- **AR → Reports → Transactions** punya checkbox **Site** dan **Status ISP**; **Address**, **Site**, **Status ISP**, dan **Salesperson** tercentang default di sisi AR.
-
-## 10. Backup dan restore
-
-### 10.1 Backup penuh (DB + Aplikasi + Konfigurasi + Cron)
+### 8.1 Backup penuh (DB + Aplikasi + Konfigurasi + Cron)
 
 Backup penuh menyimpan seluruh konfigurasi dan data agar bisa dipulihkan ke keadaan sebelumnya.
 
@@ -225,7 +176,7 @@ sudo bash /sql-ledger/scripts/backup.sh
 Isi backup:
 
 - `ledger.dump` — dump PostgreSQL format custom.
-- `sql-ledger-app.tar.gz` — `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`.
+- `sql-ledger-app.tar.gz` — aplikasi & konfigurasi: `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`, `bin`, `SL`, `css`, `js`, `locale`, `images`, `*.pl`.
 - `cron/` — file sistem `/etc/cron.d/sql-ledger-*` dan `cron/root.crontab` (jika ada).
 
 Backup disimpan di `/var/backups/sql-ledger/<tanggal-jam>/`. Isi bersifat sensitif; jangan bagikan ke publik.
@@ -239,7 +190,7 @@ sudo env NAS_DIR=/mnt/nas-db-sql/full NAS_REQUIRED=0 NAS_KEEP_DAYS=30 NAS_KEEP_C
 
 Jika `NAS_DIR` diisi dan mount point NAS aktif (`/mnt/nas-db-sql`), backup penuh akan disalin ke NAS. `NAS_KEEP_COUNT=1` menyimpan hanya 1 backup terbaru di NAS (lainnya otomatis dihapus). `NAS_REQUIRED=1` akan gagal jika NAS tidak aktif.
 
-### 10.2 Backup database harian (otomatis)
+### 8.2 Backup database harian (otomatis)
 
 Backup database dibuat otomatis tiap hari pukul **02:00 WIB** melalui cron.
 
@@ -255,7 +206,7 @@ Hasil:
 - Retensi: 14 hari di lokal, **1 terbaru** di NAS (`NAS_KEEP_COUNT=1`).
 - Log: `/var/log/sql-ledger-db-backup.log`.
 
-### 10.3 Restore
+### 8.3 Restore
 
 ```bash
 sudo bash /sql-ledger/scripts/restore.sh latest
@@ -280,6 +231,21 @@ Script akan:
 7. Menjalankan Apache kembali.
 8. Pesan akhir: `Ctrl+F5 di browser`.
 
+Folder backup bisa berasal dari mana saja (lokal, NAS, atau hasil salin manual) selama isinya `ledger.dump` + `sql-ledger-app.tar.gz`.
+
+**Restore database saja** (mis. dari backup harian di `db/` yang hanya berisi dump):
+
+```bash
+DUMP=/mnt/nas-db-sql/db/<tanggal-jam>/ledger.dump      # atau /var/backups/sql-ledger/db/<tanggal-jam>/ledger.dump
+sudo systemctl stop apache2
+sudo -u postgres dropdb --if-exists ledger
+sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
+sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" "$DUMP"
+sudo systemctl start apache2
+```
+
+Sesuaikan nama database (`ledger`/`db1`) dengan dataset yang ingin dipulihkan. Jangan restore ke database yang sedang dipakai.
+
 **Catatan penting:**
 
 - Restore **menimpa** database `ledger` (default `DB_NAME`) dan seluruh file aplikasi di `/sql-ledger`.
@@ -289,7 +255,7 @@ Script akan:
 - Sebaiknya amankan kondisi sekarang dulu: `sudo bash /sql-ledger/scripts/backup.sh`.
 - Pastikan tidak ada transaksi sedang dibaca sebelum restore.
 
-## 11. Update aplikasi
+## 9. Update aplikasi
 
 ```bash
 cd /sql-ledger
@@ -298,7 +264,8 @@ sudo git fetch origin
 sudo git reset --hard origin/main
 sudo chown -R www-data:www-data /sql-ledger
 sudo chmod 711 /sql-ledger/users /sql-ledger/templates /sql-ledger/spool /sql-ledger/images
-sudo chmod 640 /sql-ledger/users/*.conf /sql-ledger/users/members
+sudo chmod 640 /sql-ledger/users/members
+sudo chmod 640 /sql-ledger/users/*.conf 2>/dev/null || true
 sudo systemctl restart apache2
 ```
 

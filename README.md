@@ -138,9 +138,13 @@ Isi file cron setelah terpasang:
 0 23 * * * root cd /sql-ledger && /usr/bin/perl bin/generate-invoice-cron.pl >> /var/log/sql-ledger-isp-invoice.log 2>&1
 ```
 
-`install-cron.sh` menolak memasang jika masih ada baris `generate-invoice-cron.pl` di crontab root, supaya invoice tidak dibuat dua kali. Hapus baris lama dengan `crontab -u root -e` bila pindah dari crontab root ke `/etc/cron.d`. Helper `scripts/install-ubuntu.sh` juga memanggil installer cron ini.
+Jika dulu cron pernah dipasang lewat crontab root, `install-cron.sh` akan menolak memasang (supaya invoice tidak dibuat dua kali). Hapus baris lama itu dengan:
 
-Pantau antrean di **AR → Reports → Status Cron**. Filter utama: Customer, From/To, Jenis Pembayaran, Status ISP, Tagihan, Salesperson, Paket, dan Invoice Number. Kolom bisa dipilih lewat **Include in Report**; jumlah baris tidak dibatasi dan ada baris **Total**.
+```bash
+sudo crontab -u root -e    # hapus baris yang memuat generate-invoice-cron.pl
+```
+
+Hasil tagih otomatis bisa dipantau di **AR → Reports → Status Cron**: daftar antrean invoice yang dibuat cron, lengkap dengan filter (Customer, From/To, Status ISP, Tagihan, Salesperson, Paket, Invoice Number, dll.), pilihan kolom lewat **Include in Report**, dan baris **Total**.
 
 ## 8. Backup dan restore
 

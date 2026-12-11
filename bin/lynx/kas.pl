@@ -503,6 +503,31 @@ sub view {
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
+  # Tutup buku otomatis: setelah periode berakhir, simpan laporan ringkas
+  # sekali per periode (ditandai auto) agar hasil per periode tersimpan.
+  {
+    my $p_start = sql_date(period_start($r->{rdnum}));
+    my $p_end   = sql_date(period_end($r->{rdnum}));
+    my @now = localtime;
+    my $today_sql = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+    if ($p_end lt $today_sql) {
+      my $pdbh = $form->dbconnect(\%myconfig);
+      my $exists = $pdbh->selectrow_array(qq|SELECT 1 FROM cashflow_period
+          WHERE auto AND period_start = date '$p_start' AND period_end = date '$p_end'|);
+      if (! $exists) {
+        my $prog_num = ($ar_omset > 0) ? ($ar_paid / $ar_omset * 100) : 0;
+        $pdbh->do(qq|INSERT INTO cashflow_period
+          (period_start, period_end, saved_by, auto, revenue, paid, progress,
+           out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
+          VALUES (date '$p_start', date '$p_end', 'system', true,
+                  $ar_omset, $ar_paid, $prog_num,
+                  $outstanding_ar, $outstanding_ap_acc, $customer_deposit_total,
+                  $proj_total_acc, $proj_total_1010, $balancing, $tot_akhir)|);
+      }
+      $pdbh->disconnect;
+    }
+  }
+
   my $balance_rows_html = join("\n      ", map {
     my $i = $_ + 1;
     my $br = $bal_rows[$_];
@@ -935,7 +960,45 @@ sub history {
       </tr>|;
   }
   $sth->finish;
+
+  # Laporan ringkas per periode (tersimpan otomatis setelah periode berakhir).
+  my $sth2 = $dbh->prepare(qq|SELECT to_char(period_start,'YYYYMMDD') AS sd,
+                                   to_char(period_end,'YYYYMMDD') AS ed,
+                                   to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
+                                   saved_by, auto, revenue, paid, progress,
+                                   out_ar, out_ap, deposit_total, proj_acc, proj_cash,
+                                   balancing, gl_total
+                              FROM cashflow_period
+                              ORDER BY period_start DESC, id DESC
+                              LIMIT 60|);
+  $sth2->execute || $form->dberror('SELECT cashflow_period');
+
+  my $prows = '';
+  my $k = 0;
+  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
+  while (my $r = $sth2->fetchrow_hashref) {
+    $k++; $k %= 2;
+    my $auto_label = $r->{auto} ? 'otomatis' : 'manual';
+    $prows .= qq|
+      <tr class=listrow$k>
+        <td nowrap>|.htmlescape(cf_date($r->{sd})).qq| - |.htmlescape(cf_date($r->{ed})).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{revenue}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{paid}).qq|</td>
+        <td align=right>|.sprintf("%.2f%%", $r->{progress} || 0).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{out_ap}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{deposit_total}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{proj_acc}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{proj_cash}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{balancing}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{gl_total}).qq|</td>
+        <td>|.htmlescape($r->{saved_by}).qq| <span style="color:#777">(|.htmlescape($auto_label).qq|)</span></td>
+        <td nowrap>|.htmlescape($r->{saved}).qq|</td>
+      </tr>|;
+  }
+  $sth2->finish;
   $dbh->disconnect;
+
+  $prows = $prows || qq|<tr><td colspan=12>Belum ada laporan periode tersimpan.</td></tr>|;
 
   $rows = $rows || qq|<tr><td colspan=8>Belum ada data rekonsiliasi.</td></tr>|;
 
@@ -958,6 +1021,27 @@ sub history {
     <th class=listheading align=left>Catatan</th>
   </tr>
   $rows
+</table>
+<p>
+<table width=100% border=0 cellpadding=2 style="table-layout:auto">
+  <tr class=listheading>
+    <th class=listheading colspan=12 align=left>Laporan Periode (tutup buku otomatis)</th>
+  </tr>
+  <tr class=listheading>
+    <th class=listheading align=left>Periode</th>
+    <th class=listheading align=right>Revenue</th>
+    <th class=listheading align=right>Paid</th>
+    <th class=listheading align=right>Progress</th>
+    <th class=listheading align=right>Outst. AP</th>
+    <th class=listheading align=right>Deposit</th>
+    <th class=listheading align=right>Accrual</th>
+    <th class=listheading align=right>Cash</th>
+    <th class=listheading align=right>Balancing</th>
+    <th class=listheading align=right>GL Total</th>
+    <th class=listheading align=left>Oleh</th>
+    <th class=listheading align=left>Disimpan</th>
+  </tr>
+  $prows
 </table>
 <p>
 <a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="Kembali"></a>

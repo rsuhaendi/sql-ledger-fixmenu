@@ -305,3 +305,27 @@ CREATE TABLE IF NOT EXISTS cash_recon_denom (
 CREATE INDEX IF NOT EXISTS cash_recon_date_idx       ON cash_recon (recon_date DESC);
 CREATE INDEX IF NOT EXISTS cash_recon_accno_idx      ON cash_recon (accno);
 CREATE INDEX IF NOT EXISTS cash_recon_denom_recon_idx ON cash_recon_denom (recon_id);
+
+-- ---------------------------------------------------------------------------
+-- CashFlow: laporan ringkas per periode (tutup buku otomatis)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cashflow_period (
+  id serial PRIMARY KEY,
+  period_start date NOT NULL,
+  period_end date NOT NULL,
+  saved_at timestamp NOT NULL DEFAULT now(),
+  saved_by text,
+  auto boolean NOT NULL DEFAULT false,
+  revenue double precision DEFAULT 0,
+  paid double precision DEFAULT 0,
+  progress double precision DEFAULT 0,
+  out_ar double precision DEFAULT 0,
+  out_ap double precision DEFAULT 0,
+  deposit_total double precision DEFAULT 0,
+  proj_acc double precision DEFAULT 0,
+  proj_cash double precision DEFAULT 0,
+  balancing double precision DEFAULT 0,
+  gl_total double precision DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cashflow_period_auto_key ON cashflow_period (period_start, period_end) WHERE auto;
+CREATE INDEX IF NOT EXISTS cashflow_period_period_idx ON cashflow_period (period_start DESC);

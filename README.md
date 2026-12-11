@@ -236,6 +236,8 @@ sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /path/ke/ledger.dump
 sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /backup-sql/db/20261212-020001
 ```
 
+Jika argumennya folder, script mencari `<DB_NAME>.dump`; bila tidak ada tetapi folder hanya berisi **satu** file dump (mis. `ledger.dump`), file itu otomatis dipakai. Kalau ada beberapa dump, sebutkan salah satu file-nya langsung.
+
 Script ini dirancang aman dari kegagalan: dump divalidasi dulu, restore dilakukan ke database sementara dan diverifikasi, **baru** database lama ditukar. Jika ada yang gagal, database lama tidak diubah dan muncul pesan `RESTORE GAGAL`. File aplikasi di `/sql-ledger` tidak disentuh.
 
 **Catatan penting:**

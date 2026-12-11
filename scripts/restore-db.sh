@@ -83,6 +83,19 @@ fi
 [[ $EUID -eq 0 ]] || fail "jalankan sebagai root (sudo)"
 if [[ -z "$DUMP_DIRECT" ]]; then
   [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]] || fail "folder backup tidak ditemukan. Usage: sudo bash scripts/restore-db.sh /path/backup-dir|/path/file.dump|latest"
+
+  # Jika <DB_NAME>.dump tidak ada tapi folder hanya berisi satu file dump,
+  # pakai file itu (mis. ledger.dump untuk DB_NAME=db7).
+  if [[ ! -f "$BACKUP_DIR/${DB_NAME}.dump" ]]; then
+    _dumps=()
+    mapfile -t _dumps < <(ls -1 "$BACKUP_DIR"/*.dump 2>/dev/null)
+    if [[ ${#_dumps[@]} -eq 1 ]]; then
+      DUMP_DIRECT="${_dumps[0]}"
+      echo "Dump ${DB_NAME}.dump tidak ada; memakai satu-satunya dump di folder: $DUMP_DIRECT"
+    elif [[ ${#_dumps[@]} -gt 1 ]]; then
+      fail "ada beberapa dump di folder; sebutkan salah satu file-nya: ${_dumps[*]}"
+    fi
+  fi
 fi
 DUMP_SRC="${DUMP_DIRECT:-$BACKUP_DIR/${DB_NAME}.dump}"
 [[ -f "$DUMP_SRC" ]] || fail "dump tidak ada: $DUMP_SRC"

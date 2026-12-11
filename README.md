@@ -159,7 +159,7 @@ sudo bash /sql-ledger/scripts/backup.sh
 
 Isi backup:
 
-- `ledger.dump` — dump PostgreSQL format custom.
+- `<DB_NAME>.dump` — dump PostgreSQL (default `ledger`; mengikuti `DB_NAME`, mis. `db1`, `db6`, `db7`).
 - `sql-ledger-app.tar.gz` — aplikasi & konfigurasi: `sql-ledger.conf`, `users`, `templates`, `spool`, `menu.ini`, `config`, `scripts`, `sql`, `bin`, `SL`, `css`, `js`, `locale`, `images`, `*.pl`.
 - `cron/` — file sistem `/etc/cron.d/sql-ledger-*` dan `cron/root.crontab` (jika ada).
 
@@ -183,10 +183,12 @@ sudo env DB_NAMES="ledger" KEEP_DAYS=14 NAS_DIR=/mnt/nas-db-sql/db NAS_REQUIRED=
   bash /sql-ledger/scripts/install-backup-cron.sh
 ```
 
+Untuk beberapa database sekaligus, pisahkan dengan spasi, mis. `DB_NAMES="db6 db7"`.
+
 Hasil:
 
-- Lokal: `/var/backups/sql-ledger/db/<tanggal-jam>/ledger.dump`
-- NAS: `/mnt/nas-db-sql/db/<tanggal-jam>/ledger.dump`
+- Lokal: `/var/backups/sql-ledger/db/<tanggal-jam>/<nama_db>.dump`
+- NAS: `/mnt/nas-db-sql/db/<tanggal-jam>/<nama_db>.dump`
 - Retensi: 14 hari di lokal, **1 terbaru** di NAS (`NAS_KEEP_COUNT=1`).
 - Log: `/var/log/sql-ledger-db-backup.log`.
 
@@ -209,7 +211,7 @@ Script akan:
 1. Memilih backup terbaru jika argumen `latest`.
 2. Menghentikan Apache.
 3. Menyimpan dump ke file temp (kalo sumber dari mount NAS/CIFS punya permission ketat).
-4. `dropdb` → `createdb` → `pg_restore` ke database `ledger`.
+4. `dropdb` → `createdb` → `pg_restore` ke database `ledger` (atau `DB_NAME` yang Anda tentukan).
 5. Extract `sql-ledger-app.tar.gz` kembali ke `/sql-ledger`.
 6. Restore konfigurasi cron dari backup.
 7. Menjalankan Apache kembali.
@@ -217,22 +219,21 @@ Script akan:
 
 Folder backup bisa berasal dari mana saja (lokal, NAS, atau hasil salin manual) selama isinya `ledger.dump` + `sql-ledger-app.tar.gz`.
 
-**Restore database saja** (dari backup harian `backup-db.sh` yang hanya berisi dump) memakai script terpisah:
+**Restore database saja** (dari backup harian `backup-db.sh` yang hanya berisi dump) memakai script terpisah. Pilih database tujuan dengan `DB_NAME`:
 
 ```bash
+# database default (ledger)
 sudo bash /sql-ledger/scripts/restore-db.sh latest
 
-# atau folder backup tertentu:
+# database tertentu, mis. db7 (jika ada db6 dan db7)
+sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh latest
+
+# dari folder backup atau file dump tertentu
 sudo bash /sql-ledger/scripts/restore-db.sh /var/backups/sql-ledger/db/<tanggal-jam>
+sudo DB_NAME=db7 bash /sql-ledger/scripts/restore-db.sh /path/ke/ledger.dump
 ```
 
-Script ini hanya memulihkan isi database (meminta konfirmasi `ya` sebelum menimpa) — file aplikasi di `/sql-ledger` tidak disentuh. Jika dataset Anda bernama lain (mis. `db1`), sesuaikan:
-
-```bash
-sudo DB_NAME=db1 bash /sql-ledger/scripts/restore-db.sh latest
-```
-
-Jangan restore ke database yang sedang dipakai tanpa bersiap kehilangan isinya.
+Script ini dirancang aman dari kegagalan: dump divalidasi dulu, restore dilakukan ke database sementara dan diverifikasi, **baru** database lama ditukar. Jika ada yang gagal, database lama tidak diubah dan muncul pesan `RESTORE GAGAL`. File aplikasi di `/sql-ledger` tidak disentuh.
 
 **Catatan penting:**
 

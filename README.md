@@ -71,21 +71,23 @@ Abaikan pesan `could not change directory ... Permission denied` selama hasilnya
 ### A. Fresh install
 
 1. Buka `http://SERVER/sql-ledger/admin.pl`, password `0d619b2a02ba76733b`.
-2. Klik **Add Dataset**, isi:
-   - **Dataset**: `db1` (hindari nama `ledger` karena dipakai script backup/restore default)
+2. Klik **Add Dataset** → layar pertama (koneksi database):
    - **Host**: `localhost`, **Port**: `5432`
    - **User**: `sql-ledger`, **Password**: `bc02c45ea85fbfaed6e7b915`
+   - **Database default**: `template1`
+   - Klik **Continue**.
+3. Layar kedua (data dataset):
+   - **Dataset**: `db1` (hindari nama `ledger` karena dipakai script backup/restore default)
+   - **Company**: nama perusahaan Anda
+   - **Name**: `Admin`
    - **Password** Administrator: password untuk `admin@db1`
-   - **Use Templates**: `ledger`, **Multibyte Encoding**: `UTF8`
-3. Terapkan seluruh penyesuaian kustom setelah dataset dibuat (skema asli dulu, baru custom). Perintah ini idempotent dan aman diulang:
+   - **Use Templates**: `ledger`
+   - **Chart of Accounts**: `Default` (chart Indonesia yang ada di repo)
+   - **Multibyte Encoding**: `UTF8`
+   - Klik **Continue**.
+4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1` dengan password yang Anda isi tadi.
 
-```bash
-sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-all-custom.sql
-```
-
-Catatan: sebagian skema kustom juga dimuat otomatis saat Add Dataset melalui `sql/Pg-custom_tables.sql`, tetapi menjalankan langkah ini memastikan semuanya terpasang (termasuk untuk database lama).
-
-4. Login di `http://SERVER/sql-ledger/login.pl` sebagai `admin@db1`.
+Skema kustom (tabel `cash_recon`, history customer, `site`, `commission_payable`, dll.) dimuat otomatis saat dataset dibuat dari `sql/Pg-custom_tables.sql`.
 
 ## 6. Kredensial
 

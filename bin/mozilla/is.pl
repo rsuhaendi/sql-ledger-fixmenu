@@ -404,15 +404,16 @@ sub form_header {
   $vc = qq|<input type="hidden" name="action" value="update">
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-		<td nowrap><input name=customername size=35 value="|.$form->quote($form->{customername}).qq|" onChange="javascript:document.main.submit()"></td>
+		<td nowrap><input type=hidden name=vc_search value=0><input name=customername size=35 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()"></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vcname <font color=red>*</font></th>
 |;
 
   if ($form->{"select$form->{vc}"}) {
-    # Saring pilihan customer sesuai isian search nama.
-    if ($form->{customername}) {
+    # Saring pilihan customer hanya tepat setelah kotak pencarian dipakai
+    # (vc_search=1), supaya pilihan tidak terus terkunci ke hasil lama.
+    if ($form->{customername} && $form->{vc_search}) {
       my $nf = lc $form->{customername};
       my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 }
                  split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});

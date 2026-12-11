@@ -99,9 +99,9 @@ PostgreSQL
   User     : sql-ledger | Password: bc02c45ea85fbfaed6e7b915
 ```
 
-> Password `admin.pl` tersimpan di `users/members` bagian `[root login]`. Jika server pernah di-restore dari backup lama, file itu bisa tertimpa sehingga password berubah — cek isi `users/members` bila login admin.pl ditolak.
-
 ## 7. Cron tagih otomatis
+
+Bagian ini **opsional** — hanya perlu jika Anda ingin invoice bulanan dibuat otomatis. Cukup dipasang **sekali**; cron tidak perlu di-install ulang setiap kali.
 
 Cron membuat invoice bulanan untuk customer yang punya paket dan status bukan Suspend.
 

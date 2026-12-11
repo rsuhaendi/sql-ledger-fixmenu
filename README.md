@@ -210,6 +210,20 @@ Hasil:
 - Retensi: 14 hari di lokal, **1 terbaru** di NAS (`NAS_KEEP_COUNT=1`).
 - Log: `/var/log/sql-ledger-db-backup.log`.
 
+Cek cron backup sudah terpasang dan jadwalnya:
+
+```bash
+# 1. file cron backup (harian) dan backup penuh
+cat /etc/cron.d/sql-ledger-db-backup
+cat /etc/cron.d/sql-ledger-full-backup
+
+# 2. hasil backup terakhir
+tail -20 /var/log/sql-ledger-db-backup.log
+
+# 3. file backup terbaru
+ls -lt /var/backups/sql-ledger/db/ | head -3
+```
+
 ### 8.3 Restore
 
 ```bash

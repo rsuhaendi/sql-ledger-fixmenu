@@ -6,11 +6,19 @@ set -euo pipefail
 #   sudo bash scripts/restore.sh /var/backups/sql-ledger/YYYYMMDD-HHMMSS
 #   sudo bash scripts/restore.sh /mnt/nas-db-sql/full/YYYYMMDD-HHMMSS
 #   sudo bash scripts/restore.sh latest
+#   sudo bash scripts/restore.sh latest-db    # database saja (backup-db.sh)
+#   DB_ONLY=1 sudo -E bash scripts/restore.sh /path/berisi/ledger.dump
 
 APP_DIR="${APP_DIR:-/sql-ledger}"
 DB_NAME="${DB_NAME:-ledger}"
 DB_ROLE="${DB_ROLE:-sql-ledger}"
+DB_ONLY="${DB_ONLY:-0}"
 BACKUP_DIR="${1:-}"
+
+if [[ "$BACKUP_DIR" == "latest-db" ]]; then
+  DB_ONLY=1
+  BACKUP_DIR="latest"
+fi
 
 resolve_latest() {
   local base d
@@ -28,11 +36,35 @@ resolve_latest() {
   return 1
 }
 
+resolve_latest_db() {
+  local base d
+  for base in /mnt/nas-db-sql/db /var/backups/sql-ledger/db; do
+    [[ -d "$base" ]] || continue
+    while IFS= read -r d; do
+      [[ -n "$d" ]] || continue
+      d="${d%/}"
+      if [[ -f "$d/${DB_NAME}.dump" ]]; then
+        echo "$d"
+        return 0
+      fi
+    done < <(ls -1dt "$base"/*/ 2>/dev/null)
+  done
+  return 1
+}
+
 if [[ "$BACKUP_DIR" == "latest" || "$BACKUP_DIR" == "latest-full" ]]; then
-  BACKUP_DIR="$(resolve_latest || true)"
-  if [[ -z "$BACKUP_DIR" ]]; then
-    echo "Backup full terbaru tidak ditemukan di /mnt/nas-db-sql/full atau /var/backups/sql-ledger" >&2
-    exit 1
+  if [[ "$DB_ONLY" == "1" ]]; then
+    BACKUP_DIR="$(resolve_latest_db || true)"
+    if [[ -z "$BACKUP_DIR" ]]; then
+      echo "Backup database terbaru tidak ditemukan di /mnt/nas-db-sql/db atau /var/backups/sql-ledger/db" >&2
+      exit 1
+    fi
+  else
+    BACKUP_DIR="$(resolve_latest || true)"
+    if [[ -z "$BACKUP_DIR" ]]; then
+      echo "Backup full terbaru tidak ditemukan di /mnt/nas-db-sql/full atau /var/backups/sql-ledger" >&2
+      exit 1
+    fi
   fi
   echo "Menggunakan backup terbaru: $BACKUP_DIR"
 fi
@@ -64,9 +96,16 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-if [[ ! -f "$BACKUP_DIR/${DB_NAME}.dump" || ! -f "$BACKUP_DIR/sql-ledger-app.tar.gz" ]]; then
+if [[ ! -f "$BACKUP_DIR/${DB_NAME}.dump" ]]; then
   echo "Backup tidak valid: $BACKUP_DIR" >&2
-  echo "Butuh ${DB_NAME}.dump dan sql-ledger-app.tar.gz" >&2
+  echo "Butuh ${DB_NAME}.dump" >&2
+  exit 1
+fi
+
+if [[ "$DB_ONLY" != "1" && ! -f "$BACKUP_DIR/sql-ledger-app.tar.gz" ]]; then
+  echo "Backup aplikasi (sql-ledger-app.tar.gz) tidak ada di: $BACKUP_DIR" >&2
+  echo "Untuk restore DATABASE SAJA gunakan: sudo bash scripts/restore.sh latest-db" >&2
+  echo "(atau DB_ONLY=1 dengan path folder dump)." >&2
   exit 1
 fi
 
@@ -94,6 +133,12 @@ trap cleanup_dump_tmp EXIT
 sudo -u postgres pg_restore -d "$DB_NAME" --no-owner --role="$DB_ROLE" "$DUMP_FILE"
 cleanup_dump_tmp
 trap - EXIT
+
+if [[ "$DB_ONLY" == "1" ]]; then
+  systemctl start apache2
+  echo "Restore database selesai (file aplikasi tidak disentuh). Ctrl+F5 in browser."
+  exit 0
+fi
 
 tar -xzf "$BACKUP_DIR/sql-ledger-app.tar.gz" -C "$APP_DIR"
 chown -R www-data:www-data "$APP_DIR"

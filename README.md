@@ -217,18 +217,22 @@ Script akan:
 
 Folder backup bisa berasal dari mana saja (lokal, NAS, atau hasil salin manual) selama isinya `ledger.dump` + `sql-ledger-app.tar.gz`.
 
-**Restore database saja** (mis. dari backup harian di `db/` yang hanya berisi dump):
+**Restore database saja** (dari backup harian `backup-db.sh` yang hanya berisi dump):
 
 ```bash
-DUMP=/mnt/nas-db-sql/db/<tanggal-jam>/ledger.dump      # atau /var/backups/sql-ledger/db/<tanggal-jam>/ledger.dump
-sudo systemctl stop apache2
-sudo -u postgres dropdb --if-exists ledger
-sudo -u postgres createdb -O "sql-ledger" -E UTF8 -T template0 ledger
-sudo -u postgres pg_restore -d ledger --no-owner --role="sql-ledger" "$DUMP"
-sudo systemctl start apache2
+sudo bash /sql-ledger/scripts/restore.sh latest-db
+
+# atau folder backup tertentu:
+sudo DB_ONLY=1 bash /sql-ledger/scripts/restore.sh /var/backups/sql-ledger/db/<tanggal-jam>
 ```
 
-Sesuaikan nama database (`ledger`/`db1`) dengan dataset yang ingin dipulihkan. Jangan restore ke database yang sedang dipakai.
+Mode `latest-db` hanya memulihkan isi database — file aplikasi di `/sql-ledger` tidak disentuh. Jika dataset Anda bernama lain (mis. `db1`), sesuaikan:
+
+```bash
+sudo DB_NAME=db1 bash /sql-ledger/scripts/restore.sh latest-db
+```
+
+Jangan restore ke database yang sedang dipakai tanpa bersiap kehilangan isinya.
 
 **Catatan penting:**
 

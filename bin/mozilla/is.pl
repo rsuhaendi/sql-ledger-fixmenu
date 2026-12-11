@@ -419,6 +419,7 @@ sub form_header {
                  split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
     }
+    delete $form->{vc_search};
     $vc .= qq|
                 <td nowrap><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($form->{"select$form->{vc}"}, $form->{$form->{vc}}, 1).qq|</select>
 		$vcref

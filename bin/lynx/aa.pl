@@ -1588,7 +1588,7 @@ sub search {
     $cn_js =~ s/'/\\'/g;
     $vc = qq|
               <tr>
-	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
+	        <th></th>
 	        <td colspan=3><input name=customername size=40 value="|.$form->quote($form->{customername}).qq|" onkeydown="if(event.keyCode==13){if(this.value=='$cn_js'){return true;}event.preventDefault();document.getElementById('action_hidden').value='search';document.main.submit();}"></td>
 	      </tr>
               <tr>

@@ -427,6 +427,14 @@ sub form_header {
         $form->{creditlimit} = 0;
         $form->{creditremaining} = 0;
       }
+      if (! $form->{$form->{vc}} && @keep == 1) {
+        # Hanya satu hasil: langsung pilih agar datanya langsung tampil.
+        $form->{$form->{vc}} = $keep[0];
+        ($form->{"$form->{vc}_id"}) = $keep[0] =~ /--(\d+)$/;
+        AA->get_name(\%myconfig, \%$form);
+      }
+      # Tautan "?" selalu ada dan mengikuti pilihan terakhir.
+      $vcref =~ s/id=\d+/id=$form->{"$form->{vc}_id"}/;
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
     }
     delete $form->{vc_search};

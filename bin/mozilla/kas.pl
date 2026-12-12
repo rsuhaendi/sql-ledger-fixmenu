@@ -1402,8 +1402,7 @@ sub laporan_bulanan_print {
   for my $br (@{ $d->{bal_rows} }) {
     $gl_html .= qq|<tr><td align=left style="border-bottom:1px solid #eee">|.htmlescape($br->{label}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{awal}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{masuk}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{keluar}).qq|</td><td align=right style="border-bottom:1px solid #eee"><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|;
   }
-  $gl_html .= qq|<tr><td colspan=5 style="padding:0;border-top:1px solid #999"></td></tr>
-<tr><td align=left></td><td align=right><b>|.$fmt->($d->{tot_awal}).qq|</b></td><td align=right><b>|.$fmt->($d->{tot_masuk}).qq|</b></td><td align=right><b>|.$fmt->($d->{tot_keluar}).qq|</b></td><td align=right><b>|.$fmt->($d->{tot_akhir}).qq|</b></td></tr>
+  $gl_html .= qq|<tr><td align=left style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{tot_awal}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{tot_masuk}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{tot_keluar}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{tot_akhir}).qq|</b></td></tr>
 </table>|;
   $form->{gl_table} = $gl_html;
 
@@ -1411,8 +1410,7 @@ sub laporan_bulanan_print {
   <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN &mdash; |.htmlescape($d->{proj_period_text}).qq|</th></tr>
   <tr><td align=left>&nbsp;</td><td align=right colspan=2>|.htmlescape($d->{proj_cust_label}).qq|</td></tr>
   <tr><th align=left>&nbsp;</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
-  <tr><td colspan=3 style="padding:0;border-top:1px solid #999"></td></tr>
-  <tr><td></td><td align=right><b>|.$fmt->($d->{proj_total_acc}).qq|</b></td><td align=right><b>|.$fmt->($d->{proj_total_1010}).qq|</b></td></tr>
+  <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_acc}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_1010}).qq|</b></td></tr>
   </table>|;
 
   my $dep_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
@@ -1421,8 +1419,7 @@ sub laporan_bulanan_print {
     my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
     $dep_html .= qq|<tr><td align=left style="border-bottom:1px solid #eee">|.($dd->{dispdate} ? htmlescape($dd->{dispdate}).' - ' : '').htmlescape($dd->{name}).qq|</td><td align=left style="border-bottom:1px solid #eee">|.htmlescape($akun).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($dd->{deposit}).qq|</td></tr>|;
   }
-  $dep_html .= qq|<tr><td colspan=3 style="padding:0;border-top:1px solid #999"></td></tr>
-<tr><td colspan=2></td><td align=right><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
+  $dep_html .= qq|<tr><td colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
 </table>|;
   $form->{dep_table} = $dep_html;
 

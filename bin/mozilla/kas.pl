@@ -1127,7 +1127,7 @@ function CollectPeriodIds() {
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=print_ids value="">
-<input type=hidden name=autoprint value="">
+<input type=hidden name=format value="">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
@@ -1150,8 +1150,8 @@ function CollectPeriodIds() {
 </table>
 <hr size=3 noshade>
 <p>
-<input class=submit type=submit value="Print (HTML)" onClick="document.main.autoprint.value=''">
-<input class=submit type=submit value="Print (PDF)" onClick="document.main.autoprint.value='1'">
+<input class=submit type=submit value="Print (HTML)" onClick="document.main.format.value='html'">
+<input class=submit type=submit value="Print (PDF)" onClick="document.main.format.value='pdf'">
 <a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
 </form>
 </body>
@@ -1164,49 +1164,90 @@ sub laporan_bulanan_print {
   my @COLS = &laporan_bulanan_init_cols();
   my @ids = grep { /^\d+$/ } split / /, ($form->{print_ids} || '');
   $form->error($locale->text('Nothing selected!')) unless @ids;
-  my ($prows, $ncols) = &laporan_bulanan_data(1, join(' ', @ids));
 
+  # Format: html (layar) atau pdf (LaTeX) - sama seperti print invoice.
+  $form->{format} = (($form->{format} || '') =~ /(pdf|ps)/) ? 'pdf' : 'html';
+  $form->{media} = 'screen';
+
+  my $dbh = $form->dbconnect(\%myconfig);
+
+  my %defaults = $form->get_defaults($dbh, \@{[qw(company address tel fax companyemail companywebsite)]});
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+
+  my $sth = $dbh->prepare(qq|SELECT id, to_char(period_start,'YYYYMMDD') AS sd,
+                                   to_char(period_end,'YYYYMMDD') AS ed,
+                                   to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
+                                   saved_by, auto, revenue, paid, progress,
+                                   out_ar, out_ap, deposit_total, proj_acc, proj_cash,
+                                   balancing, gl_total
+                              FROM cashflow_period
+                              WHERE id IN (|.join(',', @ids).qq|)
+                              ORDER BY period_start DESC, id DESC|);
+  $sth->execute || $form->dberror('SELECT cashflow_period');
+  my @rows;
+  while (my $r = $sth->fetchrow_hashref) { push @rows, $r }
+  $sth->finish;
+  $dbh->disconnect;
+
+  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
+  my %val = (
+    periode   => sub { cf_date($_[0]->{sd}).' - '.cf_date($_[0]->{ed}) },
+    revenue   => sub { $pfmt->($_[0]->{revenue}) },
+    paid      => sub { $pfmt->($_[0]->{paid}) },
+    progress  => sub { sprintf('%.2f%%', $_[0]->{progress} || 0) },
+    ap        => sub { $pfmt->($_[0]->{out_ap}) },
+    deposit   => sub { $pfmt->($_[0]->{deposit_total}) },
+    acc       => sub { $pfmt->($_[0]->{proj_acc}) },
+    cash      => sub { $pfmt->($_[0]->{proj_cash}) },
+    balancing => sub { $pfmt->($_[0]->{balancing}) },
+    gl        => sub { $pfmt->($_[0]->{gl_total}) },
+    oleh      => sub { ($_[0]->{saved_by} || '') . ' (' . ($_[0]->{auto} ? 'otomatis' : 'manual') . ')' },
+    saved     => sub { $_[0]->{saved} || '' },
+  );
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
-  my $cdbh = $form->dbconnect(\%myconfig);
-  my $company = $cdbh->selectrow_array(qq|SELECT fldvalue FROM defaults WHERE fldname = 'company'|) || '';
-  $cdbh->disconnect;
-  my $today   = $form->current_date(\%myconfig);
 
-  $form->header;
-  print qq|
-<body bgcolor=ffffff>
-<style type="text/css">
-\@media print { .noprint { display: none } }
-</style>
-<div align=center>
-  <h2>|.htmlescape($company).qq|</h2>
-  <h3>LAPORAN BULANAN - CASHFLOW</h3>
-  <p>Dicetak |.htmlescape($today).qq| oleh |.htmlescape($form->{login}).qq|</p>
-</div>
-<table width=100% border=0 cellpadding=2 style="border-collapse:collapse">
-  <tr bgcolor=000000>
-|;
+  # Escape karakter khusus LaTeX.
+  my $tex_esc = sub { my $s = shift; $s = '' unless defined $s; $s =~ s/([&%\$#_{}])/\\$1/g; $s };
+
+  my (@headers, @headers_tex, @html_rows, @tex_rows, @colspec);
   for my $c (@COLS) {
     next unless $form->{"l_$c->[0]"};
     my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
-    print qq|<th $attr><font color=ffffff>$c->[1]</th>\n|;
+    push @headers, qq|<th $attr><font color=ffffff>$c->[1]</th>|;
+    push @headers_tex, $tex_esc->($c->[1]);
+    push @colspec, $numalign{$c->[0]} ? 'r' : 'l';
   }
-  print qq|
-  </tr>
-  $prows
-</table>
-<p>
-<div align=center class=noprint>
-<input class=submit type=button value="Print" onClick="window.print()">
-<input class=submit type=button value="Tutup" onClick="window.close()">
-</div>
-</body>
-</html>
-|;
 
-  if ($form->{autoprint}) {
-    print qq|<script type="text/javascript">window.print()</script>|;
+  my $k = 0;
+  for my $r (@rows) {
+    $k++; $k %= 2;
+    my (@td, @tv);
+    for my $c (@COLS) {
+      next unless $form->{"l_$c->[0]"};
+      my $v = $val{$c->[0]}->($r);
+      my $attr = $numalign{$c->[0]} ? 'align=right'
+               : (($c->[0] eq 'periode' || $c->[0] eq 'saved') ? 'nowrap' : '');
+      push @td, qq|<td $attr>$v</td>|;
+      push @tv, $tex_esc->($v);
+    }
+    push @html_rows, qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>|;
+    push @tex_rows, join(' & ', @tv).qq| \\\\\n\\hline|;
   }
+
+  $form->{headers}     = join('', @headers);
+  $form->{rows}        = join("\n", @html_rows);
+  $form->{headers_tex} = join(' & ', @headers_tex).' \\\\';
+  $form->{rows_tex}    = join("\n", @tex_rows);
+  $form->{colspec}     = join('', @colspec);
+  $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
+
+  # Template dipilih seperti invoice: .html untuk layar, .tex untuk PDF.
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{IN} = "laporan_bulanan.$form->{format}";
+  $form->{IN} =~ s/pdf$/tex/;
+  $form->{fileid} = "laporan_bulanan";
+
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
 }
 
 sub trace {

@@ -1,10 +1,14 @@
 \documentclass[10pt,a4paper,landscape]{article}
 \usepackage[margin=10mm]{geometry}
 \usepackage{longtable}
+\usepackage{graphicx}
 \pagestyle{empty}
 \begin{document}
 
 \begin{center}
+<%if logopath%>
+\includegraphics[height=15mm]{<%logopath%>}\\[2mm]
+<%end logopath%>
 {\Large <%company%>}\\[2mm]
 {\large LAPORAN BULANAN - CASHFLOW}\\[1mm]
 {\small <%dateprinted%>}

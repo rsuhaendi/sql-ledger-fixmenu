@@ -1127,7 +1127,6 @@ function CollectPeriodIds() {
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=print_ids value="">
-<input type=hidden name=format value="">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
@@ -1150,8 +1149,8 @@ function CollectPeriodIds() {
 </table>
 <hr size=3 noshade>
 <p>
-<input class=submit type=submit value="Print (HTML)" onClick="document.main.format.value='html'">
-<input class=submit type=submit value="Print (PDF)" onClick="document.main.format.value='pdf'">
+<select name=format><option value="html">HTML</option><option value="pdf">PDF</option></select>
+<input class=submit type=submit value="Print">
 <a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
 </form>
 </body>
@@ -1240,6 +1239,15 @@ sub laporan_bulanan_print {
   $form->{rows_tex}    = join("\n", @tex_rows);
   $form->{colspec}     = join('', @colspec);
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
+
+  # Logo untuk PDF (LaTeX berjalan di folder users/, jadi pakai path absolut).
+  require Cwd;
+  my $logo = "";
+  for my $ext (qw(eps png)) {
+    my $f = "templates/$myconfig{templates}/logo.$ext";
+    if (-f $f) { $logo = Cwd::getcwd()."/$f"; last; }
+  }
+  $form->{logopath} = $logo;
 
   # Template dipilih seperti invoice: .html untuk layar, .tex untuk PDF.
   $form->{templates} = "$templates/$myconfig{templates}";

@@ -1490,12 +1490,14 @@ sub laporan_bulanan_print {
   for my $br (@{ $d->{bal_rows} }) {
     push @gl_tex, join(' & ', map { $tex_esc->($_) } ($br->{label}, $fmt->($br->{awal}), $fmt->($br->{masuk}), $fmt->($br->{keluar}), $fmt->($br->{akhir}))).' \\\\';
   }
+  push @gl_tex, '\\hline';
   push @gl_tex, join(' & ', map { $tex_esc->($_) } ('TOTAL', $fmt->($d->{tot_awal}), $fmt->($d->{tot_masuk}), $fmt->($d->{tot_keluar}), $fmt->($d->{tot_akhir}))).' \\\\';
   $form->{gl_tex} = join("\n", @gl_tex);
 
   $form->{proj_tex} = join("\n",
     $tex_esc->($d->{proj_period_text}).' & Accrual & Cash \\\\',
     $tex_esc->($d->{proj_cust_label}).' & & \\\\',
+    '\\hline',
     'Total & '.$fmt->($d->{proj_total_acc}).' & '.$fmt->($d->{proj_total_1010}).' \\\\');
 
   my @dep_tex;
@@ -1504,10 +1506,11 @@ sub laporan_bulanan_print {
     my $nm = ($dd->{dispdate} ? $dd->{dispdate}.' - ' : '').$dd->{name};
     push @dep_tex, join(' & ', map { $tex_esc->($_) } ($nm, $akun, $fmt->($dd->{deposit}))).' \\\\';
   }
+  push @dep_tex, '\\hline';
   push @dep_tex, '\\multicolumn{2}{r}{Total} & '.$fmt->($d->{dep_total}).' \\\\';
   $form->{dep_tex} = join("\n", @dep_tex);
 
-  $form->{status_tex} = $tex_esc->("Status: $d->{status_live} ($d->{diff_live})  GL: $d->{book_live}  Fisik: $d->{actual_total}  Oleh: $d->{entered_by}");
+  $form->{status_tex} = $tex_esc->('Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});
 
   my @per_tex;
   for my $row (@rows) {

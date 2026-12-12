@@ -1395,35 +1395,35 @@ sub laporan_bulanan_print {
     $card->('Balancing', $fmt->($d->{balancing}), '#c00').
     qq|</tr></table>|;
 
-  my $gl_html = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
-  <tr><th class=listheading colspan=5 align=left>Saldo GL &mdash; |.htmlescape($d->{period_text}).qq|</th></tr>
-  <tr class=listheading><th class=listheading align=left>Akun</th><th class=listheading align=right>Awal</th><th class=listheading align=right>Masuk</th><th class=listheading align=right>Keluar</th><th class=listheading align=right>Akhir</th></tr>|;
+  my $gl_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=5 align=left style="padding:4px 2px;border-bottom:1px solid #999">Saldo GL &mdash; |.htmlescape($d->{period_text}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #ddd">Akun</th><th align=right style="border-bottom:1px solid #ddd">Awal</th><th align=right style="border-bottom:1px solid #ddd">Masuk</th><th align=right style="border-bottom:1px solid #ddd">Keluar</th><th align=right style="border-bottom:1px solid #ddd">Akhir</th></tr>|;
   for my $br (@{ $d->{bal_rows} }) {
-    $gl_html .= qq|<tr><td align=left>|.htmlescape($br->{label}).qq|</td><td align=right>|.$fmt->($br->{awal}).qq|</td><td align=right>|.$fmt->($br->{masuk}).qq|</td><td align=right>|.$fmt->($br->{keluar}).qq|</td><td align=right><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|;
+    $gl_html .= qq|<tr><td align=left style="border-bottom:1px solid #eee">|.htmlescape($br->{label}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{awal}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{masuk}).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($br->{keluar}).qq|</td><td align=right style="border-bottom:1px solid #eee"><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|;
   }
-  $gl_html .= qq|<tr><th align=left>TOTAL</th><th align=right>|.$fmt->($d->{tot_awal}).qq|</th><th align=right>|.$fmt->($d->{tot_masuk}).qq|</th><th align=right>|.$fmt->($d->{tot_keluar}).qq|</th><th align=right>|.$fmt->($d->{tot_akhir}).qq|</th></tr>
+  $gl_html .= qq|<tr><th align=left style="border-top:1px solid #999">TOTAL</th><th align=right style="border-top:1px solid #999">|.$fmt->($d->{tot_awal}).qq|</th><th align=right style="border-top:1px solid #999">|.$fmt->($d->{tot_masuk}).qq|</th><th align=right style="border-top:1px solid #999">|.$fmt->($d->{tot_keluar}).qq|</th><th align=right style="border-top:1px solid #999">|.$fmt->($d->{tot_akhir}).qq|</th></tr>
 </table>|;
   $form->{gl_table} = $gl_html;
 
-  $form->{proj_table} = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
-  <tr><th colspan=3 align=left>Proyeksi BHP/USO+PPN &mdash; |.htmlescape($d->{proj_period_text}).qq|</th></tr>
+  $form->{proj_table} = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Proyeksi BHP/USO+PPN &mdash; |.htmlescape($d->{proj_period_text}).qq|</th></tr>
   <tr><td align=left>&nbsp;</td><td align=right colspan=2>|.htmlescape($d->{proj_cust_label}).qq|</td></tr>
   <tr><th align=left>&nbsp;</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
   <tr><td style="border-top:1px solid #999">Total</td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_acc}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_1010}).qq|</b></td></tr>
 </table>|;
 
-  my $dep_html = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
-  <tr><th colspan=3 align=left>Deposit Customer</th></tr>|;
+  my $dep_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>|;
   for my $dd (@{ $d->{dep_rows} }) {
     my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
-    $dep_html .= qq|<tr><td align=left>|.($dd->{dispdate} ? htmlescape($dd->{dispdate}).' - ' : '').htmlescape($dd->{name}).qq|</td><td align=left>|.htmlescape($akun).qq|</td><td align=right>|.$fmt->($dd->{deposit}).qq|</td></tr>|;
+    $dep_html .= qq|<tr><td align=left style="border-bottom:1px solid #eee">|.($dd->{dispdate} ? htmlescape($dd->{dispdate}).' - ' : '').htmlescape($dd->{name}).qq|</td><td align=left style="border-bottom:1px solid #eee">|.htmlescape($akun).qq|</td><td align=right style="border-bottom:1px solid #eee">|.$fmt->($dd->{deposit}).qq|</td></tr>|;
   }
   $dep_html .= qq|<tr><td colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
 </table>|;
   $form->{dep_table} = $dep_html;
 
-  $form->{status_table} = qq|<table width=100% border=0 cellpadding=2 style="margin-bottom:8px">
-  <tr><th align=left>Hitungan Terhadap Saldo 1015 Kas Rupiah</th></tr>
+  $form->{status_table} = qq|<table width=100% border=0 cellpadding=3 style="margin-bottom:10px">
+  <tr><th align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1015 Kas Rupiah</th></tr>
   <tr><td>Status: <b>|.htmlescape($d->{status_live}).qq|</b> (|.$fmt->($d->{diff_live}).qq|) &nbsp; GL: |.$fmt->($d->{book_live}).qq| &nbsp; Fisik: |.$fmt->($d->{actual_total}).qq|</td></tr>
   <tr><td>Audit: |.htmlescape($d->{entered_by}).qq|</td></tr>
 </table>|;
@@ -1515,7 +1515,8 @@ sub laporan_bulanan_print {
   }
   $form->{period_tex} = join("\n", @per_tex);
   $form->{period_headers_tex} = join(' & ', map { '\textbf{'.$tex_esc->($_->[1]).'}' } @$pcols);
-  $form->{period_colspec} = join('', map { $numalign{$_->[0]} ? 'r' : 'l' } @$pcols);
+  my %colwidth = (periode => 'p{2.6cm}', oleh => 'p{2.2cm}', saved => 'p{1.7cm}');
+  $form->{period_colspec} = join('', map { $numalign{$_->[0]} ? 'r' : ($colwidth{$_->[0]} || 'l') } @$pcols);
 
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
 

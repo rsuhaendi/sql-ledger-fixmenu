@@ -1541,6 +1541,7 @@ sub laporan_bulanan_print {
   $form->{period_colspec} = join('', map { $numalign{$_->[0]} ? 'r' : ($colwidth{$_->[0]} || 'l') } @$pcols);
 
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
+  $form->{currency_note} = $form->{defaultcurrency} || 'IDR';
 
   # Logo untuk PDF (LaTeX berjalan di folder users/, jadi pakai path absolut).
   require Cwd;

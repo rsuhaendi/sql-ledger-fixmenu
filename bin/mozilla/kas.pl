@@ -1086,17 +1086,10 @@ sub laporan_bulanan {
   my @COLS = &laporan_bulanan_init_cols();
   my ($prows, $ncols) = &laporan_bulanan_data();
 
-  my @cb;
-  for my $c (@COLS) {
-    my $chk = $form->{"l_$c->[0]"} ? 'checked' : '';
-    push @cb, qq|<td nowrap><input name="l_$c->[0]" class=checkbox type=checkbox value=Y $chk> $c->[1]</td>|;
-  }
-  my $cb_rows = qq|<tr>|.join('', @cb).qq|</tr>|;
+  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
 
   my $p_url  = $form->escape($form->{path}, 1);
   my $lg_url = $form->escape($form->{login}, 1);
-
-  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
 
   my $print_params = 'cols_submitted=1';
   for my $c (@COLS) {
@@ -1106,11 +1099,6 @@ sub laporan_bulanan {
   $form->header;
   print qq|
 <body>
-<form method=post name="main" action="$form->{script}">
-<input type=hidden name=action value="laporan_bulanan">
-<input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
-<input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
-<input type=hidden name=cols_submitted value="1">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
@@ -1130,17 +1118,11 @@ sub laporan_bulanan {
   </tr>
   $prows
 </table>
+<hr size=3 noshade>
 <p>
-<table border=0 cellpadding=2>
-  <tr><th align=right valign=top>|.$locale->text('Include in Report').qq|</th>
-      <td><table>$cb_rows</table></td></tr>
-</table>
-<p>
-<input class=submit type=submit value="Tampilkan">
 <a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params" target=_blank><input class=submit type=button value="Print (HTML)"></a>
 <a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params&autoprint=1" target=_blank><input class=submit type=button value="Print (PDF)"></a>
 <a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
-</form>
 </body>
 </html>
 |;

@@ -1161,7 +1161,9 @@ function CollectPeriodIds() {
 sub laporan_bulanan_print {
 
   my @COLS = &laporan_bulanan_init_cols();
-  my ($prows, $ncols) = &laporan_bulanan_data(1, $form->{print_ids});
+  my @ids = grep { /^\d+$/ } split / /, ($form->{print_ids} || '');
+  $form->error($locale->text('Nothing selected!')) unless @ids;
+  my ($prows, $ncols) = &laporan_bulanan_data(1, join(' ', @ids));
 
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
   my $company = $myconfig{name} || '';

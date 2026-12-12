@@ -26,8 +26,9 @@ NAS_KEEP_COUNT="${NAS_KEEP_COUNT:-1}"
 mkdir -p "$DEST"
 cd "$APP_DIR"
 
-# DB dump (custom format). Adjust auth as needed.
-sudo -u postgres pg_dump -Fc "$DB_NAME" > "$DEST/${DB_NAME}.dump"
+# DB dump (custom format). Jalankan dari / agar user postgres tidak
+# mencoba mengakses direktori kerja pemanggil (mis. /home/ubuntu).
+( cd / && sudo -u postgres pg_dump -Fc "$DB_NAME" ) > "$DEST/${DB_NAME}.dump"
 
 # App/config backup. users/ contains credentials - keep backup private.
 # Termasuk kode (bin, SL), tampilan (css, js, locale, images), dan skrip

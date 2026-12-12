@@ -12,7 +12,10 @@ set -euo pipefail
 
 if [[ -z "${DB_NAMES:-}" ]]; then
   # Deteksi otomatis semua database non-template (kecuali postgres).
-  DB_NAMES="$(sudo -u postgres psql -t -A -d postgres \
+  # Jalankan dari / : user postgres tidak bisa mengakses direktori kerja
+  # pemanggil (mis. /home/ubuntu) dan tool PostgreSQL akan mencetak
+  # "could not change directory ... Permission denied".
+  DB_NAMES="$(cd / && sudo -u postgres psql -t -A -d postgres \
       -c "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> 'postgres'" 2>/dev/null | tr '\n' ' ')"
   DB_NAMES="${DB_NAMES:-ledger}"
   echo "Database terdeteksi otomatis: $DB_NAMES"
@@ -43,7 +46,8 @@ for db in $DB_NAMES; do
   tmp="$DEST/${db}.dump.tmp"
   trap 'rm -f "$tmp"' EXIT
 
-  if ! sudo -u postgres pg_dump -Fc "$db" > "$tmp"; then
+  # cd / : lihat catatan di bagian deteksi database di atas.
+  if ! ( cd / && sudo -u postgres pg_dump -Fc "$db" ) > "$tmp"; then
     echo "GAGAL dump database: $db (lanjut ke database berikutnya)" >&2
     rm -f "$tmp"
     trap - EXIT

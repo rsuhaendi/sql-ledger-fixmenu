@@ -517,7 +517,7 @@ sub form_header {
   $vc = qq|<input type=hidden name=action value="Update">
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Search').qq|</th>
-		<td><input type=hidden name=vc_search value=0><input name=customername size=40 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()"></td>
+		<td><input type=hidden name=vc_search value=0><input name=customername size=40 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.vc_search.value=1;document.main.submit();}"></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>$vclabel <font color=red>*</font></th>

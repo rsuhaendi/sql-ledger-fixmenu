@@ -404,7 +404,7 @@ sub form_header {
   $vc = qq|<input type="hidden" name="action" value="update">
               <tr>
 	        <th align=right nowrap>|.$locale->text('Search').qq|</th>
-		<td nowrap><input type=hidden name=vc_search value=0><input name=customername size=35 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()"></td>
+		<td nowrap><input type=hidden name=vc_search value=0><input name=customername size=35 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.vc_search.value=1;document.main.submit();}"></td>
 	      </tr>
               <tr>
 	        <th align=right nowrap>$vcname <font color=red>*</font></th>

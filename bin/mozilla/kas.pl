@@ -1168,7 +1168,9 @@ sub laporan_bulanan_print {
   my ($prows, $ncols) = &laporan_bulanan_data(1, join(' ', @ids));
 
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
-  my $company = $myconfig{name} || '';
+  my $cdbh = $form->dbconnect(\%myconfig);
+  my $company = $cdbh->selectrow_array(qq|SELECT fldvalue FROM defaults WHERE fldname = 'company'|) || '';
+  $cdbh->disconnect;
   my $today   = $form->current_date(\%myconfig);
 
   $form->header;

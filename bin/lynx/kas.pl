@@ -1116,7 +1116,7 @@ function CollectPeriodIds() {
     var e = frm.elements[i];
     if (e.type == 'checkbox' && e.name && e.name.match(/^chk_/) && e.checked) { ids.push(e.name.substring(4)); }
   }
-  if (ids.length == 0) { alert('Centang minimal satu periode.'); return false; }
+  if (ids.length == 0) { alert('Nothing selected!'); return false; }
   frm.print_ids.value = ids.join(' ');
   return true;
 }

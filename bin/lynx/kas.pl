@@ -435,8 +435,9 @@ sub view {
     SELECT COALESCE(SUM(deposit), 0) FROM (
       SELECT c.id, SUM(a.paid - a.amount) AS deposit
         FROM ar a JOIN customer c ON c.id = a.customer_id
-       WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+       WHERE a.approved = '1'
        GROUP BY c.id
+      HAVING SUM(a.paid - a.amount) > 0.005
     ) deposit_rows|) || 0;
   $outstanding_ap += $customer_deposit_total;
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
@@ -461,20 +462,32 @@ sub view {
 
   # Deposit customer: kelebihan bayar (paid > amount) per customer,
   # dipisah per akun bank/kas tujuan uangnya (acc_trans 10xx).
+  # Deposit = NETTO per customer (kredit dikurangi tagihan terbuka),
+  # bukan per baris kelebihan bayar. Akun diambil dari baris deposit terakhir.
   my $dep_rows = $dbh->selectall_arrayref(qq|
-    SELECT c.name, MAX(a.datepaid) AS lastpaid, ch.accno, ch.description AS acctdesc,
-           SUM(a.paid - a.amount) AS deposit
-      FROM ar a JOIN customer c ON c.id = a.customer_id
-      LEFT JOIN LATERAL (
-        SELECT ch2.accno, ch2.description
-          FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
-         WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
-         ORDER BY abs(ac2.amount) DESC
-         LIMIT 1
-      ) ch ON true
-     WHERE a.approved = '1' AND a.paid > a.amount + 0.005
-     GROUP BY c.name, ch.accno, ch.description
-     ORDER BY lastpaid DESC NULLS LAST, name|, { Slice => {} });
+    SELECT d.name, d.lastpaid, d.accno, d.acctdesc, n.net AS deposit
+      FROM (
+        SELECT DISTINCT ON (c.id) c.id AS cid, c.name,
+               a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          JOIN LATERAL (
+            SELECT ch2.accno, ch2.description
+              FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+             WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+             ORDER BY abs(ac2.amount) DESC
+             LIMIT 1
+          ) ch ON true
+         WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+         ORDER BY c.id, a.datepaid DESC NULLS LAST
+      ) d
+      JOIN (
+        SELECT c.id AS cid, SUM(a.paid - a.amount) AS net
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+         WHERE a.approved = '1'
+         GROUP BY c.id
+        HAVING SUM(a.paid - a.amount) > 0.005
+      ) n ON n.cid = d.cid
+     ORDER BY d.lastpaid DESC NULLS LAST, d.name|, { Slice => {} });
   my $dep_total = 0;
   my $deposit_rows_html = '';
   for my $d (@$dep_rows) {
@@ -1269,8 +1282,9 @@ sub cashflow_print_data {
     SELECT COALESCE(SUM(deposit), 0) FROM (
       SELECT c.id, SUM(a.paid - a.amount) AS deposit
         FROM ar a JOIN customer c ON c.id = a.customer_id
-       WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+       WHERE a.approved = '1'
        GROUP BY c.id
+      HAVING SUM(a.paid - a.amount) > 0.005
     ) deposit_rows|) || 0;
   $outstanding_ap += $customer_deposit_total;
   my $period_start_sql = sql_date(period_start($rdnum));
@@ -1287,20 +1301,32 @@ sub cashflow_print_data {
       AND a.billing_cycle IS NOT NULL
       AND a.transdate >= date '$period_start_sql' AND a.transdate <= date '$period_end_sql'|);
 
+  # Deposit = NETTO per customer (kredit dikurangi tagihan terbuka),
+  # bukan per baris kelebihan bayar. Akun diambil dari baris deposit terakhir.
   my $dep_rows = $dbh->selectall_arrayref(qq|
-    SELECT c.name, MAX(a.datepaid) AS lastpaid, ch.accno, ch.description AS acctdesc,
-           SUM(a.paid - a.amount) AS deposit
-      FROM ar a JOIN customer c ON c.id = a.customer_id
-      LEFT JOIN LATERAL (
-        SELECT ch2.accno, ch2.description
-          FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
-         WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
-         ORDER BY abs(ac2.amount) DESC
-         LIMIT 1
-      ) ch ON true
-     WHERE a.approved = '1' AND a.paid > a.amount + 0.005
-     GROUP BY c.name, ch.accno, ch.description
-     ORDER BY lastpaid DESC NULLS LAST, name|, { Slice => {} });
+    SELECT d.name, d.lastpaid, d.accno, d.acctdesc, n.net AS deposit
+      FROM (
+        SELECT DISTINCT ON (c.id) c.id AS cid, c.name,
+               a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          JOIN LATERAL (
+            SELECT ch2.accno, ch2.description
+              FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+             WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+             ORDER BY abs(ac2.amount) DESC
+             LIMIT 1
+          ) ch ON true
+         WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+         ORDER BY c.id, a.datepaid DESC NULLS LAST
+      ) d
+      JOIN (
+        SELECT c.id AS cid, SUM(a.paid - a.amount) AS net
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+         WHERE a.approved = '1'
+         GROUP BY c.id
+        HAVING SUM(a.paid - a.amount) > 0.005
+      ) n ON n.cid = d.cid
+     ORDER BY d.lastpaid DESC NULLS LAST, d.name|, { Slice => {} });
   my $dep_total = 0;
   for my $dd (@$dep_rows) {
     $dep_total += $dd->{deposit};

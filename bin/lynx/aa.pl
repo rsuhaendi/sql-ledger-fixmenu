@@ -533,6 +533,10 @@ sub form_header {
       if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
         $form->{$form->{vc}} = "";
         $form->{"$form->{vc}_id"} = 0;
+        # Jangan tinggalkan data pilihan sebelumnya (alamat, limit).
+        for (qw(address1 address2 city state zipcode country)) { $form->{$_} = "" }
+        $form->{creditlimit} = 0;
+        $form->{creditremaining} = 0;
       }
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
     }

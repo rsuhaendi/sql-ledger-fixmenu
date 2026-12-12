@@ -429,6 +429,13 @@ sub form_header {
         $form->{creditlimit} = 0;
         $form->{creditremaining} = 0;
       }
+      # Jika tidak ada pilihan yang cocok, pilih opsi pertama agar nama
+      # di dropdown selalu sama dengan data yang ditampilkan.
+      if (! $form->{$form->{vc}} && @keep) {
+        $form->{$form->{vc}} = $keep[0];
+        ($form->{"$form->{vc}_id"}) = $keep[0] =~ /--(\d+)$/;
+        AA->get_name(\%myconfig, \%$form);
+      }
       # Tautan "?" selalu ada dan mengikuti pilihan terakhir.
       $vcref =~ s/id=\d+/id=$form->{"$form->{vc}_id"}/;
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);

@@ -1023,18 +1023,26 @@ sub laporan_bulanan_init_cols {
 }
 
 # Ambil data periode dan bentuk baris tabel sesuai kolom terpilih.
+# Ambil data periode dan bentuk baris tabel sesuai kolom terpilih.
 sub laporan_bulanan_data {
-  my ($plain) = @_;
+  my ($plain, $ids) = @_;
   my @COLS = &laporan_bulanan_cols();
 
+  my $id_where = '';
+  if ($ids) {
+    my @list = grep { /^\d+$/ } split / /, $ids;
+    $id_where = 'WHERE id IN ('.join(',', @list).')' if @list;
+  }
+
   my $dbh = $form->dbconnect(\%myconfig);
-  my $sth = $dbh->prepare(qq|SELECT to_char(period_start,'YYYYMMDD') AS sd,
+  my $sth = $dbh->prepare(qq|SELECT id, to_char(period_start,'YYYYMMDD') AS sd,
                                    to_char(period_end,'YYYYMMDD') AS ed,
                                    to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
                                    saved_by, auto, revenue, paid, progress,
                                    out_ar, out_ap, deposit_total, proj_acc, proj_cash,
                                    balancing, gl_total
                               FROM cashflow_period
+                              $id_where
                               ORDER BY period_start DESC, id DESC
                               LIMIT 60|);
   $sth->execute || $form->dberror('SELECT cashflow_period');
@@ -1061,6 +1069,7 @@ sub laporan_bulanan_data {
   while (my $r = $sth->fetchrow_hashref) {
     $k++; $k %= 2;
     my @td;
+    push @td, qq|<td align=center><input name="chk_$r->{id}" type=checkbox class=checkbox></td>| unless $plain;
     for my $c (@COLS) {
       next unless $form->{"l_$c->[0]"};
       my $attr = $numalign{$c->[0]} ? 'align=right'
@@ -1073,7 +1082,7 @@ sub laporan_bulanan_data {
   $sth->finish;
   $dbh->disconnect;
 
-  my $ncols = scalar(grep { $form->{"l_$_->[0]"} } @COLS);
+  my $ncols = scalar(grep { $form->{"l_$_->[0]"} } @COLS) + ($plain ? 0 : 1);
   $prows = $prows || qq|<tr><td colspan=$ncols>Belum ada laporan periode tersimpan.</td></tr>|;
 
   return ($prows, $ncols);
@@ -1091,14 +1100,34 @@ sub laporan_bulanan {
   my $p_url  = $form->escape($form->{path}, 1);
   my $lg_url = $form->escape($form->{login}, 1);
 
-  my $print_params = 'cols_submitted=1';
-  for my $c (@COLS) {
-    $print_params .= "&l_$c->[0]=1" if $form->{"l_$c->[0]"};
-  }
-
   $form->header;
   print qq|
 <body>
+<script language="javascript" type="text/javascript">
+function CheckAllPeriods(cb) {
+  var frm = document.main;
+  for (var i = 0; i < frm.elements.length; i++) {
+    var e = frm.elements[i];
+    if (e.type == 'checkbox' && e.name && e.name.match(/^chk_/)) { e.checked = cb.checked; }
+  }
+}
+function CollectPeriodIds() {
+  var frm = document.main;
+  var ids = [];
+  for (var i = 0; i < frm.elements.length; i++) {
+    var e = frm.elements[i];
+    if (e.type == 'checkbox' && e.name && e.name.match(/^chk_/) && e.checked) { ids.push(e.name.substring(4)); }
+  }
+  frm.print_ids.value = ids.join(' ');
+  return true;
+}
+</script>
+<form method=post name="main" action="$form->{script}" onSubmit="return CollectPeriodIds()">
+<input type=hidden name=action value="laporan_bulanan_print">
+<input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
+<input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
+<input type=hidden name=print_ids value="">
+<input type=hidden name=autoprint value="">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
@@ -1108,6 +1137,7 @@ sub laporan_bulanan {
     <th class=listheading colspan=$ncols align=left>Laporan Periode (tutup buku otomatis)</th>
   </tr>
   <tr class=listheading>
+    <th class=listheading><input name=allbox type=checkbox onClick="CheckAllPeriods(this)"></th>
 |;
   for my $c (@COLS) {
     next unless $form->{"l_$c->[0]"};
@@ -1120,9 +1150,10 @@ sub laporan_bulanan {
 </table>
 <hr size=3 noshade>
 <p>
-<a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params" target=_blank><input class=submit type=button value="Print (HTML)"></a>
-<a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params&autoprint=1" target=_blank><input class=submit type=button value="Print (PDF)"></a>
+<input class=submit type=submit value="Print (HTML)" onClick="document.main.autoprint.value=''">
+<input class=submit type=submit value="Print (PDF)" onClick="document.main.autoprint.value='1'">
 <a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
+</form>
 </body>
 </html>
 |;
@@ -1131,7 +1162,7 @@ sub laporan_bulanan {
 sub laporan_bulanan_print {
 
   my @COLS = &laporan_bulanan_init_cols();
-  my ($prows, $ncols) = &laporan_bulanan_data(1);
+  my ($prows, $ncols) = &laporan_bulanan_data(1, $form->{print_ids});
 
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
   my $company = $myconfig{name} || '';

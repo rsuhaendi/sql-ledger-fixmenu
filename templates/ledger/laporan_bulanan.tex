@@ -1,31 +1,64 @@
 \documentclass[10pt,a4paper,landscape]{article}
-\usepackage[margin=12mm]{geometry}
+\usepackage[margin=10mm]{geometry}
 \usepackage{longtable}
 \usepackage{graphicx}
-\usepackage{array}
 \pagestyle{empty}
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
 \begin{document}
 
 \begin{center}
 <%if logopath%>
 \includegraphics[height=14mm]{<%logopath%>}\\[2mm]
 <%end logopath%>
-{\Large <%company%>}\\[2mm]
-{\large\bfseries LAPORAN BULANAN - CASHFLOW}\\[1mm]
+{\Large <%company%>}\\[1mm]
+{\large\bfseries CASHFLOW - LAPORAN BULANAN}\\[1mm]
 {\small <%dateprinted%>}
 \end{center}
 
-\vspace{3mm}
-\footnotesize
+\small
 
-\begin{longtable}{<%colspec%>}
+\begin{tabular}{lr}
+<%cards_tex%>
+\end{tabular}
+
+\vspace{3mm}
+\textbf{Saldo GL}\\
+\begin{tabular}{lrrrr}
 \hline
-<%headers_tex%>
+Akun & Awal & Masuk & Keluar & Akhir \\
+\hline
+<%gl_tex%>
+\end{tabular}
+
+\vspace{3mm}
+\textbf{Proyeksi BHP/USO+PPN}\\
+\begin{tabular}{lrr}
+\hline
+<%proj_tex%>
+\hline
+\end{tabular}
+
+\vspace{3mm}
+\textbf{Deposit Customer}\\
+\begin{tabular}{llr}
+\hline
+<%dep_tex%>
+\hline
+\end{tabular}
+
+\vspace{3mm}
+<%status_tex%>
+
+\vspace{3mm}
+\textbf{Laporan Periode}\\
+\footnotesize
+\begin{longtable}{<%period_colspec%>}
+\hline
+<%period_headers_tex%> \\
 \hline
 \endhead
-<%rows_tex%>
+<%period_tex%>
 \end{longtable}
 
 \end{document}

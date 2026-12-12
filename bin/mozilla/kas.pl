@@ -1159,6 +1159,181 @@ function CollectPeriodIds() {
 |;
 }
 
+# Kumpulkan data untuk cetak (mengikuti isi halaman CashFlow).
+sub cashflow_print_data {
+  my ($dbh, $rdnum, $r) = @_;
+  my %d;
+  my $fmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
+  $d{fmt} = $fmt;
+
+  # Saldo GL per akun + total.
+  my @VIEW_ACCOUNTS = (
+    { accno => '1010', label => 'Bank BCA' },
+    { accno => '1011', label => 'Bank Mandiri' },
+    { accno => '1012', label => 'a/c DANA' },
+    { accno => '1013', label => 'Kas Umar' },
+    { accno => '1014', label => "Kas B'Opi" },
+    { accno => '1015', label => 'Kas Rupiah' },
+  );
+  my @bal_rows;
+  for my $a (sort { $a->{accno} <=> $b->{accno} } @VIEW_ACCOUNTS) {
+    my $b = period_balance($dbh, $a->{accno}, $rdnum) || {};
+    my $awal = $b->{saldo_awal} || 0;
+    my $masuk = $b->{pemasukan} || 0;
+    my $keluar = $b->{pengeluaran} || 0;
+    push @bal_rows, { accno => $a->{accno}, label => $a->{label},
+                      awal => $awal, masuk => $masuk, keluar => $keluar,
+                      akhir => $awal + $masuk - $keluar };
+  }
+  $d{bal_rows} = \@bal_rows;
+  my ($ta, $tm, $tk, $tx) = (0, 0, 0, 0);
+  for my $br (@bal_rows) { $ta += $br->{awal}; $tm += $br->{masuk}; $tk += $br->{keluar}; $tx += $br->{akhir} }
+  @d{qw(tot_awal tot_masuk tot_keluar tot_akhir)} = ($ta, $tm, $tk, $tx);
+
+  my $period_start = cf_date(period_start($rdnum));
+  my $period_end   = cf_date(period_end($rdnum));
+  $d{period_text} = "Periode $period_start s/d $period_end";
+
+  # Proyeksi BHP/USO+PPN (bulan kalender, default bulan sebelum recon).
+  my $recon_ym = substr($rdnum, 0, 6);
+  my $proj_ym;
+  if (($form->{projmonth} || '') =~ /^(\d{6})$/) {
+    $proj_ym = $1;
+  } else {
+    my $py = int(substr($recon_ym, 0, 4));
+    my $pm = int(substr($recon_ym, 4, 2)) - 1;
+    if ($pm == 0) { $pm = 12; $py--; }
+    $proj_ym = sprintf('%04d%02d', $py, $pm);
+  }
+  my ($pjy, $pjm) = (int(substr($proj_ym, 0, 4)), int(substr($proj_ym, 4, 2)));
+  my @pj_mdays = (31,28,31,30,31,30,31,31,30,31,30,31);
+  my $pj_days = $pj_mdays[$pjm-1];
+  $pj_days = 29 if ($pjm == 2 && (($pjy % 4 == 0 && $pjy % 100 != 0) || $pjy % 400 == 0));
+  my $proj_period_start_sql = sprintf('%04d-%02d-01', $pjy, $pjm);
+  my $proj_period_end_sql   = sprintf('%04d-%02d-%02d', $pjy, $pjm, $pj_days);
+  my ($proj_base_1010, $proj_base_accrual) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(CASE WHEN a.amount = a.paid THEN a.amount ELSE 0 END), 0),
+           COALESCE(SUM(a.amount), 0)
+    FROM ar a
+    JOIN customer c ON c.id = a.customer_id
+    WHERE a.approved = '1'
+      AND a.transdate >= date '$proj_period_start_sql'
+      AND a.transdate <= date '$proj_period_end_sql'
+      AND coalesce(c.isp_status,'Aktif') != 'Suspend'
+      AND c.enddate IS NULL
+      AND EXISTS (
+        SELECT 1 FROM customertax ct
+        JOIN chart ch ON ch.id = ct.chart_id
+        WHERE ct.customer_id = c.id AND ch.accno = '2310'
+      )|);
+  my ($proj_cust_total, $proj_cust_aktif, $proj_cust_suspend) = $dbh->selectrow_array(qq|
+    SELECT COUNT(DISTINCT c.id),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') != 'Suspend' AND c.enddate IS NULL),
+           COUNT(DISTINCT c.id) FILTER (WHERE coalesce(c.isp_status,'Aktif') = 'Suspend' OR c.enddate IS NOT NULL)
+    FROM customer c
+    WHERE EXISTS (
+      SELECT 1 FROM customertax ct
+      JOIN chart ch ON ch.id = ct.chart_id
+      WHERE ct.customer_id = c.id AND ch.accno = '2310'
+    )|);
+  $proj_base_1010 ||= 0;
+  $proj_base_accrual ||= 0;
+  $proj_cust_total ||= 0;
+  $proj_cust_aktif ||= 0;
+  $proj_cust_suspend ||= 0;
+  $d{proj_cust_label} = $proj_cust_total . ' customers, ' . $proj_cust_aktif . ' aktif, ' . $proj_cust_suspend . ' suspend';
+  my $proj_dpp_1010 = $proj_base_1010 / 1.11;
+  my $proj_total_1010 = $proj_dpp_1010 * 0.11 + $proj_dpp_1010 * 0.0175;
+  my $proj_dpp_acc = $proj_base_accrual / 1.11;
+  my $proj_total_acc = $proj_dpp_acc * 0.11 + $proj_dpp_acc * 0.0175;
+  my @proj_mnames = qw(January February March April May June July August September October November December);
+  $d{proj_period_text} = 'Periode '.$proj_mnames[$pjm-1].', '.$pjy;
+  $d{proj_total_1010} = $proj_total_1010;
+  $d{proj_total_acc} = $proj_total_acc;
+
+  # Outstanding AR/AP, komisi, deposit, revenue, paid.
+  my $outstanding_ar = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount - a.paid), 0)
+    FROM ar a JOIN customer c ON (c.id = a.customer_id)
+    WHERE a.approved = '1' AND a.paid != a.amount
+      AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|) || 0;
+  my $outstanding_ap = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|) || 0;
+  my $commission_outstanding = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(cp.net - cp.paid), 0)
+      FROM commission_payable cp
+      JOIN ar a ON a.id = cp.ar_id
+     WHERE cp.paid < cp.net
+       AND a.invoice = true
+       AND a.paid >= a.amount - 0.005|) || 0;
+  $outstanding_ap += $commission_outstanding;
+  my $customer_deposit_total = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(deposit), 0) FROM (
+      SELECT c.id, SUM(a.paid - a.amount) AS deposit
+        FROM ar a JOIN customer c ON c.id = a.customer_id
+       WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+       GROUP BY c.id
+    ) deposit_rows|) || 0;
+  $outstanding_ap += $customer_deposit_total;
+  my $period_start_sql = sql_date(period_start($rdnum));
+  my $period_end_sql   = sql_date(period_end($rdnum));
+  my $ar_omset = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(monthly_fee::numeric), 0)
+    FROM customer
+    WHERE (isp_status IS NULL OR isp_status != 'Suspend')
+      AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
+  my ($ar_paid) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.paid), 0)
+    FROM ar a
+    WHERE a.approved = '1'
+      AND a.billing_cycle IS NOT NULL
+      AND a.transdate >= date '$period_start_sql' AND a.transdate <= date '$period_end_sql'|);
+
+  my $dep_rows = $dbh->selectall_arrayref(qq|
+    SELECT c.name, MAX(a.datepaid) AS lastpaid, ch.accno, ch.description AS acctdesc,
+           SUM(a.paid - a.amount) AS deposit
+      FROM ar a JOIN customer c ON c.id = a.customer_id
+      LEFT JOIN LATERAL (
+        SELECT ch2.accno, ch2.description
+          FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+         WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+         ORDER BY abs(ac2.amount) DESC
+         LIMIT 1
+      ) ch ON true
+     WHERE a.approved = '1' AND a.paid > a.amount + 0.005
+     GROUP BY c.name, ch.accno, ch.description
+     ORDER BY lastpaid DESC NULLS LAST, name|, { Slice => {} });
+  my $dep_total = 0;
+  for my $dd (@$dep_rows) {
+    $dep_total += $dd->{deposit};
+    my $depdate = $dd->{lastpaid} || '';
+    $depdate =~ s/\D//g;
+    $dd->{dispdate} = $depdate ? cf_date($depdate) : '';
+  }
+  $d{dep_rows} = $dep_rows;
+  $d{dep_total} = $dep_total;
+
+  $d{ar_omset} = $ar_omset;
+  $d{ar_paid} = $ar_paid;
+  $d{ar_progress} = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
+  $d{outstanding_ar} = $outstanding_ar;
+  $d{outstanding_ap_acc} = $outstanding_ap + $proj_total_acc;
+  $d{balancing} = $tx - $d{outstanding_ap_acc};
+
+  # Hitungan terhadap saldo 1015.
+  my $book_live = book_balance_cycle($dbh, compare_accno($r->{accno}), $rdnum);
+  my $diff_live = ($r->{actual_total} || 0) - $book_live;
+  $d{book_live} = $book_live;
+  $d{actual_total} = $r->{actual_total} || 0;
+  $d{diff_live} = $diff_live;
+  $d{status_live} = $r->{id}
+    ? ((abs($diff_live) < 0.005) ? 'OK' : 'SELISIH')
+    : 'BELUM DIHITUNG';
+  $d{entered_by} = $r->{entered_by} || '-';
+
+  return \%d;
+}
+
 sub laporan_bulanan_print {
 
   my @COLS = &laporan_bulanan_init_cols();
@@ -1169,13 +1344,25 @@ sub laporan_bulanan_print {
   $form->{format} = (($form->{format} || '') =~ /(pdf|ps)/) ? 'pdf' : 'html';
   $form->{media} = $form->{media} || 'screen';
   $form->{media} = 'screen' if $form->{format} eq 'html';
-  # Media printer: kirim PDF ke printer (pipe lpr).
   $form->{OUT} = '| lpr' if $form->{media} ne 'screen';
 
   my $dbh = $form->dbconnect(\%myconfig);
 
   my %defaults = $form->get_defaults($dbh, \@{[qw(company address tel fax companyemail companywebsite)]});
   for (keys %defaults) { $form->{$_} = $defaults{$_} }
+
+  # Rekonsiliasi terakhir (sumber periode & hitungan fisik).
+  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum
+                                     FROM cash_recon ORDER BY id DESC LIMIT 1|);
+  if (! $r) {
+    my @now = localtime;
+    my $today = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+    $r = { id => 0, accno => $FISIK_ACCNO, account_desc => $FISIK_DESC,
+          recon_date => sql_date($today), rdnum => $today, actual_total => 0,
+          entered_by => '', created_at => '', note => '' };
+  }
+
+  my $d = &cashflow_print_data($dbh, $r->{rdnum}, $r);
 
   my $sth = $dbh->prepare(qq|SELECT id, to_char(period_start,'YYYYMMDD') AS sd,
                                    to_char(period_end,'YYYYMMDD') AS ed,
@@ -1188,62 +1375,148 @@ sub laporan_bulanan_print {
                               ORDER BY period_start DESC, id DESC|);
   $sth->execute || $form->dberror('SELECT cashflow_period');
   my @rows;
-  while (my $r = $sth->fetchrow_hashref) { push @rows, $r }
+  while (my $row = $sth->fetchrow_hashref) { push @rows, $row }
   $sth->finish;
   $dbh->disconnect;
 
-  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
-  my %val = (
-    periode   => sub { cf_date($_[0]->{sd}).' - '.cf_date($_[0]->{ed}) },
-    revenue   => sub { $pfmt->($_[0]->{revenue}) },
-    paid      => sub { $pfmt->($_[0]->{paid}) },
-    progress  => sub { sprintf('%.2f%%', $_[0]->{progress} || 0) },
-    ap        => sub { $pfmt->($_[0]->{out_ap}) },
-    deposit   => sub { $pfmt->($_[0]->{deposit_total}) },
-    acc       => sub { $pfmt->($_[0]->{proj_acc}) },
-    cash      => sub { $pfmt->($_[0]->{proj_cash}) },
-    balancing => sub { $pfmt->($_[0]->{balancing}) },
-    gl        => sub { $pfmt->($_[0]->{gl_total}) },
-    oleh      => sub { ($_[0]->{saved_by} || '') . ' (' . ($_[0]->{auto} ? 'otomatis' : 'manual') . ')' },
-    saved     => sub { $_[0]->{saved} || '' },
-  );
+  my $fmt = $d->{fmt};
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
 
-  # Escape karakter khusus LaTeX.
+  # ===== Bagian HTML =====
+  my $card = sub {
+    my ($label, $value, $color) = @_;
+    qq|<td style="border:1px solid #ddd; background:#f8f9fa; padding:8px; border-radius:8px"><div style="font-size:11px;color:#666;font-weight:bold">$label</div><div style="font-size:15px;font-weight:bold;color:$color;margin-top:4px">$value</div></td>|;
+  };
+  $form->{cards} = qq|<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px"><tr>|.
+    $card->('Revenue', $fmt->($d->{ar_omset}), '#0000cc').
+    $card->('Paid', $fmt->($d->{ar_paid}), '#0a7d12').
+    $card->('Progress', $d->{ar_progress}, '#800080').
+    $card->('Outstanding AP', $fmt->($d->{outstanding_ap_acc}), '#c00').
+    $card->('Balancing', $fmt->($d->{balancing}), '#c00').
+    qq|</tr></table>|;
+
+  my $gl_html = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
+  <tr><th class=listheading colspan=5 align=left>Saldo GL &mdash; |.htmlescape($d->{period_text}).qq|</th></tr>
+  <tr class=listheading><th class=listheading align=left>Akun</th><th class=listheading align=right>Awal</th><th class=listheading align=right>Masuk</th><th class=listheading align=right>Keluar</th><th class=listheading align=right>Akhir</th></tr>|;
+  for my $br (@{ $d->{bal_rows} }) {
+    $gl_html .= qq|<tr><td align=left>|.htmlescape($br->{label}).qq|</td><td align=right>|.$fmt->($br->{awal}).qq|</td><td align=right>|.$fmt->($br->{masuk}).qq|</td><td align=right>|.$fmt->($br->{keluar}).qq|</td><td align=right><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|;
+  }
+  $gl_html .= qq|<tr><th align=left>TOTAL</th><th align=right>|.$fmt->($d->{tot_awal}).qq|</th><th align=right>|.$fmt->($d->{tot_masuk}).qq|</th><th align=right>|.$fmt->($d->{tot_keluar}).qq|</th><th align=right>|.$fmt->($d->{tot_akhir}).qq|</th></tr>
+</table>|;
+  $form->{gl_table} = $gl_html;
+
+  $form->{proj_table} = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
+  <tr><th colspan=3 align=left>Proyeksi BHP/USO+PPN &mdash; |.htmlescape($d->{proj_period_text}).qq|</th></tr>
+  <tr><td align=left>&nbsp;</td><td align=right colspan=2>|.htmlescape($d->{proj_cust_label}).qq|</td></tr>
+  <tr><th align=left>&nbsp;</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
+  <tr><td style="border-top:1px solid #999">Total</td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_acc}).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{proj_total_1010}).qq|</b></td></tr>
+</table>|;
+
+  my $dep_html = qq|<table width=100% border=0 cellpadding=2 style="border-collapse:collapse; margin-bottom:8px">
+  <tr><th colspan=3 align=left>Deposit Customer</th></tr>|;
+  for my $dd (@{ $d->{dep_rows} }) {
+    my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
+    $dep_html .= qq|<tr><td align=left>|.($dd->{dispdate} ? htmlescape($dd->{dispdate}).' - ' : '').htmlescape($dd->{name}).qq|</td><td align=left>|.htmlescape($akun).qq|</td><td align=right>|.$fmt->($dd->{deposit}).qq|</td></tr>|;
+  }
+  $dep_html .= qq|<tr><td colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
+</table>|;
+  $form->{dep_table} = $dep_html;
+
+  $form->{status_table} = qq|<table width=100% border=0 cellpadding=2 style="margin-bottom:8px">
+  <tr><th align=left>Hitungan Terhadap Saldo 1015 Kas Rupiah</th></tr>
+  <tr><td>Status: <b>|.htmlescape($d->{status_live}).qq|</b> (|.$fmt->($d->{diff_live}).qq|) &nbsp; GL: |.$fmt->($d->{book_live}).qq| &nbsp; Fisik: |.$fmt->($d->{actual_total}).qq|</td></tr>
+  <tr><td>Audit: |.htmlescape($d->{entered_by}).qq|</td></tr>
+</table>|;
+
+  # Tabel periode terpilih.
+  my $pcols = [ @COLS ];
+  my $pheaders = join('', map { my $align = $numalign{$_->[0]} ? 'align=right' : 'align=left'; qq|<th class=listheading $align>$_->[1]</th>| } @$pcols);
+  my $prows = '';
+  my $kk = 0;
+  for my $row (@rows) {
+    $kk++; $kk %= 2;
+    my @td;
+    for my $c (@$pcols) {
+      my $v = '';
+      if    ($c->[0] eq 'periode')   { $v = cf_date($row->{sd}).' - '.cf_date($row->{ed}) }
+      elsif ($c->[0] eq 'revenue')   { $v = $fmt->($row->{revenue}) }
+      elsif ($c->[0] eq 'paid')      { $v = $fmt->($row->{paid}) }
+      elsif ($c->[0] eq 'progress')  { $v = sprintf('%.2f%%', $row->{progress} || 0) }
+      elsif ($c->[0] eq 'ap')        { $v = $fmt->($row->{out_ap}) }
+      elsif ($c->[0] eq 'deposit')   { $v = $fmt->($row->{deposit_total}) }
+      elsif ($c->[0] eq 'acc')       { $v = $fmt->($row->{proj_acc}) }
+      elsif ($c->[0] eq 'cash')      { $v = $fmt->($row->{proj_cash}) }
+      elsif ($c->[0] eq 'balancing') { $v = $fmt->($row->{balancing}) }
+      elsif ($c->[0] eq 'gl')        { $v = $fmt->($row->{gl_total}) }
+      elsif ($c->[0] eq 'oleh')      { $v = ($row->{saved_by} || '').' ('.($row->{auto} ? 'otomatis' : 'manual').')' }
+      elsif ($c->[0] eq 'saved')     { $v = $row->{saved} || '' }
+      my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
+      push @td, qq|<td $attr>|.htmlescape($v).qq|</td>|;
+    }
+    $prows .= qq|<tr class=listrow$kk>|.join('', @td).qq|</tr>|;
+  }
+  $form->{period_headers} = $pheaders;
+  $form->{period_rows} = $prows;
+  $form->{period_ncols} = scalar(@$pcols);
+
+  # ===== Bagian LaTeX =====
   my $tex_esc = sub { my $s = shift; $s = '' unless defined $s; $s =~ s/([&%\$#_{}])/\\$1/g; $s };
 
-  my (@headers, @headers_tex, @html_rows, @tex_rows, @colspec);
-  for my $c (@COLS) {
-    next unless $form->{"l_$c->[0]"};
-    my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
-    push @headers, qq|<th class=listheading $attr>$c->[1]</th>|;
-    push @headers_tex, q|\textbf{|.$tex_esc->($c->[1]).q|}|;
-    push @colspec, $numalign{$c->[0]} ? 'r' : 'l';
-  }
+  $form->{cards_tex} = join("\n", map { $tex_esc->($_->[0]).' & '.$tex_esc->($_->[1]).' \\\\' }
+    ['Revenue', $fmt->($d->{ar_omset})],
+    ['Paid', $fmt->($d->{ar_paid})],
+    ['Progress', $d->{ar_progress}],
+    ['Outstanding AP', $fmt->($d->{outstanding_ap_acc})],
+    ['Balancing', $fmt->($d->{balancing})]);
 
-  my $k = 0;
-  for my $r (@rows) {
-    $k++; $k %= 2;
-    my (@td, @tv);
-    for my $c (@COLS) {
-      next unless $form->{"l_$c->[0]"};
-      my $v = $val{$c->[0]}->($r);
-      my $attr = 'style="border-bottom:1px solid #ddd"';
-      $attr .= ' align=right' if $numalign{$c->[0]};
-      $attr .= ' nowrap' if ($c->[0] eq 'periode' || $c->[0] eq 'saved');
-      push @td, qq|<td $attr>$v</td>|;
+  my @gl_tex;
+  for my $br (@{ $d->{bal_rows} }) {
+    push @gl_tex, join(' & ', map { $tex_esc->($_) } ($br->{label}, $fmt->($br->{awal}), $fmt->($br->{masuk}), $fmt->($br->{keluar}), $fmt->($br->{akhir}))).' \\\\';
+  }
+  push @gl_tex, join(' & ', map { $tex_esc->($_) } ('TOTAL', $fmt->($d->{tot_awal}), $fmt->($d->{tot_masuk}), $fmt->($d->{tot_keluar}), $fmt->($d->{tot_akhir}))).' \\\\';
+  $form->{gl_tex} = join("\n", @gl_tex);
+
+  $form->{proj_tex} = join("\n",
+    $tex_esc->($d->{proj_period_text}).' & Accrual & Cash \\\\',
+    $tex_esc->($d->{proj_cust_label}).' & & \\\\',
+    'Total & '.$fmt->($d->{proj_total_acc}).' & '.$fmt->($d->{proj_total_1010}).' \\\\');
+
+  my @dep_tex;
+  for my $dd (@{ $d->{dep_rows} }) {
+    my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
+    my $nm = ($dd->{dispdate} ? $dd->{dispdate}.' - ' : '').$dd->{name};
+    push @dep_tex, join(' & ', map { $tex_esc->($_) } ($nm, $akun, $fmt->($dd->{deposit}))).' \\\\';
+  }
+  push @dep_tex, '\\multicolumn{2}{r}{Total} & '.$fmt->($d->{dep_total}).' \\\\';
+  $form->{dep_tex} = join("\n", @dep_tex);
+
+  $form->{status_tex} = $tex_esc->("Status: $d->{status_live} ($d->{diff_live})  GL: $d->{book_live}  Fisik: $d->{actual_total}  Oleh: $d->{entered_by}");
+
+  my @per_tex;
+  for my $row (@rows) {
+    my @tv;
+    for my $c (@$pcols) {
+      my $v = '';
+      if    ($c->[0] eq 'periode')   { $v = cf_date($row->{sd}).' - '.cf_date($row->{ed}) }
+      elsif ($c->[0] eq 'revenue')   { $v = $fmt->($row->{revenue}) }
+      elsif ($c->[0] eq 'paid')      { $v = $fmt->($row->{paid}) }
+      elsif ($c->[0] eq 'progress')  { $v = sprintf('%.2f%%', $row->{progress} || 0) }
+      elsif ($c->[0] eq 'ap')        { $v = $fmt->($row->{out_ap}) }
+      elsif ($c->[0] eq 'deposit')   { $v = $fmt->($row->{deposit_total}) }
+      elsif ($c->[0] eq 'acc')       { $v = $fmt->($row->{proj_acc}) }
+      elsif ($c->[0] eq 'cash')      { $v = $fmt->($row->{proj_cash}) }
+      elsif ($c->[0] eq 'balancing') { $v = $fmt->($row->{balancing}) }
+      elsif ($c->[0] eq 'gl')        { $v = $fmt->($row->{gl_total}) }
+      elsif ($c->[0] eq 'oleh')      { $v = ($row->{saved_by} || '').' ('.($row->{auto} ? 'otomatis' : 'manual').')' }
+      elsif ($c->[0] eq 'saved')     { $v = $row->{saved} || '' }
       push @tv, $tex_esc->($v);
     }
-    push @html_rows, qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>|;
-    push @tex_rows, join(' & ', @tv).qq| \\\\\n\\hline|;
+    push @per_tex, join(' & ', @tv).' \\\\ \\hline';
   }
+  $form->{period_tex} = join("\n", @per_tex);
+  $form->{period_headers_tex} = join(' & ', map { '\textbf{'.$tex_esc->($_->[1]).'}' } @$pcols);
+  $form->{period_colspec} = join('', map { $numalign{$_->[0]} ? 'r' : 'l' } @$pcols);
 
-  $form->{headers}     = join('', @headers);
-  $form->{rows}        = join("\n", @html_rows);
-  $form->{headers_tex} = join(' & ', @headers_tex).' \\\\';
-  $form->{rows_tex}    = join("\n", @tex_rows);
-  $form->{colspec}     = join('', @colspec);
-  $form->{ncols}       = scalar(@colspec);
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
 
   # Logo untuk PDF (LaTeX berjalan di folder users/, jadi pakai path absolut).

@@ -504,29 +504,28 @@ sub view {
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
-  # Tutup buku otomatis: setelah periode berakhir, simpan laporan ringkas
-  # sekali per periode (ditandai auto) agar hasil per periode tersimpan.
+  # Laporan periode otomatis: tiap kali halaman dibuka, snapshot periode ini
+  # disimpan/diperbarui (satu baris per periode). Setelah periode berakhir
+  # nilainya stabil karena tidak ada transaksi baru di periode itu.
   {
     my $p_start = sql_date(period_start($r->{rdnum}));
     my $p_end   = sql_date(period_end($r->{rdnum}));
-    my @now = localtime;
-    my $today_sql = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
-    if ($p_end lt $today_sql) {
-      my $pdbh = $form->dbconnect(\%myconfig);
-      my $exists = $pdbh->selectrow_array(qq|SELECT 1 FROM cashflow_period
-          WHERE auto AND period_start = date '$p_start' AND period_end = date '$p_end'|);
-      if (! $exists) {
-        my $prog_num = ($ar_omset > 0) ? ($ar_paid / $ar_omset * 100) : 0;
-        $pdbh->do(qq|INSERT INTO cashflow_period
-          (period_start, period_end, saved_by, auto, revenue, paid, progress,
-           out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
-          VALUES (date '$p_start', date '$p_end', 'system', true,
-                  $ar_omset, $ar_paid, $prog_num,
-                  $outstanding_ar, $outstanding_ap_acc, $customer_deposit_total,
-                  $proj_total_acc, $proj_total_1010, $balancing, $tot_akhir)|);
-      }
-      $pdbh->disconnect;
-    }
+    my $pdbh = $form->dbconnect(\%myconfig);
+    my $prog_num = ($ar_omset > 0) ? ($ar_paid / $ar_omset * 100) : 0;
+    $pdbh->do(qq|INSERT INTO cashflow_period
+      (period_start, period_end, saved_by, auto, revenue, paid, progress,
+       out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
+      VALUES (date '$p_start', date '$p_end', 'system', true,
+              $ar_omset, $ar_paid, $prog_num,
+              $outstanding_ar, $outstanding_ap_acc, $customer_deposit_total,
+              $proj_total_acc, $proj_total_1010, $balancing, $tot_akhir)
+      ON CONFLICT (period_start, period_end) WHERE auto
+      DO UPDATE SET saved_at = now(), revenue = EXCLUDED.revenue, paid = EXCLUDED.paid,
+                    progress = EXCLUDED.progress, out_ar = EXCLUDED.out_ar, out_ap = EXCLUDED.out_ap,
+                    deposit_total = EXCLUDED.deposit_total, proj_acc = EXCLUDED.proj_acc,
+                    proj_cash = EXCLUDED.proj_cash, balancing = EXCLUDED.balancing,
+                    gl_total = EXCLUDED.gl_total|);
+    $pdbh->disconnect;
   }
 
   my $balance_rows_html = join("\n      ", map {
@@ -850,8 +849,8 @@ $base_hidden
 </table>
 <hr size=3 noshade>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
-  <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_laporan $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=left nowrap>$btn_trace $btn_receive $btn_pay $btn_laporan</td>
+  <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 
@@ -1066,6 +1065,7 @@ sub laporan_bulanan {
 </table>
 <p>
 <a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="Kembali"></a>
+<input class=submit type=button value="Print" onClick="window.print()">
 </body>
 </html>
 |;

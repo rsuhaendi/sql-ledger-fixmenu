@@ -740,6 +740,7 @@ sub view {
   my $btn_trace  = qq|<a href="$form->{script}?action=trace&id=$id&path=$p&login=$lg"><input class=submit type=button value="Lacak Selisih"></a>|;
   my $btn_print  = qq|<input class=submit type=button value="Print" onClick="window.print()">|;
   my $btn_hist   = qq|<a href="$form->{script}?action=history&path=$p&login=$lg"><input class=submit type=button value="History"></a>|;
+  my $btn_laporan= qq|<a href="$form->{script}?action=laporan_bulanan&path=$p&login=$lg"><input class=submit type=button value="Laporan Bulanan"></a>|;
   my $btn_prevmonth = qq|<input class=submit type=button value="&lt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_prev_ym'">|;
   my $btn_nextmonth = qq|<input class=submit type=button value="&gt;" onClick="window.location='$form->{script}?action=view&id=$id&path=$p&login=$lg&projmonth=$proj_next_ym'">|;
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
@@ -850,7 +851,7 @@ $base_hidden
 <hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_receive $btn_pay</td>
-  <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
+  <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_laporan $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
 
@@ -962,45 +963,7 @@ sub history {
       </tr>|;
   }
   $sth->finish;
-
-  # Laporan ringkas per periode (tersimpan otomatis setelah periode berakhir).
-  my $sth2 = $dbh->prepare(qq|SELECT to_char(period_start,'YYYYMMDD') AS sd,
-                                   to_char(period_end,'YYYYMMDD') AS ed,
-                                   to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
-                                   saved_by, auto, revenue, paid, progress,
-                                   out_ar, out_ap, deposit_total, proj_acc, proj_cash,
-                                   balancing, gl_total
-                              FROM cashflow_period
-                              ORDER BY period_start DESC, id DESC
-                              LIMIT 60|);
-  $sth2->execute || $form->dberror('SELECT cashflow_period');
-
-  my $prows = '';
-  my $k = 0;
-  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
-  while (my $r = $sth2->fetchrow_hashref) {
-    $k++; $k %= 2;
-    my $auto_label = $r->{auto} ? 'otomatis' : 'manual';
-    $prows .= qq|
-      <tr class=listrow$k>
-        <td nowrap>|.htmlescape(cf_date($r->{sd})).qq| - |.htmlescape(cf_date($r->{ed})).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{revenue}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{paid}).qq|</td>
-        <td align=right>|.sprintf("%.2f%%", $r->{progress} || 0).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{out_ap}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{deposit_total}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{proj_acc}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{proj_cash}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{balancing}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{gl_total}).qq|</td>
-        <td>|.htmlescape($r->{saved_by}).qq| <span style="color:#777">(|.htmlescape($auto_label).qq|)</span></td>
-        <td nowrap>|.htmlescape($r->{saved}).qq|</td>
-      </tr>|;
-  }
-  $sth2->finish;
   $dbh->disconnect;
-
-  $prows = $prows || qq|<tr><td colspan=12>Belum ada laporan periode tersimpan.</td></tr>|;
 
   $rows = $rows || qq|<tr><td colspan=8>Belum ada data rekonsiliasi.</td></tr>|;
 
@@ -1025,10 +988,66 @@ sub history {
   $rows
 </table>
 <p>
+<a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="Kembali"></a>
+</body>
+</html>
+|;
+}
+
+
+
+
+sub laporan_bulanan {
+
+  $form->{title} = 'CashFlow - Laporan Bulanan';
+
+  my $dbh = $form->dbconnect(\%myconfig);
+  my $sth = $dbh->prepare(qq|SELECT to_char(period_start,'YYYYMMDD') AS sd,
+                                   to_char(period_end,'YYYYMMDD') AS ed,
+                                   to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
+                                   saved_by, auto, revenue, paid, progress,
+                                   out_ar, out_ap, deposit_total, proj_acc, proj_cash,
+                                   balancing, gl_total
+                              FROM cashflow_period
+                              ORDER BY period_start DESC, id DESC
+                              LIMIT 60|);
+  $sth->execute || $form->dberror('SELECT cashflow_period');
+
+  my $prows = '';
+  my $k = 0;
+  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
+  while (my $r = $sth->fetchrow_hashref) {
+    $k++; $k %= 2;
+    my $auto_label = $r->{auto} ? 'otomatis' : 'manual';
+    $prows .= qq|
+      <tr class=listrow$k>
+        <td nowrap>|.htmlescape(cf_date($r->{sd})).qq| - |.htmlescape(cf_date($r->{ed})).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{revenue}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{paid}).qq|</td>
+        <td align=right>|.sprintf("%.2f%%", $r->{progress} || 0).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{out_ap}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{deposit_total}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{proj_acc}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{proj_cash}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{balancing}).qq|</td>
+        <td align=right>|.&{$pfmt}($r->{gl_total}).qq|</td>
+        <td>|.htmlescape($r->{saved_by}).qq| <span style="color:#777">(|.htmlescape($auto_label).qq|)</span></td>
+        <td nowrap>|.htmlescape($r->{saved}).qq|</td>
+      </tr>|;
+  }
+  $sth->finish;
+  $dbh->disconnect;
+
+  $prows = $prows || qq|<tr><td colspan=12>Belum ada laporan periode tersimpan.</td></tr>|;
+
+  $form->header;
+  print qq|
+<body>
+<table width=100%>
+  <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
+  <tr height="5"></tr>
+</table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
-  <tr class=listheading>
-    <th class=listheading colspan=12 align=left>Laporan Periode (tutup buku otomatis)</th>
-  </tr>
   <tr class=listheading>
     <th class=listheading align=left>Periode</th>
     <th class=listheading align=right>Revenue</th>
@@ -1051,9 +1070,6 @@ sub history {
 </html>
 |;
 }
-
-
-
 
 sub trace {
 

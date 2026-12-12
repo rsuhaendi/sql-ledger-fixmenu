@@ -1586,8 +1586,13 @@ sub payment_header {
       my $vc_list = $form->{"select$form->{vc}"};
       if ($form->{customername}) {
         my $nf = lc $form->{customername};
-        my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 }
-                   split /\r?\n/, $form->unescape($vc_list);
+        my @all = split /\r?\n/, $form->unescape($vc_list);
+        my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
+        # Pilihan aktif harus tetap ada agar tidak tertukar dengan opsi pertama.
+        if ($form->{$form->{vc}}) {
+          my ($cur) = grep { $_ eq $form->{$form->{vc}} } @all;
+          unshift @keep, $cur if $cur && ! grep { $_ eq $cur } @keep;
+        }
         $vc_list = join("\n", @keep);
       }
       $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($vc_list, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>

@@ -417,8 +417,13 @@ sub form_header {
     # (vc_search=1), supaya pilihan tidak terus terkunci ke hasil lama.
     if ($form->{customername} && $form->{vc_search}) {
       my $nf = lc $form->{customername};
-      my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 }
-                 split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
+      my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
+      my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
+      # Pilihan aktif harus tetap ada agar tidak tertukar dengan opsi pertama.
+      if ($form->{$form->{vc}}) {
+        my ($cur) = grep { $_ eq $form->{$form->{vc}} } @all;
+        unshift @keep, $cur if $cur && ! grep { $_ eq $cur } @keep;
+      }
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
     }
     delete $form->{vc_search};

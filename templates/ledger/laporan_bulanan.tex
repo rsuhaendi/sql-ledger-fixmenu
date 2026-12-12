@@ -1,5 +1,5 @@
-\documentclass[10pt,a4paper,landscape]{article}
-\usepackage[margin=10mm]{geometry}
+\documentclass[10pt,a4paper]{article}
+\usepackage[landscape,margin=10mm]{geometry}
 \usepackage{longtable}
 \usepackage{graphicx}
 \pagestyle{empty}
@@ -7,11 +7,22 @@
 \renewcommand{\arraystretch}{1.15}
 \begin{document}
 
+\parbox{\textwidth}{%
+  \parbox[b]{.42\textwidth}{%
+    <%company%>
+    \\<%address%>
+  }
+  \parbox[b]{.2\textwidth}{
+    \includegraphics[scale=0.3]{../<%templates%>/logo}
+  }\hfill
+  \begin{tabular}[b]{rl@{}}
+  Tel: & <%tel%> \\
+  \end{tabular}
+
+  \rule[1.5em]{\textwidth}{0.5pt}
+}
+
 \begin{center}
-<%if logopath%>
-\includegraphics[height=14mm]{<%logopath%>}\\[2mm]
-<%end logopath%>
-{\Large <%company%>}\\[1mm]
 {\large\bfseries CASHFLOW - LAPORAN BULANAN}\\[1mm]
 {\small <%dateprinted%>}
 \end{center}
@@ -54,7 +65,5 @@ Akun & Awal & Masuk & Keluar & Akhir \\
 
 \vspace{3mm}
 <%status_tex%>
-
-
 
 \end{document}

@@ -1530,7 +1530,7 @@ sub laporan_bulanan_print {
   # Logo untuk PDF (LaTeX berjalan di folder users/, jadi pakai path absolut).
   require Cwd;
   my $logo = "";
-  for my $ext (qw(eps png)) {
+  for my $ext (qw(png eps)) {
     my $f = "templates/$myconfig{templates}/logo.$ext";
     if (-f $f) { $logo = Cwd::getcwd()."/$f"; last; }
   }
@@ -1542,7 +1542,8 @@ sub laporan_bulanan_print {
   $form->{IN} =~ s/pdf$/tex/;
   $form->{fileid} = "laporan_bulanan";
 
-  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+  # Laporan ini memakai pdflatex agar orientasi landscape & logo PNG berlaku.
+  $form->parse_template(\%myconfig, $userspath, 0, 0);
 }
 
 sub trace {

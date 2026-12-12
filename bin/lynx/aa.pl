@@ -528,10 +528,11 @@ sub form_header {
       my $nf = lc $form->{customername};
       my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
       my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
-      # Pilihan aktif harus tetap ada agar tidak tertukar dengan opsi pertama.
-      if ($form->{$form->{vc}}) {
-        my ($cur) = grep { $_ eq $form->{$form->{vc}} } @all;
-        unshift @keep, $cur if $cur && ! grep { $_ eq $cur } @keep;
+      # Jika pilihan aktif tidak cocok dengan filter, kosongkan agar
+      # nama dan data tidak tertukar dengan opsi pertama.
+      if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
+        $form->{$form->{vc}} = "";
+        $form->{"$form->{vc}_id"} = 0;
       }
       $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
     }

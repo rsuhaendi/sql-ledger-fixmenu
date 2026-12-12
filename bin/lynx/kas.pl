@@ -847,7 +847,7 @@ $base_hidden
 </table>
 <hr size=3 noshade>
 <table width=100%><tr>
-  <td align=left nowrap>$btn_trace $btn_receive $btn_pay $btn_laporan</td>
+  <td align=left nowrap>$btn_trace $btn_laporan $btn_receive $btn_pay</td>
   <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
 </tr></table>
 </form>
@@ -994,9 +994,36 @@ sub history {
 
 
 
-sub laporan_bulanan {
+sub laporan_bulanan_cols {
+  return (
+    [ periode   => 'Periode' ],
+    [ revenue   => 'Revenue' ],
+    [ paid      => 'Paid' ],
+    [ progress  => 'Progress' ],
+    [ ap        => 'Outst. AP' ],
+    [ deposit   => 'Deposit' ],
+    [ acc       => 'Accrual' ],
+    [ cash      => 'Cash' ],
+    [ balancing => 'Balancing' ],
+    [ gl        => 'GL Total' ],
+    [ oleh      => 'Oleh' ],
+    [ saved     => 'Disimpan' ],
+  );
+}
 
-  $form->{title} = 'CashFlow - Laporan Bulanan';
+sub laporan_bulanan_init_cols {
+  my @COLS = &laporan_bulanan_cols();
+  if ($form->{cols_submitted}) {
+    for my $c (@COLS) { $form->{"l_$c->[0]"} = $form->{"l_$c->[0]"} ? 1 : 0 }
+  } else {
+    for my $c (@COLS) { $form->{"l_$c->[0]"} = 1 }
+  }
+  return @COLS;
+}
+
+# Ambil data periode dan bentuk baris tabel sesuai kolom terpilih.
+sub laporan_bulanan_data {
+  my @COLS = &laporan_bulanan_cols();
 
   my $dbh = $form->dbconnect(\%myconfig);
   my $sth = $dbh->prepare(qq|SELECT to_char(period_start,'YYYYMMDD') AS sd,
@@ -1010,63 +1037,161 @@ sub laporan_bulanan {
                               LIMIT 60|);
   $sth->execute || $form->dberror('SELECT cashflow_period');
 
+  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
+  my %cell = (
+    periode   => sub { htmlescape(cf_date($_[0]->{sd}).' - '.cf_date($_[0]->{ed})) },
+    revenue   => sub { $pfmt->($_[0]->{revenue}) },
+    paid      => sub { $pfmt->($_[0]->{paid}) },
+    progress  => sub { sprintf('%.2f%%', $_[0]->{progress} || 0) },
+    ap        => sub { $pfmt->($_[0]->{out_ap}) },
+    deposit   => sub { $pfmt->($_[0]->{deposit_total}) },
+    acc       => sub { $pfmt->($_[0]->{proj_acc}) },
+    cash      => sub { $pfmt->($_[0]->{proj_cash}) },
+    balancing => sub { $pfmt->($_[0]->{balancing}) },
+    gl        => sub { $pfmt->($_[0]->{gl_total}) },
+    oleh      => sub { htmlescape($_[0]->{saved_by}).' <span style="color:#777">('.($_[0]->{auto} ? 'otomatis' : 'manual').')</span>' },
+    saved     => sub { htmlescape($_[0]->{saved}) },
+  );
+  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+
   my $prows = '';
   my $k = 0;
-  my $pfmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
   while (my $r = $sth->fetchrow_hashref) {
     $k++; $k %= 2;
-    my $auto_label = $r->{auto} ? 'otomatis' : 'manual';
-    $prows .= qq|
-      <tr class=listrow$k>
-        <td nowrap>|.htmlescape(cf_date($r->{sd})).qq| - |.htmlescape(cf_date($r->{ed})).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{revenue}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{paid}).qq|</td>
-        <td align=right>|.sprintf("%.2f%%", $r->{progress} || 0).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{out_ap}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{deposit_total}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{proj_acc}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{proj_cash}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{balancing}).qq|</td>
-        <td align=right>|.&{$pfmt}($r->{gl_total}).qq|</td>
-        <td>|.htmlescape($r->{saved_by}).qq| <span style="color:#777">(|.htmlescape($auto_label).qq|)</span></td>
-        <td nowrap>|.htmlescape($r->{saved}).qq|</td>
-      </tr>|;
+    my @td;
+    for my $c (@COLS) {
+      next unless $form->{"l_$c->[0]"};
+      my $attr = $numalign{$c->[0]} ? 'align=right'
+               : (($c->[0] eq 'periode' || $c->[0] eq 'saved') ? 'nowrap' : '');
+      push @td, qq|<td $attr>|.$cell{$c->[0]}->($r).qq|</td>|;
+    }
+    $prows .= qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>\n|;
   }
   $sth->finish;
   $dbh->disconnect;
 
-  $prows = $prows || qq|<tr><td colspan=12>Belum ada laporan periode tersimpan.</td></tr>|;
+  my $ncols = scalar(grep { $form->{"l_$_->[0]"} } @COLS);
+  $prows = $prows || qq|<tr><td colspan=$ncols>Belum ada laporan periode tersimpan.</td></tr>|;
+
+  return ($prows, $ncols);
+}
+
+sub laporan_bulanan {
+
+  $form->{title} = 'CashFlow - Laporan Bulanan';
+
+  my @COLS = &laporan_bulanan_init_cols();
+  my ($prows, $ncols) = &laporan_bulanan_data();
+
+  my @cb;
+  for my $c (@COLS) {
+    my $chk = $form->{"l_$c->[0]"} ? 'checked' : '';
+    push @cb, qq|<td nowrap><input name="l_$c->[0]" class=checkbox type=checkbox value=Y $chk> $c->[1]</td>|;
+  }
+  my $cb_rows = '';
+  while (@cb) {
+    my @row;
+    for (1 .. 4) { push @row, shift(@cb) || '<td></td>' }
+    $cb_rows .= qq|<tr>|.join('', @row).qq|</tr>|;
+  }
+
+  my $p_url  = $form->escape($form->{path}, 1);
+  my $lg_url = $form->escape($form->{login}, 1);
+
+  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+
+  my $print_params = 'cols_submitted=1';
+  for my $c (@COLS) {
+    $print_params .= "&l_$c->[0]=1" if $form->{"l_$c->[0]"};
+  }
 
   $form->header;
   print qq|
 <body>
+<form method=post name="main" action="$form->{script}">
+<input type=hidden name=action value="laporan_bulanan">
+<input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
+<input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
+<input type=hidden name=cols_submitted value="1">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
 </table>
 <table width=100% border=0 cellpadding=2 style="table-layout:auto">
   <tr class=listheading>
-    <th class=listheading align=left>Periode</th>
-    <th class=listheading align=right>Revenue</th>
-    <th class=listheading align=right>Paid</th>
-    <th class=listheading align=right>Progress</th>
-    <th class=listheading align=right>Outst. AP</th>
-    <th class=listheading align=right>Deposit</th>
-    <th class=listheading align=right>Accrual</th>
-    <th class=listheading align=right>Cash</th>
-    <th class=listheading align=right>Balancing</th>
-    <th class=listheading align=right>GL Total</th>
-    <th class=listheading align=left>Oleh</th>
-    <th class=listheading align=left>Disimpan</th>
+    <th class=listheading colspan=$ncols align=left>Laporan Periode (tutup buku otomatis)</th>
+  </tr>
+  <tr class=listheading>
+|;
+  for my $c (@COLS) {
+    next unless $form->{"l_$c->[0]"};
+    my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
+    print qq|<th class=listheading $attr>$c->[1]</th>\n|;
+  }
+  print qq|
   </tr>
   $prows
 </table>
 <p>
-<a href="$form->{script}?action=view&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type="button" value="Kembali"></a>
-<input class=submit type=button value="Print" onClick="window.print()">
+<table border=0 cellpadding=2>
+  <tr><th align=right valign=top>|.$locale->text('Include in Report').qq|</th>
+      <td><table>$cb_rows</table></td></tr>
+</table>
+<p>
+<input class=submit type=submit value="Tampilkan">
+<a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params" target=_blank><input class=submit type=button value="Print (HTML)"></a>
+<a href="$form->{script}?action=laporan_bulanan_print&path=$p_url&login=$lg_url&$print_params&autoprint=1" target=_blank><input class=submit type=button value="Print (PDF)"></a>
+<a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
+</form>
 </body>
 </html>
 |;
+}
+
+sub laporan_bulanan_print {
+
+  my @COLS = &laporan_bulanan_init_cols();
+  my ($prows, $ncols) = &laporan_bulanan_data();
+
+  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+
+  my $company = $myconfig{name} || '';
+  my $today   = $form->current_date(\%myconfig);
+
+  $form->header;
+  print qq|
+<body>
+<style type="text/css">
+\@media print { .noprint { display: none } }
+</style>
+<div align=center>
+  <h2>|.htmlescape($company).qq|</h2>
+  <h3>CashFlow - Laporan Bulanan</h3>
+  <p>Dicetak: |.htmlescape($today).qq|</p>
+</div>
+<table width=100% border=1 cellpadding=2 cellspacing=0 style="border-collapse:collapse">
+  <tr>
+|;
+  for my $c (@COLS) {
+    next unless $form->{"l_$c->[0]"};
+    my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
+    print qq|<th $attr style="background:#eee">$c->[1]</th>\n|;
+  }
+  print qq|
+  </tr>
+  $prows
+</table>
+<p class=noprint align=center>
+<input class=submit type=button value="Print" onClick="window.print()">
+<input class=submit type=button value="Tutup" onClick="window.close()">
+</p>
+</body>
+</html>
+|;
+
+  if ($form->{autoprint}) {
+    print qq|<script type="text/javascript">window.print()</script>|;
+  }
 }
 
 sub trace {

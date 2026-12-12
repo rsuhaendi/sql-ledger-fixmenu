@@ -415,7 +415,7 @@ sub form_header {
   if ($form->{"select$form->{vc}"}) {
     # Saring pilihan customer hanya tepat setelah kotak pencarian dipakai
     # (vc_search=1), supaya pilihan tidak terus terkunci ke hasil lama.
-    if ($form->{customername} && $form->{vc_search}) {
+    if ($form->{customername}) {
       my $nf = lc $form->{customername};
       my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
       my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;

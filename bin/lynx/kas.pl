@@ -1467,12 +1467,24 @@ sub laporan_bulanan_print {
   # ===== Bagian LaTeX =====
   my $tex_esc = sub { my $s = shift; $s = '' unless defined $s; $s =~ s/([&%\$#_{}])/\\$1/g; $s };
 
-  $form->{cards_tex} = join("\n", map { $tex_esc->($_->[0]).' & '.$tex_esc->($_->[1]).' \\\\' }
+  # Ringkasan card: 3 pasang label/nilai per baris.
+  my @card_pairs = (
     ['Revenue', $fmt->($d->{ar_omset})],
     ['Paid', $fmt->($d->{ar_paid})],
     ['Progress', $d->{ar_progress}],
     ['Outstanding AP', $fmt->($d->{outstanding_ap_acc})],
-    ['Balancing', $fmt->($d->{balancing})]);
+    ['Balancing', $fmt->($d->{balancing})],
+  );
+  my @card_lines;
+  while (@card_pairs) {
+    my @row;
+    for (1 .. 3) {
+      my $pr = shift @card_pairs;
+      push @row, $pr ? ('\textbf{'.$tex_esc->($pr->[0]).'}', $tex_esc->($pr->[1])) : ('', '');
+    }
+    push @card_lines, join(' & ', @row).' \\\\';
+  }
+  $form->{cards_tex} = join("\n", @card_lines);
 
   my @gl_tex;
   for my $br (@{ $d->{bal_rows} }) {

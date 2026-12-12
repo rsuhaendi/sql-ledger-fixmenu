@@ -1,38 +1,24 @@
-<body bgcolor=ffffff>
+<body>
 
 <table width=100%>
+  <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
+  <tr height="5"></tr>
+</table>
 
+<table width=100%>
   <%include letterhead.html%>
+</table>
 
-  <tr>
-    <td width=10>&nbsp;</td>
-    <th colspan=3>
-      <h4>L A P O R A N &nbsp; B U L A N A N &nbsp; - &nbsp; C A S H F L O W</h4>
-    </th>
+<br>
+
+<table width=100% border=0 cellpadding=2 style="table-layout:auto">
+  <tr class=listheading>
+    <th class=listheading colspan=<%ncols%> align=left>Laporan Periode (tutup buku otomatis)</th>
   </tr>
-
-  <tr>
-    <td>&nbsp;</td>
-
-    <td colspan=3>
-      <table width=100% cellspacing=0 cellpadding=0>
-        <tr>
-          <td><%login%></td>
-          <td align=right><%dateprinted%></td>
-        </tr>
-      </table>
-
-      <br>
-
-      <table width=100% border=0 cellpadding=2 style="border-collapse:collapse">
-        <tr bgcolor=000000>
-          <%headers%>
-        </tr>
-        <%rows%>
-      </table>
-    </td>
+  <tr class=listheading>
+    <%headers%>
   </tr>
-
+  <%rows%>
 </table>
 
 </body>

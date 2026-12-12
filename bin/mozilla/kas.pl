@@ -1216,7 +1216,7 @@ sub laporan_bulanan_print {
   for my $c (@COLS) {
     next unless $form->{"l_$c->[0]"};
     my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
-    push @headers, qq|<th $attr><font color=ffffff>$c->[1]</th>|;
+    push @headers, qq|<th class=listheading $attr>$c->[1]</th>|;
     push @headers_tex, q|\textbf{|.$tex_esc->($c->[1]).q|}|;
     push @colspec, $numalign{$c->[0]} ? 'r' : 'l';
   }
@@ -1234,7 +1234,7 @@ sub laporan_bulanan_print {
       push @td, qq|<td $attr>$v</td>|;
       push @tv, $tex_esc->($v);
     }
-    push @html_rows, qq|      <tr>|.join('', @td).qq|</tr>|;
+    push @html_rows, qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>|;
     push @tex_rows, join(' & ', @tv).qq| \\\\\n\\hline|;
   }
 
@@ -1243,6 +1243,7 @@ sub laporan_bulanan_print {
   $form->{headers_tex} = join(' & ', @headers_tex).' \\\\';
   $form->{rows_tex}    = join("\n", @tex_rows);
   $form->{colspec}     = join('', @colspec);
+  $form->{ncols}       = scalar(@colspec);
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
 
   # Logo untuk PDF (LaTeX berjalan di folder users/, jadi pakai path absolut).

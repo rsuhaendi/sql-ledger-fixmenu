@@ -1148,6 +1148,7 @@ function CollectPeriodIds() {
 <hr size=3 noshade>
 <p>
 <select name=format><option value="html">HTML</option><option value="pdf">PDF</option></select>
+<select name=media><option value="screen">Screen</option><option value="printer">Printer</option></select>
 <input class=submit type=submit value="Print">
 <a href="$form->{script}?action=view&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a>
 </form>
@@ -1164,7 +1165,10 @@ sub laporan_bulanan_print {
 
   # Format: html (layar) atau pdf (LaTeX) - sama seperti print invoice.
   $form->{format} = (($form->{format} || '') =~ /(pdf|ps)/) ? 'pdf' : 'html';
-  $form->{media} = 'screen';
+  $form->{media} = $form->{media} || 'screen';
+  $form->{media} = 'screen' if $form->{format} eq 'html';
+  # Media printer: kirim PDF ke printer (pipe lpr).
+  $form->{OUT} = '| lpr' if $form->{media} ne 'screen';
 
   my $dbh = $form->dbconnect(\%myconfig);
 
@@ -1211,7 +1215,7 @@ sub laporan_bulanan_print {
     next unless $form->{"l_$c->[0]"};
     my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
     push @headers, qq|<th $attr><font color=ffffff>$c->[1]</th>|;
-    push @headers_tex, $tex_esc->($c->[1]);
+    push @headers_tex, q|\textbf{|.$tex_esc->($c->[1]).q|}|;
     push @colspec, $numalign{$c->[0]} ? 'r' : 'l';
   }
 
@@ -1222,12 +1226,13 @@ sub laporan_bulanan_print {
     for my $c (@COLS) {
       next unless $form->{"l_$c->[0]"};
       my $v = $val{$c->[0]}->($r);
-      my $attr = $numalign{$c->[0]} ? 'align=right'
-               : (($c->[0] eq 'periode' || $c->[0] eq 'saved') ? 'nowrap' : '');
+      my $attr = 'style="border-bottom:1px solid #ddd"';
+      $attr .= ' align=right' if $numalign{$c->[0]};
+      $attr .= ' nowrap' if ($c->[0] eq 'periode' || $c->[0] eq 'saved');
       push @td, qq|<td $attr>$v</td>|;
       push @tv, $tex_esc->($v);
     }
-    push @html_rows, qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>|;
+    push @html_rows, qq|      <tr>|.join('', @td).qq|</tr>|;
     push @tex_rows, join(' & ', @tv).qq| \\\\\n\\hline|;
   }
 

@@ -845,7 +845,6 @@ $base_hidden
   </td>
 </tr>
 </table>
-<hr size=3 noshade>
 <table width=100%><tr>
   <td align=left nowrap>$btn_trace $btn_laporan $btn_receive $btn_pay</td>
   <td align=right nowrap>$btn_prevmonth $btn_nextmonth $btn_hist $btn_print <input id=editBtn class=submit type=button value="Edit" onClick="bukaEdit()"><input id=saveBtn class=submit type=submit value="Simpan" style="display:none"></td>
@@ -1023,6 +1022,7 @@ sub laporan_bulanan_init_cols {
 
 # Ambil data periode dan bentuk baris tabel sesuai kolom terpilih.
 sub laporan_bulanan_data {
+  my ($plain) = @_;
   my @COLS = &laporan_bulanan_cols();
 
   my $dbh = $form->dbconnect(\%myconfig);
@@ -1065,7 +1065,8 @@ sub laporan_bulanan_data {
                : (($c->[0] eq 'periode' || $c->[0] eq 'saved') ? 'nowrap' : '');
       push @td, qq|<td $attr>|.$cell{$c->[0]}->($r).qq|</td>|;
     }
-    $prows .= qq|      <tr class=listrow$k>|.join('', @td).qq|</tr>\n|;
+    my $tr_attr = $plain ? '' : qq| class=listrow$k|;
+    $prows .= qq|      <tr$tr_attr>|.join('', @td).qq|</tr>\n|;
   }
   $sth->finish;
   $dbh->disconnect;
@@ -1088,12 +1089,7 @@ sub laporan_bulanan {
     my $chk = $form->{"l_$c->[0]"} ? 'checked' : '';
     push @cb, qq|<td nowrap><input name="l_$c->[0]" class=checkbox type=checkbox value=Y $chk> $c->[1]</td>|;
   }
-  my $cb_rows = '';
-  while (@cb) {
-    my @row;
-    for (1 .. 4) { push @row, shift(@cb) || '<td></td>' }
-    $cb_rows .= qq|<tr>|.join('', @row).qq|</tr>|;
-  }
+  my $cb_rows = qq|<tr>|.join('', @cb).qq|</tr>|;
 
   my $p_url  = $form->escape($form->{path}, 1);
   my $lg_url = $form->escape($form->{login}, 1);
@@ -1151,40 +1147,40 @@ sub laporan_bulanan {
 sub laporan_bulanan_print {
 
   my @COLS = &laporan_bulanan_init_cols();
-  my ($prows, $ncols) = &laporan_bulanan_data();
+  my ($prows, $ncols) = &laporan_bulanan_data(1);
 
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
-
   my $company = $myconfig{name} || '';
   my $today   = $form->current_date(\%myconfig);
 
   $form->header;
   print qq|
-<body>
+<body bgcolor=ffffff>
 <style type="text/css">
 \@media print { .noprint { display: none } }
 </style>
 <div align=center>
   <h2>|.htmlescape($company).qq|</h2>
-  <h3>CashFlow - Laporan Bulanan</h3>
-  <p>Dicetak: |.htmlescape($today).qq|</p>
+  <h3>LAPORAN BULANAN - CASHFLOW</h3>
+  <p>Dicetak |.htmlescape($today).qq| oleh |.htmlescape($form->{login}).qq|</p>
 </div>
-<table width=100% border=1 cellpadding=2 cellspacing=0 style="border-collapse:collapse">
-  <tr>
+<table width=100% border=0 cellpadding=2 style="border-collapse:collapse">
+  <tr bgcolor=000000>
 |;
   for my $c (@COLS) {
     next unless $form->{"l_$c->[0]"};
     my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
-    print qq|<th $attr style="background:#eee">$c->[1]</th>\n|;
+    print qq|<th $attr><font color=ffffff>$c->[1]</th>\n|;
   }
   print qq|
   </tr>
   $prows
 </table>
-<p class=noprint align=center>
+<p>
+<div align=center class=noprint>
 <input class=submit type=button value="Print" onClick="window.print()">
 <input class=submit type=button value="Tutup" onClick="window.close()">
-</p>
+</div>
 </body>
 </html>
 |;

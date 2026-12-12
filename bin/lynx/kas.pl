@@ -1315,6 +1315,7 @@ sub cashflow_print_data {
   $d{ar_paid} = $ar_paid;
   $d{ar_progress} = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   $d{outstanding_ar} = $outstanding_ar;
+  $d{commission_outstanding} = $commission_outstanding;
   $d{outstanding_ap_acc} = $outstanding_ap + $proj_total_acc;
   $d{balancing} = $tx - $d{outstanding_ap_acc};
 
@@ -1419,6 +1420,12 @@ sub laporan_bulanan_print {
   $dep_html .= qq|<tr><td colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
 </table>|;
   $form->{dep_table} = $dep_html;
+
+  $form->{komisi_table} = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
+  <tr><td align=left style="border-bottom:1px solid #eee">&nbsp;</td><td align=right style="border-bottom:1px solid #eee"><b>|.$fmt->($d->{commission_outstanding}).qq|</b></td></tr>
+</table>|;
+  $form->{komisi_tex} = 'Komisi Marketing & '.$fmt->($d->{commission_outstanding}).' \\';
 
   $form->{status_table} = qq|<table width=100% border=0 cellpadding=3 style="margin-bottom:10px">
   <tr><th align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1015 Kas Rupiah</th></tr>

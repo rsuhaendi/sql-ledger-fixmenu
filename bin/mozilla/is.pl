@@ -411,36 +411,29 @@ sub form_header {
 |;
 
   if ($form->{"select$form->{vc}"}) {
-    # Saring pilihan customer hanya tepat setelah kotak pencarian dipakai
-    # (vc_search=1), supaya pilihan tidak terus terkunci ke hasil lama.
+    # Kotak Search hanya menyaring daftar pilihan. Pilihan yang aktif
+    # tidak diubah diam-diam, supaya nama di dropdown, nomor customer,
+    # alamat dan limit kredit selalu berasal dari customer yang sama.
+    my $vc_list = $form->{"select$form->{vc}"};
     if ($form->{customername}) {
       my $nf = lc $form->{customername};
-      my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
+      my @all = split /\r?\n/, $form->unescape($vc_list);
       my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
-      # Jika pilihan aktif tidak cocok dengan filter, kosongkan agar
-      # nama dan data tidak tertukar dengan opsi pertama.
+      # Pilihan aktif tetap ditampilkan walaupun tidak cocok dengan filter,
+      # agar nama dan data yang dimuat tidak tertukar.
       if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
-        $form->{$form->{vc}} = "";
-        $form->{"$form->{vc}_id"} = 0;
-        # Jangan tinggalkan data pilihan sebelumnya (alamat, limit).
-        for (qw(address1 address2 city state zipcode country)) { $form->{$_} = "" }
-        $form->{creditlimit} = 0;
-        $form->{creditremaining} = 0;
-      }
-      # Jika tidak ada pilihan yang cocok, pilih opsi pertama agar nama
-      # di dropdown selalu sama dengan data yang ditampilkan.
-      if (! $form->{$form->{vc}} && @keep) {
-        $form->{$form->{vc}} = $keep[0];
-        ($form->{"$form->{vc}_id"}) = $keep[0] =~ /--(\d+)$/;
-        AA->get_name(\%myconfig, \%$form);
+        unshift @keep, $form->{$form->{vc}};
       }
       # Tautan "?" selalu ada dan mengikuti pilihan terakhir.
       $vcref =~ s/id=\d+/id=$form->{"$form->{vc}_id"}/;
-      $form->{"select$form->{vc}"} = $form->escape(join("\n", @keep), 1);
+      # Hidden field tetap berisi daftar lengkap; yang disaring hanya
+      # tampilan dropdown, sehingga pencarian berikutnya dimulai lagi
+      # dari daftar penuh.
+      $vc_list = $form->escape(join("\n", @keep), 1);
     }
     delete $form->{vc_search};
     $vc .= qq|
-                <td nowrap><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($form->{"select$form->{vc}"}, $form->{$form->{vc}}, 1).qq|</select>
+                <td nowrap><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($vc_list, $form->{$form->{vc}}, 1).qq|</select>
 		$vcref
 		</td>
 	      </tr>
@@ -1219,6 +1212,22 @@ sub update {
 
   if ($newname = &check_name(customer)) {
     &rebuild_vc(customer, AR, $form->{transdate});
+  }
+
+  # Enter di kotak Search: pilih hasil yang cocok supaya dropdown
+  # benar-benar hanya berisi customer sesuai kata kunci, bukan pilihan
+  # lama di posisi paling atas.
+  if ($form->{vc_search} && $form->{customername} && $form->{"select$form->{vc}"}) {
+    my $nf = lc $form->{customername};
+    my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
+    my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
+    if (@keep && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
+      my ($pick) = grep { lc((split /--/, $_)[0]) eq $nf } @keep;
+      $form->{$form->{vc}} = $pick || $keep[0];
+      &check_name(customer);
+      &rebuild_vc(customer, AR, $form->{transdate});
+      $newname = 1;
+    }
   }
   if ($form->{oldterms} != $form->{terms}) {
     $form->{duedate} = $form->add_date(\%myconfig, $form->{transdate}, $form->{terms}, 'days');

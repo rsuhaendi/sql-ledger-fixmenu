@@ -186,10 +186,9 @@ sub payment {
 
   $form->{"select$form->{vc}"} = "";
   if (@{ $form->{"all_$form->{vc}"} }) {
-    # Saring pilihan customer/vendor sesuai isian search nama.
-    my $name_filter = $form->{customername} ? lc $form->{customername} : '';
+    # Daftar lengkap disimpan; penyaringan berdasarkan isian Search
+    # dilakukan saat menampilkan dropdown (payment_header).
     for (@{ $form->{"all_$form->{vc}"} }) {
-      next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
     }
   }
@@ -1176,6 +1175,20 @@ sub update_payment {
     }
   }
 
+  # Enter di kotak Search: pilih hasil yang cocok supaya dropdown
+  # benar-benar hanya berisi customer sesuai kata kunci.
+  if ($form->{vc_search} && $form->{customername} && $form->{"select$form->{vc}"}) {
+    my $nf = lc $form->{customername};
+    my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
+    my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
+    if (@keep && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
+      my ($pick) = grep { lc((split /--/, $_)[0]) eq $nf } @keep;
+      $form->{$form->{vc}} = $pick || $keep[0];
+      ($form->{"$form->{vc}_id"}) = $form->{$form->{vc}} =~ /--(\d+)$/;
+      $new_name_selected = 1;
+    }
+  }
+
   if ($new_name_selected) {
     for ("$form->{ARAP}", "$form->{ARAP}_paid", "department", "business", "paymentmethod") {
       $form->{$_} = $form->{"old$_"};
@@ -1536,7 +1549,7 @@ sub payment_header {
   $vcsearch = qq|
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Search').qq|</th>
-		<td colspan=3><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|"></td>
+		<td colspan=3><input type=hidden name=vc_search value=0><input name=customername size=30 value="|.$form->quote($form->{customername}).qq|" onChange="document.main.vc_search.value=1;document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.vc_search.value=1;document.main.submit();}"></td>
 	      </tr>
 |;
 
@@ -1588,11 +1601,10 @@ sub payment_header {
         my $nf = lc $form->{customername};
         my @all = split /\r?\n/, $form->unescape($vc_list);
         my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
-        # Jika pilihan aktif tidak cocok dengan filter, kosongkan agar
-        # nama dan data tidak tertukar dengan opsi pertama.
+        # Pilihan aktif tetap ditampilkan walaupun tidak cocok dengan filter,
+        # agar nama dan data yang dimuat tidak tertukar.
         if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
-          $form->{$form->{vc}} = "";
-          $form->{"$form->{vc}_id"} = 0;
+          unshift @keep, $form->{$form->{vc}};
         }
         $vc_list = join("\n", @keep);
       }
@@ -1610,6 +1622,9 @@ sub payment_header {
   |;
     }
   }
+
+  # Flag pencarian hanya berlaku untuk satu submit.
+  delete $form->{vc_search};
 
 
 # $locale->text('AR')

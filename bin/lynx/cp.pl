@@ -186,10 +186,9 @@ sub payment {
 
   $form->{"select$form->{vc}"} = "";
   if (@{ $form->{"all_$form->{vc}"} }) {
-    # Saring pilihan customer/vendor sesuai isian search nama.
-    my $name_filter = $form->{customername} ? lc $form->{customername} : '';
+    # Daftar lengkap disimpan; penyaringan berdasarkan isian Search
+    # dilakukan saat menampilkan dropdown (payment_header).
     for (@{ $form->{"all_$form->{vc}"} }) {
-      next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
     }
   }
@@ -1579,11 +1578,10 @@ sub payment_header {
         my $nf = lc $form->{customername};
         my @all = split /\r?\n/, $form->unescape($vc_list);
         my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
-        # Jika pilihan aktif tidak cocok dengan filter, kosongkan agar
-        # nama dan data tidak tertukar dengan opsi pertama.
+        # Pilihan aktif tetap ditampilkan walaupun tidak cocok dengan filter,
+        # agar nama dan data yang dimuat tidak tertukar.
         if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
-          $form->{$form->{vc}} = "";
-          $form->{"$form->{vc}_id"} = 0;
+          unshift @keep, $form->{$form->{vc}};
         }
         $vc_list = join("\n", @keep);
       }

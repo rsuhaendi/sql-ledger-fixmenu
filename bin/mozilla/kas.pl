@@ -211,7 +211,8 @@ sub ar_billed {
        AND (s.billing_resume IS NULL OR s.cycle >= s.billing_resume)
        AND NOT EXISTS (SELECT 1 FROM ar a
                         WHERE a.customer_id = s.customer_id
-                          AND a.billing_cycle = s.cycle))|) || 0;
+                          AND a.billing_cycle = s.cycle)|) || 0;
+
 
   return $billed + $predicted;
 }

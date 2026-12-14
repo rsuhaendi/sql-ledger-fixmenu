@@ -34,6 +34,16 @@
 
 \small
 
+\vspace{3mm}
+\textbf{Laporan Periode}\\
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{<%period_colspec%>}
+<%period_headers_tex%> \\ \hline
+<%period_tex%>
+\end{tabular}%
+}
+
+\vspace{3mm}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrlrl@{\hspace{4mm}}}
 <%cards_tex%>
 \end{tabular*}
@@ -71,14 +81,13 @@ Akun & Awal & Masuk & Keluar & Akhir \\
 <%dep_tex%>
 \end{tabular*}
 
-\vspace{3mm}
-\textbf{Laporan Periode}\\
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{<%period_colspec%>}
-<%period_headers_tex%> \\ \hline
-<%period_tex%>
-\end{tabular}%
-}
+<%newcust_tex%>
+
+<%resume_tex%>
+
+<%suspend_tex%>
+
+<%omset_tex%>
 
 \vspace{3mm}
 

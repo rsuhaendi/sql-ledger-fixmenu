@@ -11,6 +11,14 @@
 
 <br>
 
+<%if period_rows%>
+<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=<%period_ncols%> align=left style="padding:4px 2px;border-bottom:1px solid #999">Laporan Periode</th></tr>
+  <tr><%period_headers%></tr>
+  <%period_rows%>
+</table>
+<%end period_rows%>
+
 <%cards%>
 
 <p align=right style="margin:2px 0">All prices in <b><%currency_note%></b></p>
@@ -25,13 +33,13 @@
 
 <%dep_table%>
 
-<%if period_rows%>
-<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
-  <tr><th colspan=<%period_ncols%> align=left style="padding:4px 2px;border-bottom:1px solid #999">Laporan Periode</th></tr>
-  <tr><%period_headers%></tr>
-  <%period_rows%>
-</table>
-<%end period_rows%>
+<%newcust_table%>
+
+<%resume_table%>
+
+<%suspend_table%>
+
+<%omset_summary%>
 
 
 

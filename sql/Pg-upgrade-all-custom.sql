@@ -328,3 +328,9 @@ CREATE TABLE IF NOT EXISTS cashflow_period (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS cashflow_period_auto_key ON cashflow_period (period_start, period_end) WHERE auto;
 CREATE INDEX IF NOT EXISTS cashflow_period_period_idx ON cashflow_period (period_start DESC);
+
+-- ---------------------------------------------------------------------------
+-- Customer: catat admin (login) yang membuat customer, untuk laporan
+-- pelanggan baru di Laporan Bulanan. Data lama akan kosong.
+-- ---------------------------------------------------------------------------
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS created_by text;

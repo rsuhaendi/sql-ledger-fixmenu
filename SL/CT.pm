@@ -481,6 +481,13 @@ sub save {
                 WHERE name = '$uid'|;
     ($form->{id}) = $dbh->selectrow_array($query);
 
+    # Catat admin (login) yang membuat customer untuk laporan pelanggan baru.
+    if ($form->{db} eq 'customer' && $form->{login}) {
+      $query = qq|UPDATE customer SET created_by = |
+               .$dbh->quote($form->{login}).qq| WHERE id = $form->{id}|;
+      $dbh->do($query) || $form->dberror($query);
+    }
+
     delete $form->{addressid};
 
   }

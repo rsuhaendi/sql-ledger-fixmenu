@@ -1069,6 +1069,9 @@ sub laporan_bulanan_cols {
     [ revenue   => 'Revenue' ],
     [ paid      => 'Paid' ],
     [ progress  => 'Progress' ],
+    [ newcust   => 'Pelanggan Baru' ],
+    [ suspend   => 'Suspend' ],
+    [ resume    => 'Aktif Kembali' ],
     [ ap        => 'Outst. AP' ],
     [ deposit   => 'Deposit' ],
     [ acc       => 'Accrual' ],
@@ -1088,6 +1091,53 @@ sub laporan_bulanan_init_cols {
     for my $c (@COLS) { $form->{"l_$c->[0]"} = 1 }
   }
   return @COLS;
+}
+
+# Jumlah pelanggan baru (tanggal registrasi) dan pelanggan yang
+# di-suspend dalam periode laporan.
+sub period_customer_counts {
+  my ($dbh, $row) = @_;
+  my $sd = sql_date($row->{sd});
+  my $ed = sql_date($row->{ed});
+  $row->{newcust} = $dbh->selectrow_array(qq|
+    SELECT COUNT(*) FROM customer
+     WHERE registrationdate >= date '$sd'
+       AND registrationdate <= date '$ed'|) || 0;
+  # Suspend = statusnya masih Suspend di akhir periode, walaupun pernah
+  # di-suspend pada periode ini (yang sudah aktif kembali tidak dihitung).
+  $row->{suspend} = $dbh->selectrow_array(qq|
+    SELECT COUNT(*) FROM (
+      SELECT DISTINCT ON (h.customer_id) h.customer_id, h.status
+        FROM customer_isp_status_history h
+       WHERE h.changed_at::date <= date '$ed'
+       ORDER BY h.customer_id, h.changed_at DESC, h.id DESC
+    ) l
+     WHERE l.status = 'Suspend'
+       AND EXISTS (SELECT 1 FROM customer_isp_status_history h2
+                    WHERE h2.customer_id = l.customer_id
+                      AND h2.status = 'Suspend'
+                      AND h2.changed_at::date >= date '$sd'
+                      AND h2.changed_at::date <= date '$ed')|) || 0;
+  # Aktif kembali = event Aktif yang sebelumnya berstatus Suspend, dan
+  # statusnya masih Aktif di akhir periode (yang di-suspend lagi tidak dihitung).
+  $row->{resume} = $dbh->selectrow_array(qq|
+    WITH ev AS (
+      SELECT customer_id, status, changed_at,
+             lag(status) OVER (PARTITION BY customer_id ORDER BY changed_at, id) AS prev_status
+        FROM customer_isp_status_history
+    ), last AS (
+      SELECT DISTINCT ON (customer_id) customer_id, status
+        FROM customer_isp_status_history
+       WHERE changed_at::date <= date '$ed'
+       ORDER BY customer_id, changed_at DESC, id DESC
+    )
+    SELECT COUNT(DISTINCT ev.customer_id) FROM ev
+      JOIN last l ON (l.customer_id = ev.customer_id)
+     WHERE ev.status = 'Aktif' AND ev.prev_status = 'Suspend'
+       AND ev.changed_at::date >= date '$sd'
+       AND ev.changed_at::date <= date '$ed'
+       AND l.status = 'Aktif'|) || 0;
+  return $row;
 }
 
 # Ambil data periode dan bentuk baris tabel sesuai kolom terpilih.
@@ -1121,6 +1171,9 @@ sub laporan_bulanan_data {
     revenue   => sub { $pfmt->($_[0]->{revenue}) },
     paid      => sub { $pfmt->($_[0]->{paid}) },
     progress  => sub { sprintf('%.2f%%', $_[0]->{progress} || 0) },
+    newcust   => sub { $_[0]->{newcust} },
+    suspend   => sub { $_[0]->{suspend} },
+    resume    => sub { $_[0]->{resume} },
     ap        => sub { $pfmt->($_[0]->{out_ap}) },
     deposit   => sub { $pfmt->($_[0]->{deposit_total}) },
     acc       => sub { $pfmt->($_[0]->{proj_acc}) },
@@ -1130,11 +1183,12 @@ sub laporan_bulanan_data {
     oleh      => sub { htmlescape($_[0]->{saved_by}).' <span style="color:#777">('.($_[0]->{auto} ? 'otomatis' : 'manual').')</span>' },
     saved     => sub { htmlescape($_[0]->{saved}) },
   );
-  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+  my %numalign = map { $_ => 1 } qw(revenue paid progress newcust suspend resume ap deposit acc cash balancing gl);
 
   my $prows = '';
   my $k = 0;
   while (my $r = $sth->fetchrow_hashref) {
+    period_customer_counts($dbh, $r);
     $k++; $k %= 2;
     my @td;
     push @td, qq|<td align=center><input name="chk_$r->{id}" type=checkbox class=checkbox></td><td align=center><input name="sum_$r->{id}" type=checkbox class=checkbox></td>| unless $plain;
@@ -1594,6 +1648,7 @@ sub laporan_bulanan_print {
   my @fetched;
   while (my $row = $sth->fetchrow_hashref) { push @fetched, $row }
   $sth->finish;
+  for my $row (@fetched) { period_customer_counts($dbh, $row) }
   my %is_detail = map { $_ => 1 } @ids;
   my %is_sum    = map { $_ => 1 } @sids;
   my @rows     = grep { $is_detail{$_->{id}} } @fetched;
@@ -1602,7 +1657,7 @@ sub laporan_bulanan_print {
 
   my @now = localtime;
   my $today_num = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
-  my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+  my %numalign = map { $_ => 1 } qw(revenue paid progress newcust suspend resume ap deposit acc cash balancing gl);
   my @pdf_files;
   my $seq = 0;
   my $fmt;
@@ -1631,6 +1686,119 @@ sub laporan_bulanan_print {
     my $d = &cashflow_print_data($dbh, $rdnum, $r);
 
     $fmt = $d->{fmt};
+
+    # Detail pelanggan baru periode ini (untuk koreksi input admin).
+    my @newcust = ();
+    {
+      my $sd = sql_date($sel->{sd});
+      my $ed = sql_date($sel->{ed});
+      my $nsth = $dbh->prepare(qq|
+        SELECT c.name, ct.firstname, c.site,
+               e.name AS salesperson,
+               c.registration_fee, c.registrationdate, c.bandwidth, c.monthly_fee,
+               c.created_by,
+               ad.address
+          FROM customer c
+          LEFT JOIN LATERAL (
+            SELECT concat_ws(', ', NULLIF(address1, ''), NULLIF(address2, ''),
+                                   NULLIF(city, '')) AS address
+              FROM address WHERE trans_id = c.id ORDER BY id LIMIT 1) ad ON true
+          LEFT JOIN LATERAL (
+            SELECT firstname FROM contact WHERE trans_id = c.id ORDER BY id LIMIT 1) ct ON true
+          LEFT JOIN employee e ON (e.id = c.employee_id)
+         WHERE c.registrationdate >= date '$sd'
+           AND c.registrationdate <= date '$ed'
+         ORDER BY c.registrationdate, c.name|);
+      $nsth->execute || $form->dberror('SELECT new customers');
+      while (my $nr = $nsth->fetchrow_hashref) { push @newcust, $nr }
+      $nsth->finish;
+    }
+
+    # Detail pelanggan yang di-suspend periode ini (event terakhir per
+    # pelanggan, sama dengan hitungan kolom Suspend).
+    my @suspcust = ();
+    {
+      my $sd = sql_date($sel->{sd});
+      my $ed = sql_date($sel->{ed});
+      my $ssth = $dbh->prepare(qq|
+        SELECT * FROM (
+          SELECT DISTINCT ON (c.id)
+                 c.name, ct.firstname, c.site,
+                 e.name AS salesperson,
+                 c.bandwidth, c.monthly_fee,
+                 to_char(h.changed_at, 'YYYYMMDD') AS suspend_date,
+                 to_char(h.changed_at, 'HH24:MI') AS suspend_time,
+                 h.login AS suspend_by,
+                 ad.address
+            FROM customer_isp_status_history h
+            JOIN customer c ON (c.id = h.customer_id)
+            LEFT JOIN LATERAL (
+              SELECT concat_ws(', ', NULLIF(address1, ''), NULLIF(address2, ''),
+                                     NULLIF(city, '')) AS address
+                FROM address WHERE trans_id = c.id ORDER BY id LIMIT 1) ad ON true
+            LEFT JOIN LATERAL (
+              SELECT firstname FROM contact WHERE trans_id = c.id ORDER BY id LIMIT 1) ct ON true
+            LEFT JOIN employee e ON (e.id = c.employee_id)
+           WHERE h.status = 'Suspend'
+             AND h.changed_at::date >= date '$sd'
+             AND h.changed_at::date <= date '$ed'
+             AND NOT EXISTS (
+               SELECT 1 FROM customer_isp_status_history x
+                WHERE x.customer_id = h.customer_id
+                  AND x.status = 'Aktif'
+                  AND (x.changed_at, x.id) > (h.changed_at, h.id)
+                  AND x.changed_at::date <= date '$ed')
+           ORDER BY c.id, h.changed_at DESC, h.id DESC
+        ) s ORDER BY s.suspend_date, s.name|);
+      $ssth->execute || $form->dberror('SELECT suspended customers');
+      while (my $sr = $ssth->fetchrow_hashref) { push @suspcust, $sr }
+      $ssth->finish;
+    }
+
+    # Detail pelanggan yang aktif kembali periode ini (event Aktif terakhir
+    # per pelanggan yang sebelumnya berstatus Suspend).
+    my @resumecust = ();
+    {
+      my $sd = sql_date($sel->{sd});
+      my $ed = sql_date($sel->{ed});
+      my $rsth = $dbh->prepare(qq|
+        SELECT * FROM (
+          SELECT DISTINCT ON (c.id)
+                 c.name, ct.firstname, c.site,
+                 e.name AS salesperson,
+                 c.bandwidth, c.monthly_fee,
+                 to_char(ev.changed_at, 'YYYYMMDD') AS aktif_date,
+                 to_char(ev.changed_at, 'HH24:MI') AS aktif_time,
+                 ev.login AS aktif_by,
+                 ad.address
+            FROM (
+              SELECT h.*, lag(h.status) OVER (PARTITION BY h.customer_id
+                                             ORDER BY h.changed_at, h.id) AS prev_status
+                FROM customer_isp_status_history h
+            ) ev
+            JOIN customer c ON (c.id = ev.customer_id)
+            LEFT JOIN LATERAL (
+              SELECT concat_ws(', ', NULLIF(address1, ''), NULLIF(address2, ''),
+                                     NULLIF(city, '')) AS address
+                FROM address WHERE trans_id = c.id ORDER BY id LIMIT 1) ad ON true
+            LEFT JOIN LATERAL (
+              SELECT firstname FROM contact WHERE trans_id = c.id ORDER BY id LIMIT 1) ct ON true
+            LEFT JOIN employee e ON (e.id = c.employee_id)
+           WHERE ev.status = 'Aktif' AND ev.prev_status = 'Suspend'
+             AND ev.changed_at::date >= date '$sd'
+             AND ev.changed_at::date <= date '$ed'
+             AND NOT EXISTS (
+               SELECT 1 FROM customer_isp_status_history x
+                WHERE x.customer_id = ev.customer_id
+                  AND x.status = 'Suspend'
+                  AND (x.changed_at, x.id) > (ev.changed_at, ev.id)
+                  AND x.changed_at::date <= date '$ed')
+           ORDER BY c.id, ev.changed_at DESC, ev.id DESC
+        ) s ORDER BY s.aktif_date, s.name|);
+      $rsth->execute || $form->dberror('SELECT reactivated customers');
+      while (my $rr = $rsth->fetchrow_hashref) { push @resumecust, $rr }
+      $rsth->finish;
+    }
 
   # ===== Bagian HTML =====
   my $card = sub {
@@ -1699,6 +1867,9 @@ sub laporan_bulanan_print {
       elsif ($c->[0] eq 'revenue')   { $v = $fmt->($row->{revenue}) }
       elsif ($c->[0] eq 'paid')      { $v = $fmt->($row->{paid}) }
       elsif ($c->[0] eq 'progress')  { $v = sprintf('%.2f%%', $row->{progress} || 0) }
+      elsif ($c->[0] eq 'newcust')   { $v = $row->{newcust} }
+      elsif ($c->[0] eq 'suspend')   { $v = $row->{suspend} }
+      elsif ($c->[0] eq 'resume')    { $v = $row->{resume} }
       elsif ($c->[0] eq 'ap')        { $v = $fmt->($row->{out_ap}) }
       elsif ($c->[0] eq 'deposit')   { $v = $fmt->($row->{deposit_total}) }
       elsif ($c->[0] eq 'acc')       { $v = $fmt->($row->{proj_acc}) }
@@ -1715,6 +1886,95 @@ sub laporan_bulanan_print {
   $form->{period_headers} = $pheaders;
   $form->{period_rows} = $prows;
   $form->{period_ncols} = scalar(@$pcols);
+
+  # Tabel detail pelanggan baru (HTML).
+  my $nc_html = '';
+  if (@newcust) {
+    $nc_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=9 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@newcust).qq| pelanggan baru periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Biaya Registrasi</th><th align=center style="border-bottom:1px solid #999">Tanggal Registrasi</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+    my $nc_total = 0;
+    for my $nr (@newcust) {
+      $nc_total += $nr->{monthly_fee} || 0;
+      my $nm = htmlescape($nr->{name});
+      $nm .= ' / '.htmlescape($nr->{firstname}) if $nr->{firstname} && lc($nr->{firstname}) ne lc($nr->{name});
+      $nc_html .= qq|<tr><td align=left>|.$nm
+        .qq|</td><td align=left>|.htmlescape($nr->{address})
+        .qq|</td><td align=left>|.htmlescape($nr->{site})
+        .qq|</td><td align=left>|.htmlescape($nr->{salesperson})
+        .qq|</td><td align=right>|.$fmt->($nr->{registration_fee})
+        .qq|</td><td align=center nowrap>|.cf_date($nr->{registrationdate})
+        .qq|</td><td align=right>|.htmlescape($nr->{bandwidth})
+        .qq|</td><td align=right>|.$fmt->($nr->{monthly_fee})
+        .qq|</td><td align=left>|.htmlescape($nr->{created_by}).qq|</td></tr>|;
+    }
+    $nc_html .= qq|<tr><td colspan=7 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($nc_total).qq|</b></td><td></td></tr>|;
+    $nc_html .= qq|</table>|;
+  }
+  $form->{newcust_table} = $nc_html;
+
+  # Tabel detail pelanggan suspend (HTML).
+  my $sp_html = '';
+  if (@suspcust) {
+    $sp_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=8 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@suspcust).qq| pelanggan suspend periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=center style="border-bottom:1px solid #999">Tanggal Suspend</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+    my $sp_total = 0;
+    for my $sr (@suspcust) {
+      $sp_total += $sr->{monthly_fee} || 0;
+      my $nm = htmlescape($sr->{name});
+      $nm .= ' / '.htmlescape($sr->{firstname}) if $sr->{firstname} && lc($sr->{firstname}) ne lc($sr->{name});
+      $sp_html .= qq|<tr><td align=left>|.$nm
+        .qq|</td><td align=left>|.htmlescape($sr->{address})
+        .qq|</td><td align=left>|.htmlescape($sr->{site})
+        .qq|</td><td align=left>|.htmlescape($sr->{salesperson})
+        .qq|</td><td align=right>|.htmlescape($sr->{bandwidth})
+        .qq|</td><td align=right>|.$fmt->($sr->{monthly_fee})
+        .qq|</td><td align=center nowrap>|.cf_date($sr->{suspend_date}).' '.htmlescape($sr->{suspend_time})
+        .qq|</td><td align=left>|.htmlescape($sr->{suspend_by}).qq|</td></tr>|;
+    }
+    $sp_html .= qq|<tr><td colspan=5 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($sp_total).qq|</b></td><td></td><td></td></tr>|;
+    $sp_html .= qq|</table>|;
+  }
+  $form->{suspend_table} = $sp_html;
+
+  # Tabel detail pelanggan aktif kembali (HTML).
+  my $rs_html = '';
+  if (@resumecust) {
+    $rs_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=8 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@resumecust).qq| pelanggan aktif kembali periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=center style="border-bottom:1px solid #999">Tanggal Aktif</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+    my $rs_total = 0;
+    for my $rr (@resumecust) {
+      $rs_total += $rr->{monthly_fee} || 0;
+      my $nm = htmlescape($rr->{name});
+      $nm .= ' / '.htmlescape($rr->{firstname}) if $rr->{firstname} && lc($rr->{firstname}) ne lc($rr->{name});
+      $rs_html .= qq|<tr><td align=left>|.$nm
+        .qq|</td><td align=left>|.htmlescape($rr->{address})
+        .qq|</td><td align=left>|.htmlescape($rr->{site})
+        .qq|</td><td align=left>|.htmlescape($rr->{salesperson})
+        .qq|</td><td align=right>|.htmlescape($rr->{bandwidth})
+        .qq|</td><td align=right>|.$fmt->($rr->{monthly_fee})
+        .qq|</td><td align=center nowrap>|.cf_date($rr->{aktif_date}).' '.htmlescape($rr->{aktif_time})
+        .qq|</td><td align=left>|.htmlescape($rr->{aktif_by}).qq|</td></tr>|;
+    }
+    $rs_html .= qq|<tr><td colspan=5 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($rs_total).qq|</b></td><td></td><td></td></tr>|;
+    $rs_html .= qq|</table>|;
+  }
+  $form->{resume_table} = $rs_html;
+
+  # Ringkasan omset: pelanggan baru + aktif kembali - suspend.
+  my $nc_fee = 0; $nc_fee += $_->{monthly_fee} || 0 for @newcust;
+  my $rs_fee = 0; $rs_fee += $_->{monthly_fee} || 0 for @resumecust;
+  my $sp_fee = 0; $sp_fee += $_->{monthly_fee} || 0 for @suspcust;
+  my $net_fee = $nc_fee + $rs_fee - $sp_fee;
+  my $net_cnt = scalar(@newcust) + scalar(@resumecust) - scalar(@suspcust);
+  my $net_label = $net_fee > 0 ? 'NAIK' : $net_fee < 0 ? 'TURUN' : 'TETAP';
+  my $net_color = $net_fee >= 0 ? '#0a7d12' : '#c00';
+  $form->{omset_summary} = qq|<p style="margin:6px 0"><b>Omset:</b> |
+    .scalar(@newcust).qq| baru + |.scalar(@resumecust).qq| aktif kembali - |.scalar(@suspcust).qq| suspend = |.($net_cnt > 0 ? "+$net_cnt" : $net_cnt).qq| pelanggan; biaya bulanan |
+    .$fmt->($nc_fee).' + '.$fmt->($rs_fee).' - '.$fmt->($sp_fee)
+    .' = <b>'.$fmt->($net_fee).qq|</b> (<b style="color:$net_color">$net_label</b>)</p>|;
 
   # ===== Bagian LaTeX =====
   my $tex_esc = sub { my $s = shift; $s = '' unless defined $s; $s =~ s/([&%\$#_{}])/\\$1/g; $s };
@@ -1773,6 +2033,9 @@ sub laporan_bulanan_print {
       elsif ($c->[0] eq 'revenue')   { $v = $fmt->($row->{revenue}) }
       elsif ($c->[0] eq 'paid')      { $v = $fmt->($row->{paid}) }
       elsif ($c->[0] eq 'progress')  { $v = sprintf('%.2f%%', $row->{progress} || 0) }
+      elsif ($c->[0] eq 'newcust')   { $v = $row->{newcust} }
+      elsif ($c->[0] eq 'suspend')   { $v = $row->{suspend} }
+      elsif ($c->[0] eq 'resume')    { $v = $row->{resume} }
       elsif ($c->[0] eq 'ap')        { $v = $fmt->($row->{out_ap}) }
       elsif ($c->[0] eq 'deposit')   { $v = $fmt->($row->{deposit_total}) }
       elsif ($c->[0] eq 'acc')       { $v = $fmt->($row->{proj_acc}) }
@@ -1789,6 +2052,98 @@ sub laporan_bulanan_print {
   $form->{period_headers_tex} = join(' & ', map { '\textbf{'.$tex_esc->($_->[1]).'}' } @$pcols);
   my %colwidth = (periode => 'p{2.6cm}', oleh => 'p{2.2cm}', saved => 'p{1.7cm}');
   $form->{period_colspec} = join('', map { $numalign{$_->[0]} ? 'r' : ($colwidth{$_->[0]} || 'l') } @$pcols);
+
+  # Tabel detail pelanggan baru (LaTeX).
+  my $nc_tex = '';
+  if (@newcust) {
+    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Biaya Registrasi',
+              'Tanggal Registrasi', 'Paket (Mbps)', 'Biaya Bulanan', 'Oleh');
+    my @nc_rows;
+    my $nc_total = 0;
+    for my $nr (@newcust) {
+      $nc_total += $nr->{monthly_fee} || 0;
+      my $nm = $nr->{name} || '';
+      $nm .= ' / '.$nr->{firstname} if $nr->{firstname} && lc($nr->{firstname}) ne lc($nr->{name});
+      push @nc_rows, join(' & ', map { $tex_esc->($_) } (
+        $nm, $nr->{address} || '', $nr->{site} || '', $nr->{salesperson} || '',
+        $fmt->($nr->{registration_fee}), cf_date($nr->{registrationdate}),
+        $nr->{bandwidth} || '', $fmt->($nr->{monthly_fee}),
+        $nr->{created_by} || '')).' \\\\';
+    }
+    $nc_tex = '\vspace{3mm}'."\n"
+      .'\\textbf{'.scalar(@newcust).' pelanggan baru periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
+      .'\\resizebox{\\textwidth}{!}{%'."\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2cm}p{2.2cm}p{1.2cm}rp{1.8cm}}'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .join("\n", @nc_rows)."\n"
+      .'\\hline'."\n"
+      .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($nc_total).' & \\\\'."\n"
+      .'\\end{tabular}%'."\n"
+      .'}'."\n";
+  }
+  $form->{newcust_tex} = $nc_tex;
+
+  # Tabel detail pelanggan suspend (LaTeX).
+  my $sp_tex = '';
+  if (@suspcust) {
+    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Paket (Mbps)',
+              'Biaya Bulanan', 'Tanggal Suspend', 'Oleh');
+    my @sp_rows;
+    my $sp_total = 0;
+    for my $sr (@suspcust) {
+      $sp_total += $sr->{monthly_fee} || 0;
+      my $nm = $sr->{name} || '';
+      $nm .= ' / '.$sr->{firstname} if $sr->{firstname} && lc($sr->{firstname}) ne lc($sr->{name});
+      push @sp_rows, join(' & ', map { $tex_esc->($_) } (
+        $nm, $sr->{address} || '', $sr->{site} || '', $sr->{salesperson} || '',
+        $sr->{bandwidth} || '', $fmt->($sr->{monthly_fee}),
+        cf_date($sr->{suspend_date}).' '.($sr->{suspend_time} || ''),
+        $sr->{suspend_by} || '')).' \\\\';
+    }
+    $sp_tex = '\vspace{3mm}'."\n"
+      .'\\textbf{'.scalar(@suspcust).' pelanggan suspend periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}rr p{2.4cm}p{1.8cm}}'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .join("\n", @sp_rows)."\n"
+      .'\\hline'."\n"
+      .'\\multicolumn{5}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($sp_total).' & & \\\\'."\n"
+      .'\\end{tabular}'."\n";
+  }
+  $form->{suspend_tex} = $sp_tex;
+
+  # Tabel detail pelanggan aktif kembali (LaTeX).
+  my $rs_tex = '';
+  if (@resumecust) {
+    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Paket (Mbps)',
+              'Biaya Bulanan', 'Tanggal Aktif', 'Oleh');
+    my @rs_rows;
+    my $rs_total = 0;
+    for my $rr (@resumecust) {
+      $rs_total += $rr->{monthly_fee} || 0;
+      my $nm = $rr->{name} || '';
+      $nm .= ' / '.$rr->{firstname} if $rr->{firstname} && lc($rr->{firstname}) ne lc($rr->{name});
+      push @rs_rows, join(' & ', map { $tex_esc->($_) } (
+        $nm, $rr->{address} || '', $rr->{site} || '', $rr->{salesperson} || '',
+        $rr->{bandwidth} || '', $fmt->($rr->{monthly_fee}),
+        cf_date($rr->{aktif_date}).' '.($rr->{aktif_time} || ''),
+        $rr->{aktif_by} || '')).' \\\\';
+    }
+    $rs_tex = '\vspace{3mm}'."\n"
+      .'\\textbf{'.scalar(@resumecust).' pelanggan aktif kembali periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}rr p{2.4cm}p{1.8cm}}'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .join("\n", @rs_rows)."\n"
+      .'\\hline'."\n"
+      .'\\multicolumn{5}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($rs_total).' & & \\\\'."\n"
+      .'\\end{tabular}'."\n";
+  }
+  $form->{resume_tex} = $rs_tex;
+
+  # Ringkasan omset (nilai dihitung di bagian HTML).
+  $form->{omset_tex} = '\vspace{2mm}'."\n"
+    .'\\textbf{Omset:} '.scalar(@newcust).' baru + '.scalar(@resumecust).' aktif kembali - '.scalar(@suspcust).' suspend = '.($net_cnt > 0 ? "+$net_cnt" : $net_cnt).' pelanggan; biaya bulanan '
+    .$fmt->($nc_fee).' + '.$fmt->($rs_fee).' - '.$fmt->($sp_fee)
+    .' = \\textbf{'.$fmt->($net_fee).'} ('.$net_label.')'."\n";
 
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);
   $form->{currency_note} = $form->{defaultcurrency} || 'IDR';

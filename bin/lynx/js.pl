@@ -268,6 +268,51 @@ function f_tcalGenerDate (d_date) {
 |;
 }
 
+# Normalisasi otomatis input tanggal ringkas (6 digit, mis. 121426)
+# menjadi format tanggal yang dikonfigurasi, untuk semua input class="date".
+$order = ($myconfig{dateformat} =~ /^yy/i) ? 'ymd'
+	: ($myconfig{dateformat} =~ /^dd/i) ? 'dmy' : 'mdy';
+print qq|
+function f_expandDate(s) {
+  var m = /^\\s*(\\d{6})\\s*\$/.exec(s);
+  if (!m) return s;
+  var v = m[1], p = {};
+  p['$order'.charAt(0)] = v.substr(0, 2);
+  p['$order'.charAt(1)] = v.substr(2, 2);
+  p['$order'.charAt(2)] = v.substr(4, 2);
+  if (parseInt(p.m, 10) > 12 && parseInt(p.d, 10) <= 12) {
+    var t = p.m; p.m = p.d; p.d = t;
+  }
+  var y = '20' + p.y;
+  var out = '';
+  for (var i = 0; i < 3; i++) {
+    var k = '$order'.charAt(i);
+    if (i) out += '$spc';
+    out += (k == 'y') ? y : p[k];
+  }
+  return out;
+}
+function f_initDates() {
+  var inputs = document.querySelectorAll('input.date');
+  for (var i = 0; i < inputs.length; i++) {
+    inputs[i].addEventListener('blur', function() { this.value = f_expandDate(this.value); });
+    inputs[i].addEventListener('keydown', function(e) {
+      var kc = e.keyCode ? e.keyCode : e.which;
+      if (kc == 13) this.value = f_expandDate(this.value);
+    });
+  }
+  var forms = document.getElementsByTagName('form');
+  for (var j = 0; j < forms.length; j++) {
+    forms[j].addEventListener('submit', function() {
+      var els = this.querySelectorAll('input.date');
+      for (var k = 0; k < els.length; k++) els[k].value = f_expandDate(els[k].value);
+    });
+  }
+}
+if (document.addEventListener) document.addEventListener('DOMContentLoaded', f_initDates);
+else if (window.attachEvent) window.attachEvent('onload', f_initDates);
+|;
+
 print q|
 // End -->
 </script>
@@ -284,6 +329,18 @@ sub js_calendar {
     'formname': '$formname',
     'controlname': '$date'
   });
+  (function() {
+    if (typeof f_expandDate != 'function') return;
+    var f = document.forms['$formname'];
+    var el = f ? f.elements['$date'] : null;
+    if (!el) return;
+    if (!el.addEventListener) return;
+    el.addEventListener('blur', function() { this.value = f_expandDate(this.value); });
+    el.addEventListener('keydown', function(e) {
+      var kc = e.keyCode ? e.keyCode : e.which;
+      if (kc == 13) this.value = f_expandDate(this.value);
+    });
+  })();
   </script>
   |;
 

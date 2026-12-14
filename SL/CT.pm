@@ -993,11 +993,18 @@ sub search {
     $where .= " AND (ad.country) LIKE '$form->{country}'";
   }
 
-  if ($form->{startdatefrom}) {
-    $where .= " AND c.startdate >= '$form->{startdatefrom}'";
-  }
-  if ($form->{startdateto}) {
-    $where .= " AND c.startdate <= '$form->{startdateto}'";
+  # date range filters (accepts compact input, e.g. 121426 -> 12-14-2026)
+  for my $range (['startdatefrom', 'startdate', '>='], ['startdateto', 'startdate', '<='],
+                 ['registrationdatefrom', 'registrationdate', '>='],
+                 ['registrationdateto', 'registrationdate', '<=']) {
+    my ($field, $column, $op) = @$range;
+    next unless $form->{$field};
+    next if $column eq 'registrationdate' && $form->{db} ne 'customer';
+    my $num = $form->datetonum($myconfig, $form->{$field});
+    next unless $num && length($num) == 8;
+    my ($yy, $mm, $dd) = (substr($num, 0, 4), substr($num, 4, 2), substr($num, 6, 2));
+    next unless $mm >= 1 && $mm <= 12 && $dd >= 1 && $dd <= 31;
+    $where .= " AND c.$column $op date '$yy-$mm-$dd'";
   }
 
   if ($form->{status} eq 'active') {

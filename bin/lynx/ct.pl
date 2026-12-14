@@ -484,6 +484,7 @@ sub include_in_report {
     push @isp, qq|<input name="l_pppoe_username" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()"> |.$locale->text('PPPoE username');
     push @isp, qq|<input name="l_pppoe_password" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()"> |.$locale->text('PPPoE password');
     push @isp, qq|<input name="l_bandwidth" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_bandwidth}> |.$locale->text('Bandwidth (Mbps)');
+    push @isp, qq|<input name="l_registrationdate" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_registrationdate}> |.$locale->text('Tanggal Registrasi');
     push @isp, qq|<input name="l_registration_fee" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_registration_fee}> |.$locale->text('Biaya Registrasi');
     push @isp, qq|<input name="l_monthly_fee" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_monthly_fee}> |.$locale->text('Biaya Bulanan');
     push @isp, qq|<input name="l_isp_status" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_isp_status}> |.$locale->text('Status');
@@ -731,6 +732,16 @@ sub search_name {
     $form->helpref("search_$form->{db}", $myconfig{countrycode});
   }
 
+  my $registrationdate_filter = '';
+  if ($form->{db} eq 'customer') {
+    $registrationdate_filter = qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Tanggal Registrasi').qq|</th>
+		<td nowrap>|.$locale->text('From').qq| <input name=registrationdatefrom size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "registrationdatefrom").$locale->text('To').qq| <input name=registrationdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "registrationdateto").qq|</td>
+	      </tr>
+|;
+  }
+
   $focus = "name";
 
   $form->header;
@@ -811,6 +822,7 @@ sub search_name {
 		<th align=right nowrap>|.$locale->text('Startdate').qq|</th>
 		<td nowrap>|.$locale->text('From').qq| <input name=startdatefrom size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdatefrom").$locale->text('To').qq| <input name=startdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdateto").qq|</td>
 	      </tr>
+	      $registrationdate_filter
 	    </table>
 	  </td>
 	</tr>
@@ -890,7 +902,8 @@ sub list_names {
   push @columns, 'billing_type' if $form->{db} eq 'customer';
   push @columns, qw(latitude longitude odp_location pon cable_length signal_dbm
                     device_type ip_address pppoe_username pppoe_password
-                    bandwidth registration_fee monthly_fee isp_status) if $form->{db} eq 'customer';
+                    bandwidth registration_fee monthly_fee isp_status
+                    registrationdate) if $form->{db} eq 'customer';
 
   if ($form->{l_isp_all} eq 'Y') {
     for (qw(billing_type employee site ktp latitude longitude odp_location pon cable_length
@@ -1034,15 +1047,31 @@ sub list_names {
   if ($form->{startdatefrom}) {
     $callback .= "&startdatefrom=$form->{startdatefrom}";
     $href .= "&startdatefrom=$form->{startdatefrom}";
-    $fromdate = $locale->date(\%myconfig, $form->{startdatefrom}, 1);
+    $fromdate = $locale->date(\%myconfig, $form->datetonum(\%myconfig, $form->{startdatefrom}), 1);
   }
   if ($form->{startdateto}) {
     $callback .= "&startdateto=$form->{startdateto}";
     $href .= "&startdateto=$form->{startdateto}";
-    $todate = $locale->date(\%myconfig, $form->{startdateto}, 1);
+    $todate = $locale->date(\%myconfig, $form->datetonum(\%myconfig, $form->{startdateto}), 1);
   }
   if ($fromdate || $todate) {
     $option .= "\n<br>".$locale->text('Startdate')." $fromdate - $todate";
+  }
+
+  $regfromdate = "";
+  $regtodate = "";
+  if ($form->{registrationdatefrom}) {
+    $callback .= "&registrationdatefrom=$form->{registrationdatefrom}";
+    $href .= "&registrationdatefrom=$form->{registrationdatefrom}";
+    $regfromdate = $locale->date(\%myconfig, $form->datetonum(\%myconfig, $form->{registrationdatefrom}), 1);
+  }
+  if ($form->{registrationdateto}) {
+    $callback .= "&registrationdateto=$form->{registrationdateto}";
+    $href .= "&registrationdateto=$form->{registrationdateto}";
+    $regtodate = $locale->date(\%myconfig, $form->datetonum(\%myconfig, $form->{registrationdateto}), 1);
+  }
+  if ($regfromdate || $regtodate) {
+    $option .= "\n<br>".$locale->text('Tanggal Registrasi')." $regfromdate - $regtodate";
   }
   
   if ($form->{notes}) {
@@ -1283,6 +1312,7 @@ sub list_names {
   $column_header{clearingnumber} = qq|<th class=listheading>|.$locale->text('BC Number').qq|</th>|;
   $column_header{remittancevoucher} = qq|<th class=listheading>|.$locale->text('RV').qq|</th>|;
   $column_header{startdate} = qq|<th><a class=listheading href=$href&sort=startdate>|.$locale->text('Startdate').qq|</a></th>|;
+  $column_header{registrationdate} = qq|<th><a class=listheading href=$href&sort=registrationdate>|.$locale->text('Tanggal Registrasi').qq|</a></th>|;
   $column_header{enddate} = qq|<th><a class=listheading href=$href&sort=enddate>|.$locale->text('Enddate').qq|</a></th>|;
   
   $column_header{invnumber} = qq|<th><a class=listheading href=$href&sort=invnumber>|.$locale->text('Invoice').qq|</a></th>|;
@@ -1383,6 +1413,10 @@ sub list_names {
 
       for (qw(registration_fee monthly_fee)) {
         $column_data{$_} = "<td align=right>".$form->format_amount(\%myconfig, $ref->{$_}, $form->{precision}, "&nbsp;")."</td>";
+      }
+
+      if ($ref->{registrationdate}) {
+        $column_data{registrationdate} = "<td nowrap>".$form->format_date($myconfig{dateformat}, $ref->{registrationdate})."&nbsp;</td>";
       }
 
       if (($form->{l_isp_status} || '') eq 'Y') {

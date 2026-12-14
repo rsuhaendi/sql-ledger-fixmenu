@@ -1991,6 +1991,20 @@ sub datetonum {
       } else {
         ($yy, $mm, $dd) = ($y, $m, $d);
       }
+    } elsif ($date =~ /^\d{6}$/) {
+      # compact date without separators, e.g. 121426 for 12-14-2026
+      my $df = $myconfig->{dateformat} || '';
+      if ($df =~ /^yy/) {
+        ($yy, $mm, $dd) = unpack("A2A2A2", $date);
+      } elsif ($df =~ /^dd/) {
+        ($dd, $mm, $yy) = unpack("A2A2A2", $date);
+      } else {
+        ($mm, $dd, $yy) = unpack("A2A2A2", $date);
+      }
+      # If parsed month is impossible, try alternate interpretation
+      if ($mm && $mm > 12 && $dd && $dd <= 12) {
+        ($mm, $dd) = ($dd, $mm);
+      }
     } elsif ($date =~ /\D/) {
       my @p = split /\D/, $date;
       if ($myconfig->{dateformat} =~ /^yy/) {

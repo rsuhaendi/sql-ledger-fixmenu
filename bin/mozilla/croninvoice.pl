@@ -436,6 +436,7 @@ sub report {
 
   # Baris data.
   my $rows_html = '';
+  my $queue_count = 0;
   my $i = 0;
   for my $r (@rows) {
     $i++; $i %= 2;
@@ -443,6 +444,7 @@ sub report {
     my $skipped = (lc($r->{isp_status} || '') eq 'suspend')
                   || ($r->{billing_resume} && $r->{cycle_iso} lt $r->{billing_resume});
     my $selectable = (!$billed && !$skipped);
+    $queue_count++ if $selectable;
     my $selbox = $selectable
       ? qq{<input type=checkbox class=selgen name="sel_$r->{customer_id}_$r->{cycle_iso}" value="1">}
       : '&nbsp;';
@@ -494,6 +496,9 @@ sub report {
   } else {
     $total_html = qq{<tr class=listtotal><td class=listtotal colspan=$colspan align=right><b>Total: }.htmlescape($fmt->($total)).qq{</b></td></tr>};
   }
+
+  # Jumlah antrian yang benar-benar menunggu (belum ditagih dan tidak dilewati).
+  my $queue_html = qq{<div style="margin:4pt 0"><b>Jumlah antrian: $queue_count</b></div>};
 
   $form->header;
   &calendar;
@@ -569,6 +574,7 @@ $cutoff_note
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=action value=generate>
 $filter_hidden
+$queue_html
 <table width=100%>
   <tr>
     <th class=listtop colspan=$colspan style="background-color:#336666;color:white">Antrean Tagih ISP</th>

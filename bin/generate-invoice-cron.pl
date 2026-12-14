@@ -9,6 +9,7 @@
 # Opsi:
 #   --login=admin@ledger   login/config yang dipakai (default admin@ledger)
 #   --dry-run              hanya tampilkan yang akan ditagih
+#   --until=YYYY-MM-DD     batasi siklus yang dibuat sampai tanggal ini
 #   --next               generate invoice for next month cycle
 #   --ahead=N          generate invoice for N months ahead
 #=====================================================================
@@ -31,9 +32,11 @@ my $login_explicit = 0;
 my $dry_run = 0;
 my $next_mode = 0;   # generate next month(s)
 my $ahead_months = 0; # generate N months ahead
+my $until = '';      # batas tanggal siklus (YYYY-MM-DD)
 for my $arg (@ARGV) {
   if ($arg =~ /^--login=(.*)$/) { $login = $1; $login_explicit = 1 }
   elsif ($arg eq '--dry-run') { $dry_run = 1 }
+  elsif ($arg =~ /^--until=(\d{4}-\d{2}-\d{2})$/) { $until = $1 }
   elsif ($arg eq '--next') { $next_mode = 1 }
   elsif ($arg =~ /^--ahead=(\d+)/) { $ahead_months = $1 }
   else { die "Unknown option: $arg\n" }
@@ -99,6 +102,7 @@ my ($paid_accno) = $dbh->selectrow_array(q|
    ORDER BY accno LIMIT 1|);
 die "Akun Piutang (AR) belum ada\n" unless $ar_accno;
 
+my $due_limit = $until ? "date '$until'" : 'current_date';
 my $due_query = q{
   WITH base AS (
     SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
@@ -135,6 +139,7 @@ my $due_query = q{
      AND (s.enddate IS NULL OR s.cycle <= s.enddate)
      AND a.id IS NULL
    ORDER BY s.customer_id, s.cycle};
+$due_query =~ s/WHERE s\.cycle <= current_date/WHERE s.cycle <= LEAST(current_date, $due_limit)/;
 
 my $sth = $dbh->prepare($due_query) || die $dbh->errstr;
 $sth->execute || die $dbh->errstr;

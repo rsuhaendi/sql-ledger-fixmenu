@@ -178,7 +178,8 @@ sub ar_billed {
 
   # Siklus yang belum terbit: cron menagih siklus <= hari ini, sisanya
   # diprediksi memakai harga paket sampai akhir periode.
-  my $pred_from = $asof ? "date '$asof'" : 'current_date';
+  # Siklus hari ini tetap diprediksi sampai cron menagihnya (cron jalan malam).
+  my $pred_from = $asof ? "s.cycle > date '$asof'" : 's.cycle >= current_date';
   my ($predicted) = $dbh->selectrow_array(qq|
     WITH base AS (
       SELECT c.id AS customer_id, c.enddate, c.isp_status, c.billing_resume,
@@ -204,7 +205,7 @@ sub ar_billed {
     )
     SELECT COALESCE(SUM(s.sellprice), 0)
       FROM cycles s
-     WHERE s.cycle > $pred_from
+     WHERE $pred_from
        AND s.cycle >= date '$start_sql'
        AND s.cycle <= date '$end_sql'
        AND (s.enddate IS NULL OR s.cycle <= s.enddate)

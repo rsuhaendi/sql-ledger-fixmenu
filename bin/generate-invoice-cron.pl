@@ -9,6 +9,8 @@
 # Opsi:
 #   --login=admin@ledger   login/config yang dipakai (default admin@ledger)
 #   --dry-run              hanya tampilkan yang akan ditagih
+#   --from=YYYY-MM-DD      jangan buat siklus sebelum tanggal ini
+#                          (default: isi config/billing-start)
 #   --until=YYYY-MM-DD     batasi siklus yang dibuat sampai tanggal ini
 #   --next               generate invoice for next month cycle
 #   --ahead=N          generate invoice for N months ahead
@@ -33,14 +35,32 @@ my $dry_run = 0;
 my $next_mode = 0;   # generate next month(s)
 my $ahead_months = 0; # generate N months ahead
 my $until = '';      # batas tanggal siklus (YYYY-MM-DD)
+my $from = '';       # batas bawah siklus (YYYY-MM-DD)
 for my $arg (@ARGV) {
   if ($arg =~ /^--login=(.*)$/) { $login = $1; $login_explicit = 1 }
   elsif ($arg eq '--dry-run') { $dry_run = 1 }
+  elsif ($arg =~ /^--from=(\d{4}-\d{2}-\d{2})$/) { $from = $1 }
   elsif ($arg =~ /^--until=(\d{4}-\d{2}-\d{2})$/) { $until = $1 }
   elsif ($arg eq '--next') { $next_mode = 1 }
   elsif ($arg =~ /^--ahead=(\d+)/) { $ahead_months = $1 }
   else { die "Unknown option: $arg\n" }
 }
+
+# Batas bawah tagih: siklus sebelum tanggal ini tidak dibuat supaya
+# saldo/remaining customer yang sudah aktual tidak berubah. Nilai diambil
+# dari --from, atau config/billing-start (satu tanggal YYYY-MM-DD).
+my $billing_start = $from;
+if (!$billing_start && open(my $bf, '<', "$root/config/billing-start")) {
+  while (my $line = <$bf>) {
+    $line =~ s/#.*//;
+    $line =~ s/^\s+|\s+$//g;
+    next unless $line;
+    $billing_start = $1 if $line =~ /^(\d{4}-\d{2}-\d{2})$/;
+    last;
+  }
+  close $bf;
+}
+print "Batas tagih: $billing_start\n" if $billing_start;
 
 our %myconfig;
 my $conf = "$root/users/$login.conf";
@@ -140,6 +160,9 @@ my $due_query = q{
      AND a.id IS NULL
    ORDER BY s.customer_id, s.cycle};
 $due_query =~ s/WHERE s\.cycle <= current_date/WHERE s.cycle <= LEAST(current_date, $due_limit)/;
+if ($billing_start) {
+  $due_query =~ s/(WHERE s\.cycle <= LEAST\(current_date, [^)]*\))/$1\n     AND s.cycle >= date '$billing_start'/;
+}
 
 my $sth = $dbh->prepare($due_query) || die $dbh->errstr;
 $sth->execute || die $dbh->errstr;

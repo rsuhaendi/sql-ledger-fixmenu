@@ -119,6 +119,7 @@ Cron membuat invoice bulanan untuk customer yang punya paket dan status bukan Su
 - **Pascabayar**: siklus pertama = `startdate + 1 bulan`.
 - **Toleransi/terms** hanya menggeser `duedate`; tidak menunda pembuatan invoice.
 - **Suspend**: siklus selama suspend dilewati. Setelah Aktif kembali, `billing_resume` diisi awal bulan berjalan sehingga bulan suspend tidak di-backfill.
+- **Batas bawah tagih**: siklus sebelum tanggal di `config/billing-start` tidak dibuat. File berisi satu tanggal `YYYY-MM-DD` (boleh didahului baris komentar `#`). Batas ini juga berlaku di **AR → Status Cron** dan untuk generate manual dari halaman itu, supaya saldo/remaining customer hasil migrasi tidak berubah. Untuk sementara bisa dioverride dengan `--from=YYYY-MM-DD`.
 
 Tes tanpa membuat invoice:
 

@@ -37,6 +37,22 @@ sub sql_date {
   return substr($num, 0, 4).'-'.substr($num, 4, 2).'-'.substr($num, 6, 2);
 }
 
+# Batas bawah siklus tagih dari config/billing-start (YYYY-MM-DD).
+# Siklus sebelumnya tidak ditampilkan/ditagih karena saldo customer sudah aktual.
+sub billing_start {
+  open(my $fh, '<', 'config/billing-start') or return '';
+  my $start = '';
+  while (my $line = <$fh>) {
+    $line =~ s/#.*//;
+    $line =~ s/^\s+|\s+$//g;
+    next unless $line;
+    $start = $1 if $line =~ /^(\d{4}-\d{2}-\d{2})$/;
+    last;
+  }
+  close $fh;
+  return $start;
+}
+
 # Urutan/pemisah mengikuti Preferences, tahun selalu 4 digit seperti
 # halaman lain dan CashFlow.
 sub fmt_date {
@@ -58,6 +74,7 @@ sub generate {
 
   my $login = $form->{login} || 'admin@ledger';
   my $root = '.';
+  my $billing_start = billing_start();
   my $conf = "$root/users/$login.conf";
   unless (-f $conf) {
     $form->{gen_log} = 'Config tidak ditemukan: '.htmlescape($conf);
@@ -131,6 +148,10 @@ sub generate {
     }
     if ($row->{ar_id}) {
       push @logs, "SKIP $row->{name} $cycle: sudah ada invoice";
+      next;
+    }
+    if ($billing_start && $cycle lt $billing_start) {
+      push @logs, "SKIP $row->{name} $cycle: sebelum batas tagih $billing_start";
       next;
     }
     if (lc($row->{isp_status} || '') eq 'suspend' || ($row->{billing_resume} && $cycle lt $row->{billing_resume})) {
@@ -298,7 +319,9 @@ sub report {
   }
   $emp_sth->finish if $emp_sth;
 
+  my $billing_start = billing_start();
   my @where;
+  push @where, qq{s.cycle >= date '$billing_start'} if $billing_start;
   push @where, qq{s.cycle >= date '$from_sql'} if $from_sql;
   push @where, qq{s.cycle <= date '$to_sql'}   if $to_sql;
 
@@ -517,6 +540,10 @@ sub report {
   $form->header;
   &calendar;
 
+  my $cutoff_note = $billing_start
+    ? qq|  <tr><td style="padding:2px 4px;color:#555">Siklus sebelum <b>$billing_start</b> tidak ditagih (batas migrasi).</td></tr>|
+    : '';
+
   print qq|
 <body>
 <form method=post name="main" action="$form->{script}">
@@ -524,6 +551,7 @@ $hidden
 <table width=100%>
   <tr><th class=listtop>AR - Status Cron - Antrean Tagih ISP</th></tr>
   <tr height="5"></tr>
+$cutoff_note
   <tr>
     <td>
       <table>

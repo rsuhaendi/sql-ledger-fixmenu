@@ -1,0 +1,6 @@
+# Batas bawah siklus tagih otomatis.
+# Siklus sebelum tanggal ini tidak dibuat oleh generate-invoice-cron.pl dan
+# tidak ditampilkan di AR -> Status Cron.
+# Diisi saat saldo/remaining customer sudah aktual (hasil migrasi).
+# Format: YYYY-MM-DD
+2026-11-15

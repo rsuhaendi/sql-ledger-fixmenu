@@ -1022,8 +1022,8 @@ sub laporan_bulanan_cols {
     [ deposit   => 'Deposit' ],
     [ acc       => 'Accrual' ],
     [ cash      => 'Cash' ],
-    [ balancing => 'Balancing' ],
     [ gl        => 'GL Total' ],
+    [ balancing => 'Balancing' ],
     [ oleh      => 'Oleh' ],
     [ saved     => 'Disimpan' ],
   );
@@ -1086,7 +1086,7 @@ sub laporan_bulanan_data {
   while (my $r = $sth->fetchrow_hashref) {
     $k++; $k %= 2;
     my @td;
-    push @td, qq|<td align=center><input name="chk_$r->{id}" type=checkbox class=checkbox></td>| unless $plain;
+    push @td, qq|<td align=center><input name="chk_$r->{id}" type=checkbox class=checkbox></td><td align=center><input name="sum_$r->{id}" type=checkbox class=checkbox></td>| unless $plain;
     for my $c (@COLS) {
       next unless $form->{"l_$c->[0]"};
       my $attr = $numalign{$c->[0]} ? 'align=right'
@@ -1099,7 +1099,7 @@ sub laporan_bulanan_data {
   $sth->finish;
   $dbh->disconnect;
 
-  my $ncols = scalar(grep { $form->{"l_$_->[0]"} } @COLS) + ($plain ? 0 : 1);
+  my $ncols = scalar(grep { $form->{"l_$_->[0]"} } @COLS) + ($plain ? 0 : 2);
   $prows = $prows || qq|<tr><td colspan=$ncols>Belum ada laporan periode tersimpan.</td></tr>|;
 
   return ($prows, $ncols);
@@ -1130,21 +1130,23 @@ sub laporan_bulanan {
   print qq|
 <body>
 <script language="javascript" type="text/javascript">
-function CheckAllPeriods(cb) {
+function CheckAllPeriods(cb, prefix) {
   var frm = document.main;
   for (var i = 0; i < frm.elements.length; i++) {
     var e = frm.elements[i];
-    if (e.type == 'checkbox' && e.name && e.name.match(/^chk_/)) { e.checked = cb.checked; }
+    if (e.type == 'checkbox' && e.name && e.name.indexOf(prefix) == 0) { e.checked = cb.checked; }
   }
 }
 function CollectPeriodIds() {
   var frm = document.main;
-  var ids = [];
+  var ids = [], sids = [];
   for (var i = 0; i < frm.elements.length; i++) {
     var e = frm.elements[i];
     if (e.type == 'checkbox' && e.name && e.name.match(/^chk_/) && e.checked) { ids.push(e.name.substring(4)); }
+    if (e.type == 'checkbox' && e.name && e.name.match(/^sum_/) && e.checked) { sids.push(e.name.substring(4)); }
   }
   frm.print_ids.value = ids.join(' ');
+  frm.summary_ids.value = sids.join(' ');
   return true;
 }
 </script>
@@ -1153,6 +1155,7 @@ function CollectPeriodIds() {
 <input type=hidden name=path value="|.htmlescape($form->{path}).qq|">
 <input type=hidden name=login value="|.htmlescape($form->{login}).qq|">
 <input type=hidden name=print_ids value="">
+<input type=hidden name=summary_ids value="">
 <table width=100%>
   <tr><th class=listtop>CashFlow - Laporan Bulanan</th></tr>
   <tr height="5"></tr>
@@ -1162,7 +1165,8 @@ function CollectPeriodIds() {
     <th class=listheading colspan=$ncols align=left>Laporan Periode (tutup buku otomatis)</th>
   </tr>
   <tr class=listheading>
-    <th class=listheading><input name=allbox type=checkbox onClick="CheckAllPeriods(this)"></th>
+    <th class=listheading title="Cetak detail"><input name=allbox type=checkbox onClick="CheckAllPeriods(this, 'chk_')"></th>
+    <th class=listheading title="Masukkan ke tabel ringkasan"><input name=allbox2 type=checkbox onClick="CheckAllPeriods(this, 'sum_')"></th>
 |;
   for my $c (@COLS) {
     next unless $form->{"l_$c->[0]"};
@@ -1514,6 +1518,12 @@ sub laporan_bulanan_print {
   my @COLS = &laporan_bulanan_init_cols();
   my @ids = grep { /^\d+$/ } split / /, ($form->{print_ids} || '');
   $form->error($locale->text('Nothing selected!')) unless @ids;
+  # Periode untuk tabel ringkasan; default sama dengan periode yang dicetak.
+  my @sids = grep { /^\d+$/ } split / /, ($form->{summary_ids} || '');
+  @sids = @ids unless @sids;
+  my @all_ids = @ids;
+  my %seen_id = map { $_ => 1 } @ids;
+  for my $sid (@sids) { push @all_ids, $sid unless $seen_id{$sid}++ }
 
   # Format: html (layar) atau pdf (LaTeX) - sama seperti print invoice.
   $form->{format} = (($form->{format} || '') =~ /(pdf|ps)/) ? 'pdf' : 'html';
@@ -1526,23 +1536,17 @@ sub laporan_bulanan_print {
     print qq|<body>
 <form method=post action=$form->{script}>
 |;
-    $form->hide_form(qw(path login print_ids format media));
+    $form->hide_form(qw(path login print_ids summary_ids format media));
     print qq|<input type=hidden name=action value="laporan_bulanan_print">
 <input type=hidden name=confirmed value=1>
 <h2 class=confirm>|.$locale->text('Confirm!').qq|</h2>
-<h4>Kirim laporan yang dipilih ke printer?</h4>
-<p><input class=submit type=submit value="|.$locale->text('Continue').qq|">
+<h4>Confirm print to EpsonL210?</h4>
+<p><input class=submit type=submit value="Yes">
 <a href="$form->{script}?action=laporan_bulanan&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type=button value="|.$locale->text('Cancel').qq|"></a>
 </form>
 </body>
 </html>|;
     return;
-  }
-  if ($form->{media} ne 'screen') {
-    # Kirim ke antrian CUPS (driver Gutenprint untuk Epson L210).
-    # Output "request id ..." dari lp dibuang agar tidak dianggap
-    # header HTTP oleh Apache (penyebab Internal Server Error).
-    $form->{OUT} = '| lp -d EpsonL210 >/dev/null';
   }
 
   my $dbh = $form->dbconnect(\%myconfig);
@@ -1557,41 +1561,49 @@ sub laporan_bulanan_print {
                                    out_ar, out_ap, deposit_total, proj_acc, proj_cash,
                                    balancing, gl_total
                               FROM cashflow_period
-                              WHERE id IN (|.join(',', @ids).qq|)
+                              WHERE id IN (|.join(',', @all_ids).qq|)
                               ORDER BY period_start DESC, id DESC|);
   $sth->execute || $form->dberror('SELECT cashflow_period');
-  my @rows;
-  while (my $row = $sth->fetchrow_hashref) { push @rows, $row }
+  my @fetched;
+  while (my $row = $sth->fetchrow_hashref) { push @fetched, $row }
   $sth->finish;
+  my %is_detail = map { $_ => 1 } @ids;
+  my %is_sum    = map { $_ => 1 } @sids;
+  my @rows     = grep { $is_detail{$_->{id}} } @fetched;
+  my @sum_rows = grep { $is_sum{$_->{id}} } @fetched;
   $form->error('Data tidak ditemukan!') unless @rows;
 
-  # Ringkasan mengikuti periode yang dipilih (baris pertama = terbaru),
-  # bukan rekonsiliasi terakhir. Hitungan fisik diambil dari rekonsiliasi
-  # di dalam periode itu; kalau tidak ada, statusnya BELUM DIHITUNG.
   my @now = localtime;
   my $today_num = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
-  my $sel = $rows[0];
-  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum
-                                     FROM cash_recon
-                                    WHERE recon_date >= date '|.sql_date($sel->{sd}).qq|'
-                                      AND recon_date <= date '|.sql_date($sel->{ed}).qq|'
-                                    ORDER BY recon_date DESC, id DESC LIMIT 1|);
-  my $rdnum = $r ? $r->{rdnum}
-                 : (($sel->{sd} eq period_start($today_num)) ? $today_num : $sel->{ed});
-  if (! $r) {
-    $r = { id => 0, accno => $FISIK_ACCNO, account_desc => $FISIK_DESC,
-          recon_date => sql_date($rdnum), rdnum => $rdnum, actual_total => 0,
-          entered_by => '', created_at => '', note => '' };
-  }
-  # Periode lama memakai rekonstruksi per akhir periode.
-  $r->{asof} = ($sel->{sd} ne period_start($today_num)) ? 1 : 0;
-
-  my $d = &cashflow_print_data($dbh, $rdnum, $r);
-
-  $dbh->disconnect;
-
-  my $fmt = $d->{fmt};
   my %numalign = map { $_ => 1 } qw(revenue paid progress ap deposit acc cash balancing gl);
+  my @pdf_files;
+  my $seq = 0;
+  my $fmt;
+
+  # Cetak satu laporan lengkap untuk setiap periode yang dipilih.
+  for my $sel (@rows) {
+    $seq++;
+
+    # Hitungan fisik diambil dari rekonsiliasi di dalam periode itu;
+    # kalau tidak ada, statusnya BELUM DIHITUNG.
+    my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum
+                                       FROM cash_recon
+                                      WHERE recon_date >= date '|.sql_date($sel->{sd}).qq|'
+                                        AND recon_date <= date '|.sql_date($sel->{ed}).qq|'
+                                      ORDER BY recon_date DESC, id DESC LIMIT 1|);
+    my $rdnum = $r ? $r->{rdnum}
+                   : (($sel->{sd} eq period_start($today_num)) ? $today_num : $sel->{ed});
+    if (! $r) {
+      $r = { id => 0, accno => $FISIK_ACCNO, account_desc => $FISIK_DESC,
+            recon_date => sql_date($rdnum), rdnum => $rdnum, actual_total => 0,
+            entered_by => '', created_at => '', note => '' };
+    }
+    # Periode lama memakai rekonstruksi per akhir periode.
+    $r->{asof} = ($sel->{sd} ne period_start($today_num)) ? 1 : 0;
+
+    my $d = &cashflow_print_data($dbh, $rdnum, $r);
+
+    $fmt = $d->{fmt};
 
   # ===== Bagian HTML =====
   my $card = sub {
@@ -1650,11 +1662,9 @@ sub laporan_bulanan_print {
 
   # Tabel periode terpilih.
   my $pcols = [ @COLS ];
-  my $pheaders = join('', map { my $align = $numalign{$_->[0]} ? 'align=right' : 'align=left'; qq|<th class=listheading $align>$_->[1]</th>| } @$pcols);
+  my $pheaders = join('', map { my $align = $numalign{$_->[0]} ? 'align=right' : 'align=left'; qq|<th $align style="border-bottom:1px solid #999; padding:3px 4px; background:none; color:#000">$_->[1]</th>| } @$pcols);
   my $prows = '';
-  my $kk = 0;
-  for my $row (@rows) {
-    $kk++; $kk %= 2;
+  for my $row (@sum_rows) {
     my @td;
     for my $c (@$pcols) {
       my $v = '';
@@ -1671,9 +1681,9 @@ sub laporan_bulanan_print {
       elsif ($c->[0] eq 'oleh')      { $v = ($row->{saved_by} || '').' ('.($row->{auto} ? 'otomatis' : 'manual').')' }
       elsif ($c->[0] eq 'saved')     { $v = $row->{saved} || '' }
       my $attr = $numalign{$c->[0]} ? 'align=right' : 'align=left';
-      push @td, qq|<td $attr>|.htmlescape($v).qq|</td>|;
+      push @td, qq|<td $attr style="border-bottom:1px solid #ddd; padding:3px 4px">|.htmlescape($v).qq|</td>|;
     }
-    $prows .= qq|<tr class=listrow$kk>|.join('', @td).qq|</tr>|;
+    $prows .= qq|<tr>|.join('', @td).qq|</tr>|;
   }
   $form->{period_headers} = $pheaders;
   $form->{period_rows} = $prows;
@@ -1728,7 +1738,7 @@ sub laporan_bulanan_print {
   $form->{status_tex} = $tex_esc->($d->{period_text}.'  Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});
 
   my @per_tex;
-  for my $row (@rows) {
+  for my $row (@sum_rows) {
     my @tv;
     for my $c (@$pcols) {
       my $v = '';
@@ -1771,25 +1781,42 @@ sub laporan_bulanan_print {
   $form->{IN} =~ s/pdf$/tex/;
   $form->{fileid} = "laporan_bulanan";
 
+  my $pdf_out;
+  if ($form->{format} eq 'pdf') {
+    $pdf_out = "$userspath/lapbul_$$_$seq.pdf";
+    unlink $pdf_out;
+    $form->{OUT} = ">$pdf_out";
+  }
+
   # Laporan ini memakai pdflatex agar orientasi landscape & logo PNG berlaku.
   $form->parse_template(\%myconfig, $userspath, 0, 0);
 
-  # Setelah dikirim ke printer, Apache tetap butuh respons (bukan output kosong).
-  if ($form->{media} ne 'screen') {
-    my $print_rc = $?;
-    my $p_url = $form->escape($form->{path}, 1);
-    my $lg_url = $form->escape($form->{login}, 1);
-    my $k = 0;
-    my $list = '';
-    for my $row (@rows) {
-      $k++; $k %= 2;
-      $list .= qq|<tr class=listrow$k><td nowrap>|.htmlescape(cf_date($row->{sd}).' - '.cf_date($row->{ed})).qq|</td><td align=right>|.$fmt->($row->{revenue}).qq|</td><td align=right>|.$fmt->($row->{paid}).qq|</td><td align=right>|.$fmt->($row->{deposit_total}).qq|</td><td align=right>|.$fmt->($row->{gl_total}).qq|</td></tr>|;
-    }
-    my $status = ($print_rc >> 8)
-      ? '<b style="color:#c00">Gagal mengirim ke printer.</b>'
-      : 'Laporan sudah dikirim ke printer <b>EpsonL210</b>.';
-    $form->header;
-    print qq|<body>
+  push @pdf_files, $pdf_out if $pdf_out;
+  }
+
+  $dbh->disconnect;
+
+  if ($form->{format} eq 'pdf') {
+    my $cat = (@pdf_files > 1)
+      ? 'pdftk '.join(' ', @pdf_files).' cat output -'
+      : 'cat '.$pdf_files[0];
+
+    if ($form->{media} ne 'screen') {
+      system("$cat | lp -d EpsonL210 >/dev/null");
+      my $print_rc = $?;
+      my $p_url = $form->escape($form->{path}, 1);
+      my $lg_url = $form->escape($form->{login}, 1);
+      my $k = 0;
+      my $list = '';
+      for my $row (@sum_rows) {
+        $k++; $k %= 2;
+        $list .= qq|<tr class=listrow$k><td nowrap>|.htmlescape(cf_date($row->{sd}).' - '.cf_date($row->{ed})).qq|</td><td align=right>|.$fmt->($row->{revenue}).qq|</td><td align=right>|.$fmt->($row->{paid}).qq|</td><td align=right>|.$fmt->($row->{deposit_total}).qq|</td><td align=right>|.$fmt->($row->{gl_total}).qq|</td></tr>|;
+      }
+      my $status = ($print_rc >> 8)
+        ? '<b style="color:#c00">Gagal mengirim ke printer.</b>'
+        : '<b style="color:#0a7d12">Document Printed</b>';
+      $form->header;
+      print qq|<body>
 <table width=100%><tr><th class=listtop>Cetak Laporan Bulanan</th></tr></table>
 <p>$status</p>
 <table width=100% border=0 cellpadding=2>
@@ -1798,6 +1825,11 @@ sub laporan_bulanan_print {
 </table>
 <p><a href="$form->{script}?action=laporan_bulanan&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a></p>
 </body></html>|;
+    } else {
+      print qq|Content-Type: application/pdf\nContent-Disposition: inline; filename=laporan_bulanan.pdf\n\n|;
+      system($cat);
+    }
+    unlink @pdf_files;
   }
 }
 

@@ -1,0 +1,85 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=20mm, bottom=10mm, left=10mm, right=10mm]{geometry}
+\usepackage{longtable}
+\usepackage{graphicx}
+\pagestyle{empty}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{document}
+
+% Samakan jenis huruf dengan sales invoice (invoice.tex).
+\fontfamily{cmss}\fontsize{10pt}{12pt}\selectfont
+
+\parbox{\textwidth}{%
+  \parbox[b]{.42\textwidth}{%
+    <%company%>
+    \\<%address%>
+  }
+  \parbox[b]{.2\textwidth}{
+    \includegraphics[scale=0.3]{../<%templates%>/logo}
+  }\hfill
+  \begin{tabular}[b]{rl@{}}
+  Tel: & <%tel%> \\
+  \end{tabular}
+}
+
+\vspace{1mm}
+\noindent\rule{\textwidth}{0.5pt}
+
+\begin{center}
+{\large\bfseries CASHFLOW - LAPORAN BULANAN}\\[1mm]
+{\small <%dateprinted%>}\\[1mm]
+{\small All prices in \textbf{<%currency_note%>}.}
+\end{center}
+
+\small
+
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rlrlrl@{\hspace{4mm}}}
+<%cards_tex%>
+\end{tabular*}
+\vspace{1mm}
+\hrule
+
+\vspace{3mm}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lr@{\hspace{4mm}}}
+<%komisi_tex%>
+\end{tabular*}
+
+<%status_tex%>
+
+\vspace{3mm}
+\textbf{Saldo GL}\\
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\hline
+Akun & Awal & Masuk & Keluar & Akhir \\
+\hline
+<%gl_tex%>
+\end{tabular*}
+
+\vspace{3mm}
+\textbf{Proyeksi BHP/USO+PPN}\\
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\hline
+<%proj_tex%>
+\end{tabular*}
+
+\vspace{3mm}
+\vspace{3mm}
+\textbf{Deposit Customer}\\
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llr@{}}
+\hline
+<%dep_tex%>
+\end{tabular*}
+
+\vspace{3mm}
+\textbf{Laporan Periode}\\
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{<%period_colspec%>}
+<%period_headers_tex%> \\ \hline
+<%period_tex%>
+\end{tabular}%
+}
+
+\vspace{3mm}
+
+\end{document}

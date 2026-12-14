@@ -1,0 +1,52 @@
+<%include preamble.tex%>
+\usepackage{longtable}
+
+\begin{document}
+\pagestyle{empty}
+\fontfamily{cmss}\fontsize{9pt}{10pt}\selectfont
+
+<%include letterhead.tex%>
+
+\begin{center}
+\textbf{S A L E S - C O M M I S S I O N}\\
+<%cm_caption%>
+\end{center}
+
+\vspace{0.3cm}
+
+\noindent\begin{longtable}{|p{2.0cm}|p{1.6cm}|p{2.2cm}|p{1.7cm}|p{1.7cm}|p{1.4cm}|r|r|r|}
+\hline
+\textbf{Customer} & \textbf{Invoice} & \textbf{Period} & \textbf{Trans. Date} & \textbf{Paid Date} & \textbf{Status Paid} & \textbf{Gross} & \textbf{Deduction} & \textbf{Net} \\
+\hline
+\endhead
+
+<%foreach cm_detail_customer%>
+<%if cm_detail_header%>
+\hline
+\multicolumn{9}{|l|}{\textbf{Salesperson: <%cm_detail_name%>} -- <%cm_detail_address%> -- <%cm_detail_customercount%> Customers \quad <%cm_detail_paidcount%> Paid \quad <%cm_detail_unpaidcount%> Unpaid} \\
+\hline
+<%end cm_detail_header%>
+<%if cm_detail_row%>
+<%cm_detail_customer%> & <%cm_detail_invoice%> & <%cm_detail_period%> & <%cm_detail_transdate%> & <%cm_detail_paiddate%> & <%cm_detail_status%> & <%cm_detail_gross%> & <%cm_detail_deduction%> & <%cm_detail_net%> \\
+<%end cm_detail_row%>
+<%if cm_detail_subtotal%>
+\hline
+\multicolumn{6}{|r|}{Subtotal} & <%cm_detail_gross%> & <%cm_detail_deduction%> & <%cm_detail_net%> \\
+\hline
+<%end cm_detail_subtotal%>
+<%if cm_detail_grand%>
+\multicolumn{6}{|r|}{\textbf{Total}} & \textbf{<%cm_detail_gross%>} & \textbf{<%cm_detail_deduction%>} & \textbf{<%cm_detail_net%>} \\
+\hline
+<%end cm_detail_grand%>
+<%end cm_detail_customer%>
+
+\end{longtable}
+
+\vspace{1cm}
+
+\noindent\begin{tabular}{p{7cm}p{7cm}}
+\hrulefill & \hrulefill \\
+Penerima & Approved \\
+\end{tabular}
+
+\end{document}

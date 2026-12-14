@@ -79,19 +79,10 @@ sub period_start {
   my ($rdnum) = @_;
   my $y = int(substr($rdnum, 0, 4));
   my $m = int(substr($rdnum, 4, 2));
-  require Time::Local;
-  my $cutoff = sub {
-    my ($yy, $mm) = @_;
-    my $d = 16;
-    if ((gmtime(Time::Local::timegm(0, 0, 0, 16, $mm - 1, $yy)))[6] == 0) {
-      $d = 15;
-    }
-    return sprintf('%04d%02d%02d', $yy, $mm, $d);
-  };
-  my $start = $cutoff->($y, $m);
+  my $start = sprintf('%04d%02d16', $y, $m);
   if ($rdnum lt $start) {
     my ($py, $pm) = ($m == 1) ? ($y - 1, 12) : ($y, $m - 1);
-    $start = $cutoff->($py, $pm);
+    $start = sprintf('%04d%02d16', $py, $pm);
   }
   return $start;
 }
@@ -102,12 +93,7 @@ sub period_end {
   my $y = int(substr($start, 0, 4));
   my $m = int(substr($start, 4, 2));
   my ($ey, $em) = ($m == 12) ? ($y + 1, 1) : ($y, $m + 1);
-  require Time::Local;
-  my $d = 15;
-  if ((gmtime(Time::Local::timegm(0, 0, 0, 15, $em - 1, $ey)))[6] == 0) {
-    $d = 14;
-  }
-  return sprintf('%04d%02d%02d', $ey, $em, $d);
+  return sprintf('%04d%02d15', $ey, $em);
 }
 
 sub fmt_ymd {
@@ -520,27 +506,32 @@ sub view {
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
 
-  # Laporan periode otomatis: tiap kali halaman dibuka, snapshot periode ini
-  # disimpan/diperbarui (satu baris per periode). Setelah periode berakhir
-  # nilainya stabil karena tidak ada transaksi baru di periode itu.
+  # Laporan periode otomatis: snapshot periode berjalan disimpan/diperbarui.
+  # Periode lama tidak ditimpa, dan periode yang terlewat diisi supaya
+  # setiap periode punya satu baris di Laporan Bulanan.
   {
-    my $p_start = sql_date(period_start($r->{rdnum}));
-    my $p_end   = sql_date(period_end($r->{rdnum}));
+    my @now = localtime;
+    my $today_num = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
     my $pdbh = $form->dbconnect(\%myconfig);
-    my $prog_num = ($ar_omset > 0) ? ($ar_paid / $ar_omset * 100) : 0;
-    $pdbh->do(qq|INSERT INTO cashflow_period
-      (period_start, period_end, saved_by, auto, revenue, paid, progress,
-       out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
-      VALUES (date '$p_start', date '$p_end', 'system', true,
-              $ar_omset, $ar_paid, $prog_num,
-              $outstanding_ar, $outstanding_ap_acc, $customer_deposit_total,
-              $proj_total_acc, $proj_total_1010, $balancing, $tot_akhir)
-      ON CONFLICT (period_start, period_end) WHERE auto
-      DO UPDATE SET saved_at = now(), revenue = EXCLUDED.revenue, paid = EXCLUDED.paid,
-                    progress = EXCLUDED.progress, out_ar = EXCLUDED.out_ar, out_ap = EXCLUDED.out_ap,
-                    deposit_total = EXCLUDED.deposit_total, proj_acc = EXCLUDED.proj_acc,
-                    proj_cash = EXCLUDED.proj_cash, balancing = EXCLUDED.balancing,
-                    gl_total = EXCLUDED.gl_total|);
+    if (period_start($r->{rdnum}) eq period_start($today_num)) {
+      my $p_start = sql_date(period_start($r->{rdnum}));
+      my $p_end   = sql_date(period_end($r->{rdnum}));
+      my $prog_num = ($ar_omset > 0) ? ($ar_paid / $ar_omset * 100) : 0;
+      $pdbh->do(qq|INSERT INTO cashflow_period
+        (period_start, period_end, saved_by, auto, revenue, paid, progress,
+         out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
+        VALUES (date '$p_start', date '$p_end', 'system', true,
+                $ar_omset, $ar_paid, $prog_num,
+                $outstanding_ar, $outstanding_ap_acc, $customer_deposit_total,
+                $proj_total_acc, $proj_total_1010, $balancing, $tot_akhir)
+        ON CONFLICT (period_start, period_end) WHERE auto
+        DO UPDATE SET saved_at = now(), revenue = EXCLUDED.revenue, paid = EXCLUDED.paid,
+                      progress = EXCLUDED.progress, out_ar = EXCLUDED.out_ar, out_ap = EXCLUDED.out_ap,
+                      deposit_total = EXCLUDED.deposit_total, proj_acc = EXCLUDED.proj_acc,
+                      proj_cash = EXCLUDED.proj_cash, balancing = EXCLUDED.balancing,
+                      gl_total = EXCLUDED.gl_total|);
+    }
+    ensure_cashflow_periods($pdbh, $today_num);
     $pdbh->disconnect;
   }
 
@@ -1108,6 +1099,15 @@ sub laporan_bulanan {
 
   $form->{title} = 'CashFlow - Laporan Bulanan';
 
+  # Pastikan semua periode punya baris, termasuk periode yang terlewat.
+  {
+    my @now = localtime;
+    my $today_num = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+    my $dbh = $form->dbconnect(\%myconfig);
+    ensure_cashflow_periods($dbh, $today_num);
+    $dbh->disconnect;
+  }
+
   my @COLS = &laporan_bulanan_init_cols();
   my ($prows, $ncols) = &laporan_bulanan_data();
 
@@ -1181,6 +1181,9 @@ sub cashflow_print_data {
   my %d;
   my $fmt = sub { $form->format_amount(\%myconfig, $_[0] || 0, 2, "0") };
   $d{fmt} = $fmt;
+  # Mode historis: nilai posisi (AR/AP/deposit/revenue) dihitung per akhir
+  # periode, bukan posisi data sekarang.
+  my $asof = $r->{asof} ? sql_date(period_end($rdnum)) : '';
 
   # Saldo GL per akun + total.
   my @VIEW_ACCOUNTS = (
@@ -1268,37 +1271,87 @@ sub cashflow_print_data {
   $d{proj_total_acc} = $proj_total_acc;
 
   # Outstanding AR/AP, komisi, deposit, revenue, paid.
-  my $outstanding_ar = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(a.amount - a.paid), 0)
-    FROM ar a JOIN customer c ON (c.id = a.customer_id)
-    WHERE a.approved = '1' AND a.paid != a.amount
-      AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|) || 0;
-  my $outstanding_ap = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|) || 0;
-  my $commission_outstanding = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(cp.net - cp.paid), 0)
-      FROM commission_payable cp
-      JOIN ar a ON a.id = cp.ar_id
-     WHERE cp.paid < cp.net
-       AND a.invoice = true
-       AND a.paid >= a.amount - 0.005|) || 0;
-  $outstanding_ap += $commission_outstanding;
-  my $customer_deposit_total = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(deposit), 0) FROM (
-      SELECT c.id, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
-        FROM ar a JOIN customer c ON c.id = a.customer_id
-       WHERE a.approved = '1'
-       GROUP BY c.id
-      HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
-    ) deposit_rows|) || 0;
-  $outstanding_ap += $customer_deposit_total;
   my $period_start_sql = sql_date(period_start($rdnum));
   my $period_end_sql   = sql_date(period_end($rdnum));
-  my $ar_omset = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(monthly_fee::numeric), 0)
-    FROM customer
-    WHERE (isp_status IS NULL OR isp_status != 'Suspend')
-      AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
+  my ($outstanding_ar, $outstanding_ap, $commission_outstanding,
+      $customer_deposit_total, $ar_omset);
+  if ($asof) {
+    # Rekonstruksi posisi per akhir periode: AR/AP dari saldo buku besar,
+    # deposit dari baris AR yang sudah ada pada tanggal itu.
+    $outstanding_ar = $dbh->selectrow_array(qq|
+      SELECT COALESCE(-SUM(ac.amount), 0)
+        FROM acc_trans ac JOIN chart ch ON ch.id = ac.chart_id
+       WHERE ch.link = 'AR' AND ac.approved
+         AND ac.transdate <= date '$asof'|) || 0;
+    $outstanding_ap = $dbh->selectrow_array(qq|
+      SELECT COALESCE(-SUM(ac.amount), 0)
+        FROM acc_trans ac JOIN chart ch ON ch.id = ac.chart_id
+       WHERE ch.link = 'AP' AND ac.approved
+         AND ac.transdate <= date '$asof'|) || 0;
+    $commission_outstanding = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(cp.net - CASE WHEN cp.paid_date IS NOT NULL AND cp.paid_date <= date '$asof' THEN cp.paid ELSE 0 END), 0)
+        FROM commission_payable cp
+        JOIN ar a ON a.id = cp.ar_id
+       WHERE cp.transdate <= date '$asof' AND a.invoice = true
+         AND cp.net > CASE WHEN cp.paid_date IS NOT NULL AND cp.paid_date <= date '$asof' THEN cp.paid ELSE 0 END|) || 0;
+    $outstanding_ap += $commission_outstanding;
+    $customer_deposit_total = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(GREATEST(a.paid - a.amount, 0)), 0)
+        FROM ar a
+       WHERE a.approved = '1' AND a.transdate <= date '$asof'|) || 0;
+    $outstanding_ap += $customer_deposit_total;
+    # Revenue: run-rate biaya bulanan customer yang aktif pada tanggal itu.
+    $ar_omset = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee)::numeric), 0)
+        FROM customer c
+        LEFT JOIN LATERAL (
+          SELECT h.new_monthly_fee AS fee
+            FROM customer_package_history h
+           WHERE h.customer_id = c.id AND h.changed_at::date <= date '$asof'
+           ORDER BY h.changed_at DESC, h.id DESC LIMIT 1
+        ) pkg ON true
+        LEFT JOIN LATERAL (
+          SELECT h.status
+            FROM customer_isp_status_history h
+           WHERE h.customer_id = c.id AND h.changed_at::date <= date '$asof'
+           ORDER BY h.changed_at DESC, h.id DESC LIMIT 1
+        ) st ON true
+       WHERE c.startdate <= date '$asof'
+         AND (c.enddate IS NULL OR c.enddate >= date '$asof')
+         AND COALESCE(st.status, c.isp_status, 'Aktif') <> 'Suspend'
+         AND COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee) IS NOT NULL
+         AND COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee) <> ''|) || 0;
+  } else {
+    $outstanding_ar = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(a.amount - a.paid), 0)
+      FROM ar a JOIN customer c ON (c.id = a.customer_id)
+      WHERE a.approved = '1' AND a.paid != a.amount
+        AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|) || 0;
+    $outstanding_ap = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|) || 0;
+    $commission_outstanding = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(cp.net - cp.paid), 0)
+        FROM commission_payable cp
+        JOIN ar a ON a.id = cp.ar_id
+       WHERE cp.paid < cp.net
+         AND a.invoice = true
+         AND a.paid >= a.amount - 0.005|) || 0;
+    $outstanding_ap += $commission_outstanding;
+    $customer_deposit_total = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(deposit), 0) FROM (
+        SELECT c.id, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+         WHERE a.approved = '1'
+         GROUP BY c.id
+        HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
+      ) deposit_rows|) || 0;
+    $outstanding_ap += $customer_deposit_total;
+    $ar_omset = $dbh->selectrow_array(qq|
+      SELECT COALESCE(SUM(monthly_fee::numeric), 0)
+      FROM customer
+      WHERE (isp_status IS NULL OR isp_status != 'Suspend')
+        AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
+  }
   my ($ar_paid) = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.paid), 0)
     FROM ar a
@@ -1308,6 +1361,7 @@ sub cashflow_print_data {
 
   # Deposit = sisa deposit yang belum terpakai. Invoice yang belum dibayar
   # tidak mengurangi deposit; tanggal/akun dari setoran deposit terakhir.
+  my $asof_ar = $asof ? "AND a.transdate <= date '$asof'" : '';
   my $dep_rows = $dbh->selectall_arrayref(qq|
     SELECT d.name, d.lastpaid, d.accno, d.acctdesc, n.deposit
       FROM (
@@ -1322,7 +1376,7 @@ sub cashflow_print_data {
              LIMIT 1
           ) ch ON true
          WHERE a.approved = '1' AND a.paid > 0
-           AND (a.invoice = false OR a.paid > a.amount + 0.005)
+           AND (a.invoice = false OR a.paid > a.amount + 0.005) $asof_ar
          ORDER BY c.id,
                   CASE WHEN a.invoice = false THEN 0 ELSE 1 END,
                   a.datepaid DESC NULLS LAST
@@ -1330,7 +1384,7 @@ sub cashflow_print_data {
       JOIN (
         SELECT c.id AS cid, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
           FROM ar a JOIN customer c ON c.id = a.customer_id
-         WHERE a.approved = '1'
+         WHERE a.approved = '1' $asof_ar
          GROUP BY c.id
         HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
       ) n ON n.cid = d.cid
@@ -1367,6 +1421,84 @@ sub cashflow_print_data {
   return \%d;
 }
 
+# Simpan snapshot satu periode bila belum ada. Nilainya dihitung lewat
+# cashflow_print_data() supaya sama dengan isi halaman CashFlow.
+sub save_cashflow_period {
+  my ($dbh, $rdnum, $asof) = @_;
+
+  my $p_start = sql_date(period_start($rdnum));
+  my $p_end   = sql_date(period_end($rdnum));
+
+  my $exists = $dbh->selectrow_array(qq|
+    SELECT 1 FROM cashflow_period
+     WHERE period_start = date '$p_start' AND period_end = date '$p_end'
+     LIMIT 1|);
+  return if $exists;
+
+  # projmonth dari URL tidak boleh ikut saat mengisi periode lain.
+  local $form->{projmonth} = '';
+  my $r = { id => 0, accno => $FISIK_ACCNO, actual_total => 0, entered_by => '',
+            asof => $asof };
+  my $d = cashflow_print_data($dbh, $rdnum, $r);
+
+  my $prog_num = ($d->{ar_omset} > 0) ? ($d->{ar_paid} / $d->{ar_omset} * 100) : 0;
+  $dbh->do(qq|INSERT INTO cashflow_period
+    (period_start, period_end, saved_by, auto, revenue, paid, progress,
+     out_ar, out_ap, deposit_total, proj_acc, proj_cash, balancing, gl_total)
+    VALUES (date '$p_start', date '$p_end', 'system', true,
+            |.($d->{ar_omset} || 0).qq|, |.($d->{ar_paid} || 0).qq|, $prog_num,
+            |.($d->{outstanding_ar} || 0).qq|, |.($d->{outstanding_ap_acc} || 0).qq|,
+            |.($d->{dep_total} || 0).qq|, |.($d->{proj_total_acc} || 0).qq|,
+            |.($d->{proj_total_1010} || 0).qq|, |.($d->{balancing} || 0).qq|,
+            |.($d->{tot_akhir} || 0).qq|)
+    ON CONFLICT (period_start, period_end) WHERE auto DO NOTHING|);
+}
+
+# Pastikan setiap periode sejak transaksi paling awal sampai periode $upto_num
+# punya baris di cashflow_period.
+sub ensure_cashflow_periods {
+  my ($dbh, $upto_num) = @_;
+
+  # Mulai dari periode customer paling awal (fallback: transaksi paling awal).
+  my $first = $dbh->selectrow_array(qq|
+    SELECT to_char(COALESCE((SELECT MIN(startdate) FROM customer),
+                            LEAST((SELECT MIN(transdate) FROM ar),
+                                  (SELECT MIN(transdate) FROM ap),
+                                  (SELECT MIN(transdate) FROM acc_trans))), 'YYYYMMDD')|);
+  return unless $first;
+
+  my $first_start = period_start($first);
+
+  my %have = map { $_ => 1 } @{ $dbh->selectcol_arrayref(
+    qq|SELECT concat(to_char(period_start, 'YYYYMMDD'), to_char(period_end, 'YYYYMMDD'))
+         FROM cashflow_period|) };
+
+  my $last_start = period_start($upto_num);
+  my ($y, $m)   = (int(substr($first_start, 0, 4)), int(substr($first_start, 4, 2)));
+  my ($ly, $lm) = (int(substr($last_start, 0, 4)), int(substr($last_start, 4, 2)));
+
+  while ($y < $ly || ($y == $ly && $m <= $lm)) {
+    my $key = sprintf('%04d%02d16', $y, $m);
+    my $ps  = period_start($key);
+    my $pe  = period_end($key);
+    my $is_current = ($ps eq $last_start);
+    unless ($have{"$ps$pe"}) {
+      my $ps_sql = sql_date($ps);
+      my $pe_sql = sql_date($pe);
+      my $has_trx = $dbh->selectrow_array(qq|
+        SELECT (EXISTS (SELECT 1 FROM acc_trans WHERE transdate >= date '$ps_sql' AND transdate <= date '$pe_sql')
+             OR EXISTS (SELECT 1 FROM ar WHERE transdate >= date '$ps_sql' AND transdate <= date '$pe_sql')
+             OR EXISTS (SELECT 1 FROM ap WHERE transdate >= date '$ps_sql' AND transdate <= date '$pe_sql'))|);
+      # Periode berjalan selalu dibuat; periode lama hanya kalau ada transaksi.
+      if ($has_trx || $is_current) {
+        save_cashflow_period($dbh, $is_current ? $upto_num : $pe, $is_current ? 0 : 1);
+      }
+    }
+    $m++;
+    if ($m > 12) { $m = 1; $y++ }
+  }
+}
+
 sub laporan_bulanan_print {
 
   my @COLS = &laporan_bulanan_init_cols();
@@ -1384,19 +1516,6 @@ sub laporan_bulanan_print {
   my %defaults = $form->get_defaults($dbh, \@{[qw(company address tel fax companyemail companywebsite)]});
   for (keys %defaults) { $form->{$_} = $defaults{$_} }
 
-  # Rekonsiliasi terakhir (sumber periode & hitungan fisik).
-  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum
-                                     FROM cash_recon ORDER BY id DESC LIMIT 1|);
-  if (! $r) {
-    my @now = localtime;
-    my $today = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
-    $r = { id => 0, accno => $FISIK_ACCNO, account_desc => $FISIK_DESC,
-          recon_date => sql_date($today), rdnum => $today, actual_total => 0,
-          entered_by => '', created_at => '', note => '' };
-  }
-
-  my $d = &cashflow_print_data($dbh, $r->{rdnum}, $r);
-
   my $sth = $dbh->prepare(qq|SELECT id, to_char(period_start,'YYYYMMDD') AS sd,
                                    to_char(period_end,'YYYYMMDD') AS ed,
                                    to_char(saved_at,'YYYY-MM-DD HH24:MI') AS saved,
@@ -1410,6 +1529,31 @@ sub laporan_bulanan_print {
   my @rows;
   while (my $row = $sth->fetchrow_hashref) { push @rows, $row }
   $sth->finish;
+  $form->error('Data tidak ditemukan!') unless @rows;
+
+  # Ringkasan mengikuti periode yang dipilih (baris pertama = terbaru),
+  # bukan rekonsiliasi terakhir. Hitungan fisik diambil dari rekonsiliasi
+  # di dalam periode itu; kalau tidak ada, statusnya BELUM DIHITUNG.
+  my @now = localtime;
+  my $today_num = sprintf('%04d%02d%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
+  my $sel = $rows[0];
+  my $r = $dbh->selectrow_hashref(qq|SELECT *, to_char(recon_date, 'YYYYMMDD') AS rdnum
+                                     FROM cash_recon
+                                    WHERE recon_date >= date '|.sql_date($sel->{sd}).qq|'
+                                      AND recon_date <= date '|.sql_date($sel->{ed}).qq|'
+                                    ORDER BY recon_date DESC, id DESC LIMIT 1|);
+  my $rdnum = $r ? $r->{rdnum}
+                 : (($sel->{sd} eq period_start($today_num)) ? $today_num : $sel->{ed});
+  if (! $r) {
+    $r = { id => 0, accno => $FISIK_ACCNO, account_desc => $FISIK_DESC,
+          recon_date => sql_date($rdnum), rdnum => $rdnum, actual_total => 0,
+          entered_by => '', created_at => '', note => '' };
+  }
+  # Periode lama memakai rekonstruksi per akhir periode.
+  $r->{asof} = ($sel->{sd} ne period_start($today_num)) ? 1 : 0;
+
+  my $d = &cashflow_print_data($dbh, $rdnum, $r);
+
   $dbh->disconnect;
 
   my $fmt = $d->{fmt};
@@ -1465,7 +1609,7 @@ sub laporan_bulanan_print {
   $form->{komisi_tex} = 'Komisi Marketing & '.$fmt->($d->{commission_outstanding}).' \\';
 
   $form->{status_table} = qq|<table width=100% border=0 cellpadding=3 style="margin-bottom:10px">
-  <tr><th align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1015 Kas Rupiah</th></tr>
+  <tr><th align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1015 Kas Rupiah &mdash; |.htmlescape($d->{period_text}).qq|</th></tr>
   <tr><td>Status: <b>|.htmlescape($d->{status_live}).qq|</b> (|.$fmt->($d->{diff_live}).qq|) &nbsp; GL: |.$fmt->($d->{book_live}).qq| &nbsp; Fisik: |.$fmt->($d->{actual_total}).qq|</td></tr>
   <tr><td>Audit: |.htmlescape($d->{entered_by}).qq|</td></tr>
 </table>|;
@@ -1547,7 +1691,7 @@ sub laporan_bulanan_print {
   push @dep_tex, '\\multicolumn{2}{r}{} & '.$fmt->($d->{dep_total}).' \\\\';
   $form->{dep_tex} = join("\n", @dep_tex);
 
-  $form->{status_tex} = $tex_esc->('Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});
+  $form->{status_tex} = $tex_esc->($d->{period_text}.'  Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});
 
   my @per_tex;
   for my $row (@rows) {

@@ -99,6 +99,22 @@ tar -xzf "$BACKUP_DIR/sql-ledger-app.tar.gz" -C "$APP_DIR"
 chown -R www-data:www-data "$APP_DIR"
 chmod 711 "$APP_DIR/users" "$APP_DIR/templates" "$APP_DIR/spool" || true
 
+# Baru setelah ekstraksi berhasil: hapus file lama yang sudah tidak ada di
+# arsip (mis. template yang dihapus/di-rename), supaya hasil restore sama
+# persis dengan isi backup. users/ dan spool/ dikecualikan karena berisi
+# data runtime (sesi login, antrian cetak). Tidak fatal bila gagal.
+PRUNE_TMP="$(mktemp -d)"
+tar -tzf "$BACKUP_DIR/sql-ledger-app.tar.gz" | grep -v '/$' | LC_ALL=C sort -u > "$PRUNE_TMP/archive" || true
+cut -d/ -f1 "$PRUNE_TMP/archive" | LC_ALL=C sort -u | while IFS= read -r top; do
+  case "$top" in users|spool) continue ;; esac
+  [[ -d "$APP_DIR/$top" ]] || continue
+  ( cd "$APP_DIR" && find "$top" \( -type f -o -type l \) ) | LC_ALL=C sort > "$PRUNE_TMP/disk"
+  LC_ALL=C comm -13 "$PRUNE_TMP/archive" "$PRUNE_TMP/disk" | while IFS= read -r stale; do
+    rm -f "$APP_DIR/$stale" 2>/dev/null || true
+  done
+done || echo "PERINGATAN: gagal memangkas file lama; aplikasi sudah direstore." >&2
+rm -rf "$PRUNE_TMP"
+
 # Hapus penanda sesi lama agar user bisa login setelah restore
 # (kalau tidak, muncul "sedang login di perangkat lain").
 rm -f "$APP_DIR"/users/*.active

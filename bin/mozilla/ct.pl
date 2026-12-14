@@ -521,7 +521,7 @@ sub include_in_report {
   push @f, qq|<input name="l_terms" type=checkbox class=checkbox value=Y> |.$locale->text('Terms');
   push @f, qq|<input name="l_language" type=checkbox class=checkbox value=Y> |.$locale->text('Language');
   push @f, qq|<input name="l_remittancevoucher" type=checkbox class=checkbox value=Y> |.$locale->text('Remittance Voucher');
-  push @f, qq|<input name="l_startdate" type=checkbox class=checkbox value=Y> |.$locale->text('Startdate');
+  push @f, qq|<input name="l_startdate" type=checkbox class=checkbox value=Y $form->{l_startdate}> |.$locale->text('Startdate');
   push @f, qq|<input name="l_enddate" type=checkbox class=checkbox value=Y> |.$locale->text('Enddate');
 
   my @isp = ();
@@ -640,7 +640,7 @@ sub search {
 
   $form->{title} = $locale->text('Search') unless $form->{title};
 
-  for (qw(name contact phone email address)) { $form->{"l_$_"} = 'checked' }
+  for (qw(name contact phone email address startdate)) { $form->{"l_$_"} = 'checked' }
   $form->{l_site} = 'checked' if $form->{db} eq 'customer';
   for (qw(billing_type employee bandwidth monthly_fee isp_status)) { $form->{"l_$_"} = 'checked' if $form->{db} eq 'customer' }
 

@@ -21,9 +21,10 @@
   \begin{tabular}[b]{rl@{}}
   Tel: & <%tel%> \\
   \end{tabular}
-
-  \rule[1.5em]{\textwidth}{0.5pt}
 }
+
+\vspace{1mm}
+\noindent\rule{\textwidth}{0.5pt}
 
 \begin{center}
 {\large\bfseries CASHFLOW - LAPORAN BULANAN}\\[1mm]
@@ -69,6 +70,15 @@ Akun & Awal & Masuk & Keluar & Akhir \\
 \hline
 <%dep_tex%>
 \end{tabular*}
+
+\vspace{3mm}
+\textbf{Laporan Periode}\\
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{<%period_colspec%>}
+<%period_headers_tex%> \\ \hline
+<%period_tex%>
+\end{tabular}%
+}
 
 \vspace{3mm}
 

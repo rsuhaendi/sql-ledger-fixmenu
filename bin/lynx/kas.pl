@@ -205,6 +205,7 @@ sub ar_billed {
     SELECT COALESCE(SUM(s.sellprice), 0)
       FROM cycles s
      WHERE s.cycle > $pred_from
+       AND s.cycle >= date '$start_sql'
        AND s.cycle <= date '$end_sql'
        AND (s.enddate IS NULL OR s.cycle <= s.enddate)
        AND (s.isp_status IS NULL OR s.isp_status != 'Suspend')

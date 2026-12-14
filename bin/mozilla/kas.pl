@@ -2085,23 +2085,28 @@ sub laporan_bulanan_print {
       $nc_total += $nr->{monthly_fee} || 0;
       my $nm = $nr->{name} || '';
       $nm .= ' / '.$nr->{firstname} if $nr->{firstname} && lc($nr->{firstname}) ne lc($nr->{name});
-      push @nc_rows, join(' & ', map { $tex_esc->($_) } (
-        $nm, $nr->{address} || '', $nr->{site} || '', $nr->{salesperson} || '',
-        $fmt->($nr->{registration_fee}), cf_date($nr->{registrationdate}),
-        $nr->{created_by} || '', $nr->{bandwidth} || '',
-        $fmt->($nr->{monthly_fee}))).' \\\\';
+      push @nc_rows, join(' & ', (
+        map { $tex_esc->($_) } (
+          $nm, $nr->{address} || '', $nr->{site} || '', $nr->{salesperson} || ''),
+        '\\hfill '.$fmt->($nr->{registration_fee}),
+        '\\hfill '.cf_date($nr->{registrationdate}),
+        $tex_esc->($nr->{created_by} || ''),
+        '\\hfill '.($nr->{bandwidth} || ''),
+        '\\hfill '.$fmt->($nr->{monthly_fee}))).' \\\\';
     }
     $nc_tex = '\vspace{3mm}'."\n"
-      .'\\textbf{'.scalar(@newcust).' pelanggan baru periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
-      .'\\resizebox{\\textwidth}{!}{%'."\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2cm}p{2.2cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\begin{longtable}{p{2.6cm}p{2.9cm}p{1cm}p{2.1cm}p{1.8cm}p{1.8cm}p{1.8cm}p{1.4cm}p{1.6cm}}'."\n"
+      .'\\multicolumn{9}{l}{\\textbf{'.scalar(@newcust).' pelanggan baru periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}}'."\\\\[1mm]\n"
       .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endfirsthead'."\n"
+      .'\\hline'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endhead'."\n"
       .join("\n", @nc_rows)."\n"
       .'\\hline'."\n"
-      .'\\multicolumn{8}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($nc_total).' \\\\'."\n"
-      .'\\end{tabular}%'."\n"
-      .'}'."\n";
+      .'\\multicolumn{8}{r}{\\textbf{Total Biaya Bulanan}} & \\hfill '.$fmt->($nc_total).' \\\\'."\n"
+      .'\\end{longtable}'."\n";
   }
   $form->{newcust_tex} = $nc_tex;
 
@@ -2123,14 +2128,18 @@ sub laporan_bulanan_print {
         $fmt->($sr->{monthly_fee}))).' \\\\';
     }
     $sp_tex = '\vspace{3mm}'."\n"
-      .'\\textbf{'.scalar(@suspcust).' pelanggan suspend periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2.4cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\begin{longtable}{p{2.8cm}p{3.2cm}p{1cm}p{2.1cm}p{2.4cm}p{1.9cm}p{1.4cm}r}'."\n"
+      .'\\multicolumn{8}{l}{\\textbf{'.scalar(@suspcust).' pelanggan suspend periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}}'."\\\\[1mm]\n"
       .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endfirsthead'."\n"
+      .'\\hline'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endhead'."\n"
       .join("\n", @sp_rows)."\n"
       .'\\hline'."\n"
       .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($sp_total).' \\\\'."\n"
-      .'\\end{tabular}'."\n";
+      .'\\end{longtable}'."\n";
   }
   $form->{suspend_tex} = $sp_tex;
 
@@ -2152,14 +2161,18 @@ sub laporan_bulanan_print {
         $fmt->($rr->{monthly_fee}))).' \\\\';
     }
     $rs_tex = '\vspace{3mm}'."\n"
-      .'\\textbf{'.scalar(@resumecust).' pelanggan aktif kembali periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2.4cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\begin{longtable}{p{2.8cm}p{3.2cm}p{1cm}p{2.1cm}p{2.4cm}p{1.9cm}p{1.4cm}r}'."\n"
+      .'\\multicolumn{8}{l}{\\textbf{'.scalar(@resumecust).' pelanggan aktif kembali periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}}'."\\\\[1mm]\n"
       .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endfirsthead'."\n"
+      .'\\hline'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endhead'."\n"
       .join("\n", @rs_rows)."\n"
       .'\\hline'."\n"
       .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($rs_total).' \\\\'."\n"
-      .'\\end{tabular}'."\n";
+      .'\\end{longtable}'."\n";
   }
   $form->{resume_tex} = $rs_tex;
 

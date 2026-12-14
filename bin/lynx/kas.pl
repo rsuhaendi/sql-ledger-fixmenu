@@ -74,26 +74,36 @@ sub sql_date {
   return substr($num,0,4).'-'.substr($num,4,2).'-'.substr($num,6,2);
 }
 
+# Akhir periode satu bulan: tanggal 15, kecuali jatuh hari Minggu -> 14.
+sub cutoff_end {
+  my ($y, $m) = @_;
+  require Time::Local;
+  my $d = ((gmtime(Time::Local::timegm(0, 0, 0, 15, $m - 1, $y)))[6] == 0) ? 14 : 15;
+  return sprintf('%04d%02d%02d', $y, $m, $d);
+}
+
 sub period_start {
-  # Siklus tagih: cutoff 16 s.d. 15 bulan berikutnya
+  # Siklus tagih: sehari setelah cutoff bulan sebelumnya.
   my ($rdnum) = @_;
-  my $y = int(substr($rdnum, 0, 4));
-  my $m = int(substr($rdnum, 4, 2));
-  my $start = sprintf('%04d%02d16', $y, $m);
-  if ($rdnum lt $start) {
-    my ($py, $pm) = ($m == 1) ? ($y - 1, 12) : ($y, $m - 1);
-    $start = sprintf('%04d%02d16', $py, $pm);
-  }
-  return $start;
+  my $pe = period_end($rdnum);
+  my ($y, $m) = (int(substr($pe, 0, 4)), int(substr($pe, 4, 2)));
+  $m--;
+  if ($m < 1) { $m = 12; $y-- }
+  my $prev = cutoff_end($y, $m);
+  return substr($prev, 0, 6).sprintf('%02d', int(substr($prev, 6, 2)) + 1);
 }
 
 sub period_end {
   my ($rdnum) = @_;
-  my $start = &period_start($rdnum);
-  my $y = int(substr($start, 0, 4));
-  my $m = int(substr($start, 4, 2));
-  my ($ey, $em) = ($m == 12) ? ($y + 1, 1) : ($y, $m + 1);
-  return sprintf('%04d%02d15', $ey, $em);
+  my $y = int(substr($rdnum, 0, 4));
+  my $m = int(substr($rdnum, 4, 2));
+  my $pe = cutoff_end($y, $m);
+  if ($rdnum gt $pe) {
+    $m++;
+    if ($m > 12) { $m = 1; $y++ }
+    $pe = cutoff_end($y, $m);
+  }
+  return $pe;
 }
 
 sub fmt_ymd {

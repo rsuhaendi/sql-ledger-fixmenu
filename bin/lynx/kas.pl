@@ -1517,7 +1517,31 @@ sub laporan_bulanan_print {
   $form->{format} = (($form->{format} || '') =~ /(pdf|ps)/) ? 'pdf' : 'html';
   $form->{media} = $form->{media} || 'screen';
   $form->{media} = 'screen' if $form->{format} eq 'html';
-  $form->{OUT} = '| lpr' if $form->{media} ne 'screen';
+  # Konfirmasi sebelum mencetak ke printer (halaman, bukan popup JS),
+  # mengikuti pola bawaan SQL-Ledger.
+  if ($form->{media} ne 'screen' && ! $form->{confirmed}) {
+    $form->header;
+    print qq|<body>
+<form method=post action=$form->{script}>
+|;
+    $form->hide_form(qw(path login print_ids format media));
+    print qq|<input type=hidden name=action value="laporan_bulanan_print">
+<input type=hidden name=confirmed value=1>
+<h2 class=confirm>|.$locale->text('Confirm!').qq|</h2>
+<h4>Kirim laporan yang dipilih ke printer?</h4>
+<p><input class=submit type=submit value="|.$locale->text('Continue').qq|">
+<a href="$form->{script}?action=laporan_bulanan&path=|.$form->escape($form->{path},1).qq|&login=|.$form->escape($form->{login},1).qq|"><input class=submit type=button value="|.$locale->text('Cancel').qq|"></a>
+</form>
+</body>
+</html>|;
+    return;
+  }
+  if ($form->{media} ne 'screen') {
+    # Kirim ke antrian CUPS (driver Gutenprint untuk Epson L210).
+    # Output "request id ..." dari lp dibuang agar tidak dianggap
+    # header HTTP oleh Apache (penyebab Internal Server Error).
+    $form->{OUT} = '| lp -d EpsonL210 >/dev/null';
+  }
 
   my $dbh = $form->dbconnect(\%myconfig);
 
@@ -1747,6 +1771,32 @@ sub laporan_bulanan_print {
 
   # Laporan ini memakai pdflatex agar orientasi landscape & logo PNG berlaku.
   $form->parse_template(\%myconfig, $userspath, 0, 0);
+
+  # Setelah dikirim ke printer, Apache tetap butuh respons (bukan output kosong).
+  if ($form->{media} ne 'screen') {
+    my $print_rc = $?;
+    my $p_url = $form->escape($form->{path}, 1);
+    my $lg_url = $form->escape($form->{login}, 1);
+    my $k = 0;
+    my $list = '';
+    for my $row (@rows) {
+      $k++; $k %= 2;
+      $list .= qq|<tr class=listrow$k><td nowrap>|.htmlescape(cf_date($row->{sd}).' - '.cf_date($row->{ed})).qq|</td><td align=right>|.$fmt->($row->{revenue}).qq|</td><td align=right>|.$fmt->($row->{paid}).qq|</td><td align=right>|.$fmt->($row->{deposit_total}).qq|</td><td align=right>|.$fmt->($row->{gl_total}).qq|</td></tr>|;
+    }
+    my $status = ($print_rc >> 8)
+      ? '<b style="color:#c00">Gagal mengirim ke printer.</b>'
+      : 'Laporan sudah dikirim ke printer <b>EpsonL210</b>.';
+    $form->header;
+    print qq|<body>
+<table width=100%><tr><th class=listtop>Cetak Laporan Bulanan</th></tr></table>
+<p>$status</p>
+<table width=100% border=0 cellpadding=2>
+  <tr class=listheading><th align=left>Periode</th><th align=right>Revenue</th><th align=right>Paid</th><th align=right>Deposit</th><th align=right>GL Total</th></tr>
+  $list
+</table>
+<p><a href="$form->{script}?action=laporan_bulanan&path=$p_url&login=$lg_url"><input class=submit type=button value="Kembali"></a></p>
+</body></html>|;
+  }
 }
 
 sub trace {

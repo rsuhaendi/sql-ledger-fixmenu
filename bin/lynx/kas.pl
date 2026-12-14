@@ -161,6 +161,61 @@ sub period_balance {
   return $dbh->selectrow_hashref($query);
 }
 
+# Nilai tagihan cron untuk periode: invoice yang sudah terbit dalam periode
+# ditambah prediksi siklus yang belum terbit sampai akhir periode (mengikuti
+# logika antrian cron). Dipakai sebagai penyebut Progress.
+sub ar_billed {
+  my ($dbh, $start_sql, $end_sql, $asof) = @_;
+
+  my ($billed) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(a.amount), 0)
+      FROM ar a
+     WHERE a.approved = '1'
+       AND a.billing_cycle IS NOT NULL
+       AND a.billing_cycle >= date '$start_sql'
+       AND a.billing_cycle <= date '$end_sql'
+       |.($asof ? "AND a.billing_cycle <= date '$asof'" : '')) || 0;
+
+  # Siklus yang belum terbit: cron menagih siklus <= hari ini, sisanya
+  # diprediksi memakai harga paket sampai akhir periode.
+  my $pred_from = $asof ? "date '$asof'" : 'current_date';
+  my ($predicted) = $dbh->selectrow_array(qq|
+    WITH base AS (
+      SELECT c.id AS customer_id, c.enddate, c.isp_status, c.billing_resume,
+             p.sellprice,
+             (c.startdate
+               + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
+                       THEN 0 ELSE 1 END \|\| ' months')::interval)::date AS base_cycle
+        FROM customer c
+        JOIN parts p ON (p.id = c.package_part_id)
+       WHERE c.startdate IS NOT NULL
+    ), due AS (
+      SELECT b.*, GREATEST(b.base_cycle, COALESCE(b.billing_resume, b.base_cycle)) AS first_cycle
+        FROM base b
+    ), cycles AS (
+      SELECT d.*,
+             (d.first_cycle + (g.n \|\| ' months')::interval)::date AS cycle
+        FROM due d
+        CROSS JOIN LATERAL generate_series(
+          0,
+          GREATEST(0, (date_part('year',  age(date '$end_sql', d.first_cycle)) * 12
+                     + date_part('month', age(date '$end_sql', d.first_cycle)))::int)
+        ) AS g(n)
+    )
+    SELECT COALESCE(SUM(s.sellprice), 0)
+      FROM cycles s
+     WHERE s.cycle > $pred_from
+       AND s.cycle <= date '$end_sql'
+       AND (s.enddate IS NULL OR s.cycle <= s.enddate)
+       AND (s.isp_status IS NULL OR s.isp_status != 'Suspend')
+       AND (s.billing_resume IS NULL OR s.cycle >= s.billing_resume)
+       AND NOT EXISTS (SELECT 1 FROM ar a
+                        WHERE a.customer_id = s.customer_id
+                          AND a.billing_cycle = s.cycle))|) || 0;
+
+  return $billed + $predicted;
+}
+
 sub save {
 
   $form->{title} = 'CashFlow - Hasil';
@@ -439,16 +494,11 @@ sub view {
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
   # Revenue, Paid, dan Progress memakai satu dasar yang sama: AR approved
-  # dalam periode. Sebelumnya Paid hanya mengambil invoice belum lunas dan
-  # customer non-Suspend, sehingga bisa 0 padahal Revenue > 0.
-  # Revenue = total biaya bulanan customer aktif (potensi tagihan bulanan).
-  # Paid = total pembayaran dari invoice cron (billing_cycle IS NOT NULL)
-  # yang dibuat dalam periode ini.
-  my $ar_omset = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(monthly_fee::numeric), 0)
-    FROM customer
-    WHERE (isp_status IS NULL OR isp_status != 'Suspend')
-      AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
+  # dalam periode. Revenue = nilai tagihan cron untuk periode (invoice yang
+  # sudah terbit + prediksi siklus yang belum terbit), bukan potensi
+  # monthly_fee. Paid = total pembayaran dari invoice cron
+  # (billing_cycle IS NOT NULL) yang dibuat dalam periode ini.
+  my $ar_omset = ar_billed($dbh, $period_start_sql, $period_end_sql);
   my ($ar_paid) = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.paid), 0)
     FROM ar a
@@ -1312,27 +1362,6 @@ sub cashflow_print_data {
         FROM ar a
        WHERE a.approved = '1' AND a.transdate <= date '$asof'|) || 0;
     $outstanding_ap += $customer_deposit_total;
-    # Revenue: run-rate biaya bulanan customer yang aktif pada tanggal itu.
-    $ar_omset = $dbh->selectrow_array(qq|
-      SELECT COALESCE(SUM(COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee)::numeric), 0)
-        FROM customer c
-        LEFT JOIN LATERAL (
-          SELECT h.new_monthly_fee AS fee
-            FROM customer_package_history h
-           WHERE h.customer_id = c.id AND h.changed_at::date <= date '$asof'
-           ORDER BY h.changed_at DESC, h.id DESC LIMIT 1
-        ) pkg ON true
-        LEFT JOIN LATERAL (
-          SELECT h.status
-            FROM customer_isp_status_history h
-           WHERE h.customer_id = c.id AND h.changed_at::date <= date '$asof'
-           ORDER BY h.changed_at DESC, h.id DESC LIMIT 1
-        ) st ON true
-       WHERE c.startdate <= date '$asof'
-         AND (c.enddate IS NULL OR c.enddate >= date '$asof')
-         AND COALESCE(st.status, c.isp_status, 'Aktif') <> 'Suspend'
-         AND COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee) IS NOT NULL
-         AND COALESCE(NULLIF(pkg.fee, ''), c.monthly_fee) <> ''|) || 0;
   } else {
     $outstanding_ar = $dbh->selectrow_array(qq|
       SELECT COALESCE(SUM(a.amount - a.paid), 0)
@@ -1358,12 +1387,9 @@ sub cashflow_print_data {
         HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
       ) deposit_rows|) || 0;
     $outstanding_ap += $customer_deposit_total;
-    $ar_omset = $dbh->selectrow_array(qq|
-      SELECT COALESCE(SUM(monthly_fee::numeric), 0)
-      FROM customer
-      WHERE (isp_status IS NULL OR isp_status != 'Suspend')
-        AND monthly_fee IS NOT NULL AND monthly_fee <> ''|) || 0;
   }
+  # Revenue = nilai tagihan cron untuk periode (sama seperti halaman utama).
+  $ar_omset = ar_billed($dbh, $period_start_sql, $period_end_sql, $asof);
   my ($ar_paid) = $dbh->selectrow_array(qq|
     SELECT COALESCE(SUM(a.paid), 0)
     FROM ar a

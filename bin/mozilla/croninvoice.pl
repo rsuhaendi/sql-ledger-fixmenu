@@ -242,9 +242,15 @@ sub generate {
       $tax_sth->finish;
       $one->{taxaccounts} = join ' ', @taxes;
 
-      # Guard: jangan dobel untuk customer+cycle yang sama
+      # Guard: jangan dobel untuk customer+cycle yang sama, termasuk invoice
+      # lama yang billing_cycle-nya kosong tetapi transdate-nya = siklus.
       my ($exists_now) = $dbh->selectrow_array(
-        qq|SELECT id FROM ar WHERE customer_id = $cid AND billing_cycle = date '$cycle' LIMIT 1|);
+        qq|SELECT id FROM ar
+            WHERE customer_id = $cid
+              AND (billing_cycle = date '$cycle'
+                   OR (billing_cycle IS NULL AND invoice = true
+                       AND transdate = date '$cycle'))
+            LIMIT 1|);
       if ($exists_now) {
         push @logs, "SKIP $base->{name} $cycle: sudah ada invoice";
         next;
@@ -387,8 +393,18 @@ sub report {
            to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
            a.id AS ar_id, a.invnumber
       FROM cycles s
-      LEFT JOIN ar a
-             ON (a.customer_id = s.customer_id AND a.billing_cycle = s.cycle)
+      LEFT JOIN LATERAL (
+        SELECT a2.id, a2.invnumber
+          FROM ar a2
+         WHERE a2.customer_id = s.customer_id
+           AND (a2.billing_cycle = s.cycle
+                -- Invoice lama kadang tanpa billing_cycle; transdate = siklus
+                -- tetap dianggap sudah ditagih supaya tidak dobel.
+                OR (a2.billing_cycle IS NULL AND a2.invoice = true
+                    AND a2.transdate = s.cycle))
+         ORDER BY (a2.billing_cycle = s.cycle) DESC, a2.id
+         LIMIT 1
+      ) a ON true
       $where
      ORDER BY s.cycle DESC, s.name, s.customer_id
   };

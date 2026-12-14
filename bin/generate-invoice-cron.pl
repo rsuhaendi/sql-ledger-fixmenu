@@ -153,8 +153,17 @@ my $due_query = q{
   SELECT s.*, to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
          coalesce(lower(s.billing_type),'prabayar') AS billing_type_norm
     FROM cycles s
-    LEFT JOIN ar a
-           ON (a.customer_id = s.customer_id AND a.billing_cycle = s.cycle)
+    LEFT JOIN LATERAL (
+      SELECT a2.id
+        FROM ar a2
+       WHERE a2.customer_id = s.customer_id
+         AND (a2.billing_cycle = s.cycle
+              -- Invoice lama kadang tanpa billing_cycle; transdate = siklus
+              -- tetap dianggap sudah ditagih supaya tidak dobel.
+              OR (a2.billing_cycle IS NULL AND a2.invoice = true
+                  AND a2.transdate = s.cycle))
+       LIMIT 1
+    ) a ON true
    WHERE s.cycle <= current_date
      AND (s.enddate IS NULL OR s.cycle <= s.enddate)
      AND a.id IS NULL
@@ -273,9 +282,15 @@ while (my $row = $sth->fetchrow_hashref) {
   $tax_sth->finish;
   $one->{taxaccounts} = join ' ', @taxes;
 
-  # Guard: jangan dobel untuk customer+cycle yang sama
+  # Guard: jangan dobel untuk customer+cycle yang sama, termasuk invoice
+  # lama yang billing_cycle-nya kosong tetapi transdate-nya = siklus.
   my ($exists_now) = $dbh->selectrow_array(
-    qq|SELECT id FROM ar WHERE customer_id = $row->{customer_id} AND billing_cycle = date '$cycle' LIMIT 1|);
+    qq|SELECT id FROM ar
+        WHERE customer_id = $row->{customer_id}
+          AND (billing_cycle = date '$cycle'
+               OR (billing_cycle IS NULL AND invoice = true
+                   AND transdate = date '$cycle'))
+        LIMIT 1|);
   if ($exists_now) {
     print "SKIP $row->{name} $cycle: sudah ada invoice\n";
     next;

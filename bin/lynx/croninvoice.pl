@@ -139,7 +139,15 @@ sub generate {
              a.id AS ar_id
         FROM customer c
         JOIN parts p ON (p.id = c.package_part_id)
-        LEFT JOIN ar a ON (a.customer_id = c.id AND a.billing_cycle = date '$cycle')
+        LEFT JOIN LATERAL (
+          SELECT a2.id
+            FROM ar a2
+           WHERE a2.customer_id = c.id
+             AND (a2.billing_cycle = date '$cycle'
+                  OR (a2.billing_cycle IS NULL AND a2.invoice = true
+                      AND a2.transdate = date '$cycle'))
+           LIMIT 1
+        ) a ON true
        WHERE c.id = $cid}, undef);
 
     unless ($row) {
@@ -407,8 +415,18 @@ sub report {
            to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,
            a.id AS ar_id, a.invnumber
       FROM cycles s
-      LEFT JOIN ar a
-             ON (a.customer_id = s.customer_id AND a.billing_cycle = s.cycle)
+      LEFT JOIN LATERAL (
+        SELECT a2.id, a2.invnumber
+          FROM ar a2
+         WHERE a2.customer_id = s.customer_id
+           AND (a2.billing_cycle = s.cycle
+                -- Invoice lama kadang tanpa billing_cycle; transdate = siklus
+                -- tetap dianggap sudah ditagih supaya tidak dobel.
+                OR (a2.billing_cycle IS NULL AND a2.invoice = true
+                    AND a2.transdate = s.cycle))
+         ORDER BY (a2.billing_cycle = s.cycle) DESC, a2.id
+         LIMIT 1
+      ) a ON true
       $where
      ORDER BY s.cycle DESC, s.name, s.customer_id
   };

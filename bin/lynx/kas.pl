@@ -1685,6 +1685,27 @@ sub laporan_bulanan_print {
 
     $fmt = $d->{fmt};
 
+    # Jumlah pelanggan pada akhir periode (ringkasan di atas tabel periode).
+    {
+      my $ed = sql_date($sel->{ed});
+      my ($total, $susp) = $dbh->selectrow_array(qq|
+        SELECT COUNT(*),
+               COUNT(*) FILTER (WHERE COALESCE(st.status, c.isp_status, 'Aktif') = 'Suspend')
+          FROM customer c
+          LEFT JOIN LATERAL (
+            SELECT h.status
+              FROM customer_isp_status_history h
+             WHERE h.customer_id = c.id
+               AND h.changed_at::date <= date '$ed'
+             ORDER BY h.changed_at DESC, h.id DESC LIMIT 1
+          ) st ON true
+         WHERE COALESCE(c.registrationdate, c.startdate) <= date '$ed'
+           AND (c.enddate IS NULL OR c.enddate >= date '$ed')|);
+      my $active = $total - $susp;
+      $form->{customer_stats} = qq|<p style="margin:4px 0"><b>Total $total pelanggan, $active aktif, $susp suspend</b></p>|;
+      $form->{customer_stats_tex} = '\\textbf{Total '.$total.' pelanggan, '.$active.' aktif, '.$susp.' suspend}'."\\\\[1mm]\n";
+    }
+
     # Detail pelanggan baru periode ini (untuk koreksi input admin).
     my @newcust = ();
     {
@@ -1889,8 +1910,8 @@ sub laporan_bulanan_print {
   my $nc_html = '';
   if (@newcust) {
     $nc_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
-  <tr><th colspan=9 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@newcust).qq| pelanggan baru periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
-  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Biaya Registrasi</th><th align=center style="border-bottom:1px solid #999">Tanggal Registrasi</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+  <tr><th colspan=9 align=left style="padding:4px 2px;border-top:1px solid #999;border-bottom:1px solid #999">|.scalar(@newcust).qq| pelanggan baru periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Biaya Registrasi</th><th align=center style="border-bottom:1px solid #999">Tanggal Registrasi</th><th align=left style="border-bottom:1px solid #999">Oleh</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th></tr>|;
     my $nc_total = 0;
     for my $nr (@newcust) {
       $nc_total += $nr->{monthly_fee} || 0;
@@ -1902,11 +1923,11 @@ sub laporan_bulanan_print {
         .qq|</td><td align=left>|.htmlescape($nr->{salesperson})
         .qq|</td><td align=right>|.$fmt->($nr->{registration_fee})
         .qq|</td><td align=center nowrap>|.cf_date($nr->{registrationdate})
+        .qq|</td><td align=left>|.htmlescape($nr->{created_by})
         .qq|</td><td align=right>|.htmlescape($nr->{bandwidth})
-        .qq|</td><td align=right>|.$fmt->($nr->{monthly_fee})
-        .qq|</td><td align=left>|.htmlescape($nr->{created_by}).qq|</td></tr>|;
+        .qq|</td><td align=right>|.$fmt->($nr->{monthly_fee}).qq|</td></tr>|;
     }
-    $nc_html .= qq|<tr><td colspan=7 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($nc_total).qq|</b></td><td></td></tr>|;
+    $nc_html .= qq|<tr><td colspan=8 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($nc_total).qq|</b></td></tr>|;
     $nc_html .= qq|</table>|;
   }
   $form->{newcust_table} = $nc_html;
@@ -1915,8 +1936,8 @@ sub laporan_bulanan_print {
   my $sp_html = '';
   if (@suspcust) {
     $sp_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
-  <tr><th colspan=8 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@suspcust).qq| pelanggan suspend periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
-  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=center style="border-bottom:1px solid #999">Tanggal Suspend</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+  <tr><th colspan=8 align=left style="padding:4px 2px;border-top:1px solid #999;border-bottom:1px solid #999">|.scalar(@suspcust).qq| pelanggan suspend periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=center style="border-bottom:1px solid #999">Tanggal Suspend</th><th align=left style="border-bottom:1px solid #999">Oleh</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th></tr>|;
     my $sp_total = 0;
     for my $sr (@suspcust) {
       $sp_total += $sr->{monthly_fee} || 0;
@@ -1926,12 +1947,12 @@ sub laporan_bulanan_print {
         .qq|</td><td align=left>|.htmlescape($sr->{address})
         .qq|</td><td align=left>|.htmlescape($sr->{site})
         .qq|</td><td align=left>|.htmlescape($sr->{salesperson})
-        .qq|</td><td align=right>|.htmlescape($sr->{bandwidth})
-        .qq|</td><td align=right>|.$fmt->($sr->{monthly_fee})
         .qq|</td><td align=center nowrap>|.cf_date($sr->{suspend_date}).' '.htmlescape($sr->{suspend_time})
-        .qq|</td><td align=left>|.htmlescape($sr->{suspend_by}).qq|</td></tr>|;
+        .qq|</td><td align=left>|.htmlescape($sr->{suspend_by})
+        .qq|</td><td align=right>|.htmlescape($sr->{bandwidth})
+        .qq|</td><td align=right>|.$fmt->($sr->{monthly_fee}).qq|</td></tr>|;
     }
-    $sp_html .= qq|<tr><td colspan=5 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($sp_total).qq|</b></td><td></td><td></td></tr>|;
+    $sp_html .= qq|<tr><td colspan=7 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($sp_total).qq|</b></td></tr>|;
     $sp_html .= qq|</table>|;
   }
   $form->{suspend_table} = $sp_html;
@@ -1940,8 +1961,8 @@ sub laporan_bulanan_print {
   my $rs_html = '';
   if (@resumecust) {
     $rs_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
-  <tr><th colspan=8 align=left style="padding:4px 2px;border-bottom:1px solid #999">|.scalar(@resumecust).qq| pelanggan aktif kembali periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
-  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th><th align=center style="border-bottom:1px solid #999">Tanggal Aktif</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+  <tr><th colspan=8 align=left style="padding:4px 2px;border-top:1px solid #999;border-bottom:1px solid #999">|.scalar(@resumecust).qq| pelanggan aktif kembali periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=center style="border-bottom:1px solid #999">Tanggal Aktif</th><th align=left style="border-bottom:1px solid #999">Oleh</th><th align=right style="border-bottom:1px solid #999">Paket (Mbps)</th><th align=right style="border-bottom:1px solid #999">Biaya Bulanan</th></tr>|;
     my $rs_total = 0;
     for my $rr (@resumecust) {
       $rs_total += $rr->{monthly_fee} || 0;
@@ -1951,12 +1972,12 @@ sub laporan_bulanan_print {
         .qq|</td><td align=left>|.htmlescape($rr->{address})
         .qq|</td><td align=left>|.htmlescape($rr->{site})
         .qq|</td><td align=left>|.htmlescape($rr->{salesperson})
-        .qq|</td><td align=right>|.htmlescape($rr->{bandwidth})
-        .qq|</td><td align=right>|.$fmt->($rr->{monthly_fee})
         .qq|</td><td align=center nowrap>|.cf_date($rr->{aktif_date}).' '.htmlescape($rr->{aktif_time})
-        .qq|</td><td align=left>|.htmlescape($rr->{aktif_by}).qq|</td></tr>|;
+        .qq|</td><td align=left>|.htmlescape($rr->{aktif_by})
+        .qq|</td><td align=right>|.htmlescape($rr->{bandwidth})
+        .qq|</td><td align=right>|.$fmt->($rr->{monthly_fee}).qq|</td></tr>|;
     }
-    $rs_html .= qq|<tr><td colspan=5 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($rs_total).qq|</b></td><td></td><td></td></tr>|;
+    $rs_html .= qq|<tr><td colspan=7 align=right><b>Total Biaya Bulanan</b></td><td align=right><b>|.$fmt->($rs_total).qq|</b></td></tr>|;
     $rs_html .= qq|</table>|;
   }
   $form->{resume_table} = $rs_html;
@@ -2055,7 +2076,7 @@ sub laporan_bulanan_print {
   my $nc_tex = '';
   if (@newcust) {
     my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Biaya Registrasi',
-              'Tanggal Registrasi', 'Paket (Mbps)', 'Biaya Bulanan', 'Oleh');
+              'Tanggal Registrasi', 'Oleh', 'Paket (Mbps)', 'Biaya Bulanan');
     my @nc_rows;
     my $nc_total = 0;
     for my $nr (@newcust) {
@@ -2065,17 +2086,18 @@ sub laporan_bulanan_print {
       push @nc_rows, join(' & ', map { $tex_esc->($_) } (
         $nm, $nr->{address} || '', $nr->{site} || '', $nr->{salesperson} || '',
         $fmt->($nr->{registration_fee}), cf_date($nr->{registrationdate}),
-        $nr->{bandwidth} || '', $fmt->($nr->{monthly_fee}),
-        $nr->{created_by} || '')).' \\\\';
+        $nr->{created_by} || '', $nr->{bandwidth} || '',
+        $fmt->($nr->{monthly_fee}))).' \\\\';
     }
     $nc_tex = '\vspace{3mm}'."\n"
       .'\\textbf{'.scalar(@newcust).' pelanggan baru periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
       .'\\resizebox{\\textwidth}{!}{%'."\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2cm}p{2.2cm}p{1.2cm}rp{1.8cm}}'."\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2cm}p{2.2cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
       .join("\n", @nc_rows)."\n"
       .'\\hline'."\n"
-      .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($nc_total).' & \\\\'."\n"
+      .'\\multicolumn{8}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($nc_total).' \\\\'."\n"
       .'\\end{tabular}%'."\n"
       .'}'."\n";
   }
@@ -2084,8 +2106,8 @@ sub laporan_bulanan_print {
   # Tabel detail pelanggan suspend (LaTeX).
   my $sp_tex = '';
   if (@suspcust) {
-    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Paket (Mbps)',
-              'Biaya Bulanan', 'Tanggal Suspend', 'Oleh');
+    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Tanggal Suspend',
+              'Oleh', 'Paket (Mbps)', 'Biaya Bulanan');
     my @sp_rows;
     my $sp_total = 0;
     for my $sr (@suspcust) {
@@ -2094,17 +2116,18 @@ sub laporan_bulanan_print {
       $nm .= ' / '.$sr->{firstname} if $sr->{firstname} && lc($sr->{firstname}) ne lc($sr->{name});
       push @sp_rows, join(' & ', map { $tex_esc->($_) } (
         $nm, $sr->{address} || '', $sr->{site} || '', $sr->{salesperson} || '',
-        $sr->{bandwidth} || '', $fmt->($sr->{monthly_fee}),
         cf_date($sr->{suspend_date}).' '.($sr->{suspend_time} || ''),
-        $sr->{suspend_by} || '')).' \\\\';
+        $sr->{suspend_by} || '', $sr->{bandwidth} || '',
+        $fmt->($sr->{monthly_fee}))).' \\\\';
     }
     $sp_tex = '\vspace{3mm}'."\n"
       .'\\textbf{'.scalar(@suspcust).' pelanggan suspend periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}rr p{2.4cm}p{1.8cm}}'."\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2.4cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
       .join("\n", @sp_rows)."\n"
       .'\\hline'."\n"
-      .'\\multicolumn{5}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($sp_total).' & & \\\\'."\n"
+      .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($sp_total).' \\\\'."\n"
       .'\\end{tabular}'."\n";
   }
   $form->{suspend_tex} = $sp_tex;
@@ -2112,8 +2135,8 @@ sub laporan_bulanan_print {
   # Tabel detail pelanggan aktif kembali (LaTeX).
   my $rs_tex = '';
   if (@resumecust) {
-    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Paket (Mbps)',
-              'Biaya Bulanan', 'Tanggal Aktif', 'Oleh');
+    my @th = ('Customer', 'Address', 'Site', 'Salesperson', 'Tanggal Aktif',
+              'Oleh', 'Paket (Mbps)', 'Biaya Bulanan');
     my @rs_rows;
     my $rs_total = 0;
     for my $rr (@resumecust) {
@@ -2122,17 +2145,18 @@ sub laporan_bulanan_print {
       $nm .= ' / '.$rr->{firstname} if $rr->{firstname} && lc($rr->{firstname}) ne lc($rr->{name});
       push @rs_rows, join(' & ', map { $tex_esc->($_) } (
         $nm, $rr->{address} || '', $rr->{site} || '', $rr->{salesperson} || '',
-        $rr->{bandwidth} || '', $fmt->($rr->{monthly_fee}),
         cf_date($rr->{aktif_date}).' '.($rr->{aktif_time} || ''),
-        $rr->{aktif_by} || '')).' \\\\';
+        $rr->{aktif_by} || '', $rr->{bandwidth} || '',
+        $fmt->($rr->{monthly_fee}))).' \\\\';
     }
     $rs_tex = '\vspace{3mm}'."\n"
       .'\\textbf{'.scalar(@resumecust).' pelanggan aktif kembali periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}'."\\\\[1mm]\n"
-      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}rr p{2.4cm}p{1.8cm}}'."\n"
+      .'\\begin{tabular}{p{3cm}p{3.4cm}p{1.2cm}p{1.8cm}p{2.4cm}p{1.8cm}p{1.2cm}r}'."\n"
+      .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
       .join("\n", @rs_rows)."\n"
       .'\\hline'."\n"
-      .'\\multicolumn{5}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($rs_total).' & & \\\\'."\n"
+      .'\\multicolumn{7}{r}{\\textbf{Total Biaya Bulanan}} & '.$fmt->($rs_total).' \\\\'."\n"
       .'\\end{tabular}'."\n";
   }
   $form->{resume_tex} = $rs_tex;

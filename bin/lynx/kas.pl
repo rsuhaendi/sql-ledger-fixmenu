@@ -1746,6 +1746,43 @@ sub laporan_bulanan_print {
       $rsth->finish;
     }
 
+    # Detail customer yang berpindah paket periode ini (riwayat paket).
+    my @pkgcust = ();
+    {
+      my $sd = sql_date($sel->{sd});
+      my $ed = sql_date($sel->{ed});
+      my $psth = $dbh->prepare(qq|
+        SELECT h.id, h.customer_id,
+               c.name, ct.firstname, c.site,
+               e.name AS salesperson,
+               ad.address,
+               COALESCE(NULLIF(op.description, ''), h.old_part_id::text, '-') AS old_part_desc,
+               COALESCE(NULLIF(np.description, ''), h.new_part_id::text, '-') AS new_part_desc,
+               COALESCE(NULLIF(h.old_monthly_fee, '')::numeric, 0) AS old_fee,
+               COALESCE(NULLIF(h.new_monthly_fee, '')::numeric, 0) AS new_fee,
+               to_char(h.changed_at, 'YYYYMMDD') AS changed_date,
+               to_char(h.changed_at, 'HH24:MI') AS changed_time,
+               h.login
+          FROM customer_package_history h
+          JOIN customer c ON (c.id = h.customer_id)
+          LEFT JOIN LATERAL (
+            SELECT concat_ws(', ', NULLIF(address1, ''), NULLIF(address2, ''),
+                                   NULLIF(city, '')) AS address
+              FROM address WHERE trans_id = c.id ORDER BY id LIMIT 1) ad ON true
+          LEFT JOIN LATERAL (
+            SELECT firstname FROM contact WHERE trans_id = c.id ORDER BY id LIMIT 1) ct ON true
+          LEFT JOIN employee e ON (e.id = c.employee_id)
+          LEFT JOIN parts op ON (op.id = h.old_part_id)
+          LEFT JOIN parts np ON (np.id = h.new_part_id)
+         WHERE h.changed_at::date >= date '$sd'
+           AND h.changed_at::date <= date '$ed'
+           AND COALESCE(h.old_part_id, 0) <> COALESCE(h.new_part_id, 0)
+         ORDER BY h.changed_at, c.name|);
+      $psth->execute || $form->dberror('SELECT package changes');
+      while (my $pr = $psth->fetchrow_hashref) { push @pkgcust, $pr }
+      $psth->finish;
+    }
+
   # ===== Bagian HTML =====
   my $card = sub {
     my ($label, $value, $color) = @_;
@@ -1909,17 +1946,42 @@ sub laporan_bulanan_print {
   }
   $form->{resume_table} = $rs_html;
 
-  # Ringkasan omset: pelanggan baru + aktif kembali - suspend.
+  # Tabel detail customer pindah paket (HTML).
+  my $pk_html = '';
+  if (@pkgcust) {
+    $pk_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=11 align=left style="padding:4px 2px;border-top:1px solid #999;border-bottom:1px solid #999">|.scalar(@pkgcust).qq| customer pindah paket periode |.cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed}).qq|</th></tr>
+  <tr><th align=left style="border-bottom:1px solid #999">Customer</th><th align=left style="border-bottom:1px solid #999">Address</th><th align=left style="border-bottom:1px solid #999">Site</th><th align=left style="border-bottom:1px solid #999">Salesperson</th><th align=center style="border-bottom:1px solid #999">Tanggal</th><th align=left style="border-bottom:1px solid #999">Paket Lama</th><th align=right style="border-bottom:1px solid #999">Biaya Lama</th><th align=left style="border-bottom:1px solid #999">Paket Baru</th><th align=right style="border-bottom:1px solid #999">Biaya Baru</th><th align=right style="border-bottom:1px solid #999">Selisih</th><th align=left style="border-bottom:1px solid #999">Oleh</th></tr>|;
+    my ($pk_old, $pk_new) = (0, 0);
+    for my $pr (@pkgcust) {
+      my $of = $pr->{old_fee} || 0;
+      my $nf = $pr->{new_fee} || 0;
+      my $delta = $nf - $of;
+      $pk_old += $of; $pk_new += $nf;
+      my $color = $delta > 0 ? '#0a7d12' : ($delta < 0 ? '#c00' : '#555');
+      my $nm = htmlescape($pr->{name});
+      $nm .= ' / '.htmlescape($pr->{firstname}) if $pr->{firstname} && lc($pr->{firstname}) ne lc($pr->{name});
+      $pk_html .= qq|<tr><td align=left>$nm</td><td align=left>|.htmlescape($pr->{address}).qq|</td><td align=left>|.htmlescape($pr->{site}).qq|</td><td align=left>|.htmlescape($pr->{salesperson}).qq|</td><td align=center nowrap>|.cf_date($pr->{changed_date}).' '.htmlescape($pr->{changed_time}).qq|</td><td align=left>|.htmlescape($pr->{old_part_desc}).qq|</td><td align=right>|.$fmt->($of).qq|</td><td align=left>|.htmlescape($pr->{new_part_desc}).qq|</td><td align=right>|.$fmt->($nf).qq|</td><td align=right><b style="color:$color">|.$fmt->($delta).qq|</b></td><td align=left>|.htmlescape($pr->{login}).qq|</td></tr>|;
+    }
+    $pk_html .= qq|<tr><td colspan=6 align=right><b>Total</b></td><td align=right><b>|.$fmt->($pk_old).qq|</b></td><td></td><td align=right><b>|.$fmt->($pk_new).qq|</b></td><td align=right><b>|.$fmt->($pk_new - $pk_old).qq|</b></td><td></td></tr>|;
+    $pk_html .= qq|</table>|;
+  }
+  $form->{package_table} = $pk_html;
+
+  # Ringkasan omset: pelanggan baru + aktif kembali - suspend + selisih pindah paket.
   my $nc_fee = 0; $nc_fee += $_->{monthly_fee} || 0 for @newcust;
   my $rs_fee = 0; $rs_fee += $_->{monthly_fee} || 0 for @resumecust;
   my $sp_fee = 0; $sp_fee += $_->{monthly_fee} || 0 for @suspcust;
-  my $net_fee = $nc_fee + $rs_fee - $sp_fee;
+  # Pindah paket: selisih biaya baru - lama ikut menentukan NAIK/TURUN.
+  my $pk_fee = 0; $pk_fee += ($_->{new_fee} || 0) - ($_->{old_fee} || 0) for @pkgcust;
+  my $net_fee = $nc_fee + $rs_fee - $sp_fee + $pk_fee;
   my $net_cnt = scalar(@newcust) + scalar(@resumecust) - scalar(@suspcust);
   my $net_label = $net_fee > 0 ? 'NAIK' : $net_fee < 0 ? 'TURUN' : 'TETAP';
   my $net_color = $net_fee >= 0 ? '#0a7d12' : '#c00';
   $form->{omset_summary} = qq|<p style="margin:6px 0"><b>Omset:</b> |
     .scalar(@newcust).qq| baru + |.scalar(@resumecust).qq| aktif kembali - |.scalar(@suspcust).qq| suspend = |.($net_cnt > 0 ? "+$net_cnt" : $net_cnt).qq| pelanggan; biaya bulanan |
     .$fmt->($nc_fee).' + '.$fmt->($rs_fee).' - '.$fmt->($sp_fee)
+    .' '.($pk_fee < 0 ? '-' : '+').' '.$fmt->(abs($pk_fee)).' ('.scalar(@pkgcust).' pindah paket)'
     .' = <b>'.$fmt->($net_fee).qq|</b> (<b style="color:$net_color">$net_label</b>)</p>|;
 
   # ===== Bagian LaTeX =====
@@ -2101,10 +2163,49 @@ sub laporan_bulanan_print {
   }
   $form->{resume_tex} = $rs_tex;
 
+  # Tabel detail customer pindah paket (LaTeX).
+  my $pk_tex = '';
+  if (@pkgcust) {
+    my @th = ('Customer', 'Tanggal', 'Paket Lama',
+              'Biaya Lama', 'Paket Baru', 'Biaya Baru', 'Selisih', 'Oleh');
+    my @pk_rows;
+    my ($pk_old, $pk_new) = (0, 0);
+    for my $pr (@pkgcust) {
+      my $of = $pr->{old_fee} || 0;
+      my $nf = $pr->{new_fee} || 0;
+      $pk_old += $of; $pk_new += $nf;
+      my $nm = $pr->{name} || '';
+      $nm .= ' / '.$pr->{firstname} if $pr->{firstname} && lc($pr->{firstname}) ne lc($pr->{name});
+      push @pk_rows, join(' & ', (
+        $tex_esc->($nm),
+        $tex_esc->(cf_date($pr->{changed_date}).' '.($pr->{changed_time} || '')),
+        $tex_esc->($pr->{old_part_desc} || ''), $fmt->($of),
+        $tex_esc->($pr->{new_part_desc} || ''), $fmt->($nf),
+        $fmt->($nf - $of), $tex_esc->($pr->{login} || ''))).' \\\\';
+    }
+    $pk_tex = '\vspace{3mm}'."\n"
+      .'{\\footnotesize\\setlength{\\tabcolsep}{1.5pt}'."\n"
+      .'\\begin{longtable}{@{}p{2.4cm}p{1.9cm}p{2.4cm}rp{2.4cm}rrp{1.5cm}@{}}'."\n"
+      .'\\multicolumn{8}{l}{\\textbf{'.scalar(@pkgcust).' customer pindah paket periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}}'."\\\\[1mm]\n"
+      .'\\hline'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endfirsthead'."\n"
+      .'\\hline'."\n"
+      .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
+      .'\\endhead'."\n"
+      .join("\n", @pk_rows)."\n"
+      .'\\hline'."\n"
+      .'\\multicolumn{3}{r}{\\textbf{Total}} & '.$fmt->($pk_old).' & & '.$fmt->($pk_new).' & '.$fmt->($pk_new - $pk_old).' \\\\'."\n"
+      .'\\end{longtable}'."\n"
+      .'}'."\n";
+  }
+  $form->{package_tex} = $pk_tex;
+
   # Ringkasan omset (nilai dihitung di bagian HTML).
   $form->{omset_tex} = '\vspace{2mm}'."\n"
     .'\\textbf{Omset:} '.scalar(@newcust).' baru + '.scalar(@resumecust).' aktif kembali - '.scalar(@suspcust).' suspend = '.($net_cnt > 0 ? "+$net_cnt" : $net_cnt).' pelanggan; biaya bulanan '
     .$fmt->($nc_fee).' + '.$fmt->($rs_fee).' - '.$fmt->($sp_fee)
+    .' '.($pk_fee < 0 ? '-' : '+').' '.$fmt->(abs($pk_fee)).' ('.scalar(@pkgcust).' pindah paket)'
     .' = \\textbf{'.$fmt->($net_fee).'} ('.$net_label.')'."\n";
 
   $form->{dateprinted} = 'Dicetak: '.$form->current_date(\%myconfig);

@@ -1750,10 +1750,6 @@ sub tax_report {
     }
   }
 
-  if ($form->{reportcode} && $form->{reportcode} eq 'tax_collected_marked') {
-    $extrawhere .= " AND EXISTS (SELECT 1 FROM customertax ctx WHERE ctx.customer_id = a.customer_id AND ctx.chart_id = ch.id)";
-  }
-
   $where .= $extrawhere;
   
   my $query;
@@ -2129,12 +2125,6 @@ sub tax_report {
     $ref->{netamount} = $form->round_amount($ref->{netamount}, $form->{precision});
     $ref->{tax} = $form->round_amount($ref->{tax}, $form->{precision});
     $ref->{total} = $ref->{netamount} + $ref->{tax};
-    if ($form->{reportcode} eq 'tax_collected_marked') {
-      my $ppn = $form->round_amount($ref->{netamount} * 0.11, $form->{precision});
-      my $bhp = $form->round_amount($ref->{netamount} * 0.0175, $form->{precision});
-      $ref->{bhpuso_projection} = $bhp;
-      $ref->{taxprojection} = $form->round_amount($ppn + $bhp, $form->{precision});
-    }
 
     map { $ref->{address} .= "$ref->{$_} " if $ref->{$_} } qw(address1 address2 city zipcode);
     chomp $ref->{address};

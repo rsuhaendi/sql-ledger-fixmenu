@@ -472,28 +472,35 @@ sub view {
     FROM ar a JOIN customer c ON (c.id = a.customer_id)
     WHERE a.approved = '1' AND a.paid != a.amount
       AND (c.isp_status IS NULL OR c.isp_status != 'Suspend')|);
-  my $outstanding_ap = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(amount - paid), 0) FROM ap WHERE approved = '1' AND paid != amount|) || 0;
+  my ($outstanding_ap, $ap_open_count) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(amount - paid), 0), COUNT(*) FROM ap WHERE approved = '1' AND paid != amount|);
+  $outstanding_ap ||= 0;
+  $ap_open_count   ||= 0;
+  my $ap_outstanding = $outstanding_ap;
   # Komisi belum dibayar ikut Outstanding AP, tetapi hanya untuk invoice AR
   # yang sudah lunas. Komisi dari invoice yang belum dibayar belum menjadi
   # kewajiban kas dan sengaja tidak dihitung.
-  my $commission_outstanding = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(cp.net - cp.paid), 0)
+  my ($commission_outstanding, $commission_count) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(cp.net - cp.paid), 0), COUNT(*)
       FROM commission_payable cp
       JOIN ar a ON a.id = cp.ar_id
      WHERE cp.paid < cp.net
        AND a.invoice = true
-       AND a.paid >= a.amount - 0.005|) || 0;
+       AND a.paid >= a.amount - 0.005|);
+  $commission_outstanding ||= 0;
+  $commission_count       ||= 0;
   $outstanding_ap += $commission_outstanding;
   # Total Deposit Customer: sisa deposit/kelebihan bayar yang belum terpakai.
-  my $customer_deposit_total = $dbh->selectrow_array(qq|
-    SELECT COALESCE(SUM(deposit), 0) FROM (
+  my ($customer_deposit_total, $deposit_customer_count) = $dbh->selectrow_array(qq|
+    SELECT COALESCE(SUM(deposit), 0), COUNT(*) FROM (
       SELECT c.id, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
         FROM ar a JOIN customer c ON c.id = a.customer_id
        WHERE a.approved = '1'
        GROUP BY c.id
       HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
-    ) deposit_rows|) || 0;
+    ) deposit_rows|);
+  $customer_deposit_total ||= 0;
+  $deposit_customer_count ||= 0;
   $outstanding_ap += $customer_deposit_total;
   my $period_start_sql = sql_date(period_start($r->{rdnum}));
   my $period_end_sql   = sql_date(period_end($r->{rdnum}));
@@ -565,6 +572,15 @@ sub view {
   # Card Outstanding AP menampilkan AP + total proyeksi Accrual,
   # dan Balancing memakai nilai yang sama (basis Accrual).
   my $outstanding_ap_acc = $outstanding_ap + $proj_total_acc;
+  # Tooltip rincian supaya isi angka card mudah diingat.
+  my $outstanding_ap_tip = join("\n",
+    'Rincian Outstanding AP:',
+    'AP belum dibayar ('.$ap_open_count.' tagihan): '.$fmt->($ap_outstanding),
+    'Komisi belum dibayar ('.$commission_count.' baris): '.$fmt->($commission_outstanding),
+    'Deposit customer ('.$deposit_customer_count.' customer): '.$fmt->($customer_deposit_total),
+    'Proyeksi PPN+BHP USO Accrual: '.$fmt->($proj_total_acc),
+    'Total: '.$fmt->($outstanding_ap_acc),
+  );
   my $balancing  = $tot_akhir - $outstanding_ap_acc;
   my $ar_progress = ($ar_omset > 0) ? sprintf("%.2f%%", ($ar_paid / $ar_omset) * 100) : "0.00%";
   my $ar_omset_label = "Outstanding AR";
@@ -846,8 +862,8 @@ sub view {
       <div style="font-size:11px; color:#666; font-weight:bold">Progress</div>
       <div style="font-size:18px; font-weight:bold; color:#800080; margin-top:4px">$ar_progress</div>
     </td>
-    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
-      <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP</div>
+    <td title="|.htmlescape($outstanding_ap_tip).qq|" style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; cursor:help">
+      <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP <span style="color:#999; font-weight:normal">&#9432;</span></div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap_acc).qq|</div>
     </td>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
@@ -2169,7 +2185,8 @@ sub laporan_bulanan_print {
   my $pk_tex = '';
   if (@pkgcust) {
     my @th = ('Customer', 'Tanggal', 'Paket Lama',
-              'Biaya Lama', 'Paket Baru', 'Biaya Baru', 'Selisih', 'Oleh');
+              '\\hfill Biaya Lama', 'Paket Baru', '\\hfill Biaya Baru',
+              '\\hfill Selisih', 'Oleh');
     my @pk_rows;
     my ($pk_old, $pk_new) = (0, 0);
     for my $pr (@pkgcust) {
@@ -2181,13 +2198,13 @@ sub laporan_bulanan_print {
       push @pk_rows, join(' & ', (
         $tex_esc->($nm),
         $tex_esc->(cf_date($pr->{changed_date}).' '.($pr->{changed_time} || '')),
-        $tex_esc->($pr->{old_part_desc} || ''), $fmt->($of),
-        $tex_esc->($pr->{new_part_desc} || ''), $fmt->($nf),
-        $fmt->($nf - $of), $tex_esc->($pr->{login} || ''))).' \\\\';
+        $tex_esc->($pr->{old_part_desc} || ''), '\\hfill '.$fmt->($of),
+        $tex_esc->($pr->{new_part_desc} || ''), '\\hfill '.$fmt->($nf),
+        '\\hfill '.$fmt->($nf - $of), $tex_esc->($pr->{login} || ''))).' \\\\';
     }
     $pk_tex = '\vspace{3mm}'."\n"
-      .'{\\footnotesize\\setlength{\\tabcolsep}{1.5pt}'."\n"
-      .'\\begin{longtable}{@{}p{2.4cm}p{1.9cm}p{2.4cm}rp{2.4cm}rrp{1.5cm}@{}}'."\n"
+      .'{\\footnotesize\\setlength{\\tabcolsep}{2pt}'."\n"
+      .'\\begin{longtable}{@{}p{2.8cm}p{2.1cm}p{2.5cm}p{2.3cm}p{2.5cm}p{2.3cm}p{2.0cm}p{1.5cm}@{}}'."\n"
       .'\\multicolumn{8}{l}{\\textbf{'.scalar(@pkgcust).' customer pindah paket periode '.$tex_esc->(cf_date($sel->{sd}).' s/d '.cf_date($sel->{ed})).'}}'."\\\\[1mm]\n"
       .'\\hline'."\n"
       .join(' & ', map { '\\textbf{'.$tex_esc->($_).'}' } @th).' \\\\ \\hline'."\n"
@@ -2197,7 +2214,7 @@ sub laporan_bulanan_print {
       .'\\endhead'."\n"
       .join("\n", @pk_rows)."\n"
       .'\\hline'."\n"
-      .'\\multicolumn{3}{r}{\\textbf{Total}} & '.$fmt->($pk_old).' & & '.$fmt->($pk_new).' & '.$fmt->($pk_new - $pk_old).' \\\\'."\n"
+      .'\\multicolumn{3}{r}{\\textbf{Total}} & \\hfill '.$fmt->($pk_old).' & & \\hfill '.$fmt->($pk_new).' & \\hfill '.$fmt->($pk_new - $pk_old).' \\\\'."\n"
       .'\\end{longtable}'."\n"
       .'}'."\n";
   }

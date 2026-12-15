@@ -664,6 +664,14 @@ sub delete_invoice {
                  WHERE id = $form->{id}|;
   $dbh->do($query) || $form->dberror($query);
 
+  # Hapus juga baris komisi turunan invoice ini supaya tidak tertinggal
+  # di Cash -> Payment Commission. Jurnal pembayaran komisi yang sudah
+  # diposting tetap ada di GL; void dulu lewat General Ledger bila
+  # pembayarannya juga ingin dibatalkan.
+  $query = qq|DELETE FROM commission_payable
+              WHERE ar_id = $form->{id}|;
+  $dbh->do($query) || $form->dberror($query);
+
   # delete spool files
   $query = qq|SELECT spoolfile FROM status
               WHERE trans_id = $form->{id}

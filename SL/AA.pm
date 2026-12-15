@@ -693,6 +693,14 @@ sub delete_transaction {
   $query = qq|DELETE FROM $table WHERE id = $form->{id}|;
   $dbh->do($query) || $form->dberror($query);
 
+  # Hapus baris komisi turunan transaksi AR yang dihapus supaya tidak
+  # tertinggal di Cash -> Payment Commission.
+  if ($table eq 'ar') {
+    $query = qq|DELETE FROM commission_payable
+                WHERE ar_id = $form->{id}|;
+    $dbh->do($query) || $form->dberror($query);
+  }
+
   $query = qq|SELECT glid FROM pay_trans
               WHERE trans_id = $form->{id}|;
   ($form->{glid}) = $dbh->selectrow_array($query);

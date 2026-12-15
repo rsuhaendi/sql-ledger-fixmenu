@@ -624,7 +624,7 @@ javascript:window.history.forward(1);
 |;
 
   $form->hide_form(qw(defaultcurrency closedto vc type formname arap ARAP title payment batch batchid batchnumber batchdescription transdate edit voucherid employee cdt precision));
-  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount));
+  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount amountfilter));
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business language account paymentmethod printer));
   $form->hide_form(map { "select$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount"));
@@ -665,7 +665,7 @@ javascript:window.history.forward(1);
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Amount').qq|</th>
-		<td><input name=amount value="$form->{amount}" size=15></td>
+		<td><input name=amountfilter value="$form->{amountfilter}" size=15></td>
 	      </tr>
               $department
               $business
@@ -1043,7 +1043,7 @@ sub update_payments {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
   my $filters_changed = 0;
-  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amount") {
+  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amountfilter") {
     if ($form->{$_} ne $form->{"old$_"}) {
       $filters_changed = 1;
     }
@@ -1062,15 +1062,29 @@ sub update_payments {
  
   if ($form->{redo}) {
     $form->{allbox} = "";
-    
+
+    # Filter dapat mengubah urutan/jumlah baris. Simpan isian per customer
+    # supaya checkbox, memo, dan bahasa tidak berpindah ke customer lain.
+    my (%oldchecked, %oldmemo, %oldlanguage);
     for $i (1 .. $form->{rowcount}) {
-      for (qw(id amount due paid totaldue)) { $form->{"${_}_$i"} = "" }
+      my $vcid = $form->{"$form->{vc}_id_$i"};
+      next unless defined $vcid && $vcid ne '';
+      $oldchecked{$vcid} = $form->{"checked_$i"};
+      $oldmemo{$vcid} = $form->{"memo_$i"};
+      $oldlanguage{$vcid} = $form->{"language_code_$i"};
     }
-      
+
+    for $i (1 .. $form->{rowcount}) {
+      for (qw(id amount due paid totaldue discount checked memo language_code name address site salesperson lastinvdate lasttrans paydate startdate)) { $form->{"${_}_$i"} = "" }
+      for ("$form->{vc}_id", "$form->{vc}number") { $form->{"${_}_$i"} = "" }
+    }
+
+    $sameid = 0;
     $i = 0;
     foreach $ref (@{ $form->{PR} }) {
+      my $vcid = $ref->{"$form->{vc}_id"};
 
-      if ($ref->{"$form->{vc}_id"} != $sameid) {
+      if ($vcid != $sameid) {
         chop $form->{"id_$i"};
         $i++;
       }
@@ -1081,7 +1095,7 @@ sub update_payments {
       $form->{"amount_$i"} += $amount;
       $form->{"due_$i"} += $amount - $paid;
 
-      if ($form->{"checked_$i"}) {
+      if ($oldchecked{$vcid}) {
         $form->{"paid_$i"} += $amount - $paid;
         $form->{"totaldue_$i"} += $amount - $paid;
       }
@@ -1091,6 +1105,9 @@ sub update_payments {
       $form->{"name_$i"} = $ref->{name};
       for (qw(address site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
+      $form->{"checked_$i"} = $oldchecked{$vcid};
+      $form->{"memo_$i"} = $oldmemo{$vcid};
+      $form->{"language_code_$i"} = $oldlanguage{$vcid} if $form->{selectlanguage};
       # Tanggal invoice terakhir (baris dengan amount > 0), tanggal transaksi
       # terakhir (fallback untuk customer yang hanya punya deposit),
       # dan pembayaran terakhir.
@@ -1105,7 +1122,7 @@ sub update_payments {
         $form->{"paydate_$i"} = $ref->{paydate};
       }
 
-      $sameid = $ref->{"$form->{vc}_id"};
+      $sameid = $vcid;
 
     }
     $form->{rowcount} = $i;

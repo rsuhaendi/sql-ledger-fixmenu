@@ -498,9 +498,11 @@ sub get_openinvoices {
                  AND lower(vc.name) LIKE '$name'|;
   }
 
-  # Filter nominal invoice (Amount).
-  if (defined $form->{amount} && $form->{amount} =~ /\d/) {
-    my $amount = $form->parse_amount($myconfig, $form->{amount});
+  # Filter nominal invoice (Amount). Gunakan field khusus filter; field
+  # amount pada halaman pembayaran berisi total yang dibayar dan tidak
+  # boleh ikut menyaring daftar invoice.
+  if (defined $form->{amountfilter} && $form->{amountfilter} =~ /\d/) {
+    my $amount = $form->parse_amount($myconfig, $form->{amountfilter});
     $where .= qq|
                  AND a.amount = $amount|;
   }

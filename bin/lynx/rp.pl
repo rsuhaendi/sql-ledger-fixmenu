@@ -120,9 +120,9 @@ sub report {
 	</tr>
 | if $form->{selectdepartment};
 
-  # Default tanggal From = hari ini untuk laporan Receipts/Payments
+  # Default tanggal From = hari ini untuk laporan Receipts/Payments dan Trial Balance
   # saat halaman pertama dibuka (kalau dikosongkan user, tetap kosong).
-  if (($form->{reportcode} || '') =~ /(receipts|payments)$/ && ! defined $form->{fromdate}) {
+  if (($form->{reportcode} || '') =~ /(receipts|payments|trial_balance)$/ && ! defined $form->{fromdate}) {
     $form->{fromdate} = $form->current_date(\%myconfig);
   }
 

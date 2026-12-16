@@ -2621,16 +2621,6 @@ sub form_header {
 		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}" readonly tabindex="-1" style="background-color:#eee;border:1px solid #ccc;color:#555;pointer-events:none"></td>
 	      </tr>
 	      <tr>
-	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
-	 <td>
-	   <select name=isp_status>
-	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
-	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
-	   </select>
-	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
-	 </td>
-	      </tr>
-	      <tr>
 		<th align=right nowrap>Resume Tagihan</th>
 		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
 	      </tr>
@@ -2641,6 +2631,16 @@ sub form_header {
 	      <tr>
 		<th align=right nowrap>Invoice Terakhir</th>
 		<td nowrap>|.$inv_info.qq|</td>
+	      </tr>
+	      <tr>
+	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
+	 <td>
+	   <select name=isp_status>
+	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
+	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
+	   </select>
+	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
+	 </td>
 	      </tr>
 	      <script>
 	      function lockField(el,lock){

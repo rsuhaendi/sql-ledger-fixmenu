@@ -846,6 +846,15 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
 	      WHERE id = $form->{id}|;
   $dbh->do($query) || $form->dberror($query);
 
+  # Hari tagih kosong di form: ikuti tanggal startdate (customer baru/import).
+  if ($form->{db} eq 'customer' && $form->{id}
+      && !(defined $form->{billing_day} && $form->{billing_day} =~ /\d/)) {
+    $dbh->do(qq|UPDATE customer
+                   SET billing_day = EXTRACT(day FROM startdate)::int
+                 WHERE id = $form->{id} AND startdate IS NOT NULL|)
+      || $form->dberror('billing_day');
+  }
+
   # save taxes
   foreach $item (split / /, $form->{taxaccounts}) {
     if ($form->{"tax_$item"}) {

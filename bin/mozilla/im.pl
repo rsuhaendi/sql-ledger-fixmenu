@@ -1359,6 +1359,8 @@ sub xrefhdr {
       'potongan_komisi'     => 'commission_deduction',
       'type_(company/person)' => 'typeofcontact',
       'jenis_pembayaran'   => 'billing_type',
+      'hari_tagih'         => 'billing_day',
+      'tanggal_tagih'      => 'billing_day',
       'no._ktp'            => 'ktp',
       'no_ktp'             => 'ktp',
       'lokasi_odp'         => 'odp_location',
@@ -1857,6 +1859,7 @@ sub im_vc {
   $column_data{registration_fee} = $locale->text('Biaya Registrasi');
   $column_data{monthly_fee} = $locale->text('Biaya Bulanan');
   $column_data{isp_status} = $locale->text('Status');
+  $column_data{billing_day} = $locale->text('Hari Tagih');
 
   $column_data{arap_accno} = ($form->{type} eq 'customer') ? $locale->text('AR') : $locale->text('AP');
   
@@ -3261,6 +3264,7 @@ sub export_customer_form {
     [bandwidth        => 'Bandwidth (Mbps)'],
     [registration_fee => 'Biaya Registrasi'],
     [monthly_fee      => 'Biaya Bulanan'],
+    [billing_day      => 'Hari Tagih'],
     [isp_status       => 'Status']
   );
 

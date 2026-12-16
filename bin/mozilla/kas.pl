@@ -725,7 +725,7 @@ sub view {
   if (@mids) {
     my $min = join(',', map { int($_) } @mids);
     my $mo = $mdbh->selectall_arrayref(qq|
-        SELECT ac2.trans_id, ch2.accno, ch2.description, ac2.amount, ac2.memo
+        SELECT ac2.id, ac2.trans_id, ch2.accno, ch2.description, ac2.amount, ac2.memo
         FROM acc_trans ac2 JOIN chart ch2 ON (ch2.id = ac2.chart_id)
         WHERE ac2.trans_id IN ($min)
         ORDER BY ac2.trans_id, ac2.chart_id|, { Slice => {} });
@@ -783,32 +783,24 @@ sub view {
     push @pieces, htmlescape($m_memo{$mtid}) if $m_memo{$mtid} && ! @memo_lines;
     push @pieces, htmlescape($mglmemo{$mtid}) if $mglmemo{$mtid} && ! $m_memo{$mtid};
     if ($mopp{$mtid}) {
-      if (@memo_lines) {
-        # Satu memo per baris, dipasangkan dengan baris kas/bank (10xx)
-        # bernilai sama agar jelas uangnya masuk/keluar ke mana.
-        my @cash_lines = grep { (($_->{accno} || '') =~ /^10/) && $_->{amount} } @{ $mopp{$mtid} };
-        my %used;
-        for my $ml (@memo_lines) {
-          my $piece = htmlescape($ml->{memo});
-          for my $ci (0 .. $#cash_lines) {
-            next if $used{$ci};
-            if (abs($cash_lines[$ci]{amount}) == abs($ml->{amount})) {
-              $used{$ci} = 1;
-              $piece .= '; '.htmlescape($cash_lines[$ci]{accno}).' '.htmlescape(substr($cash_lines[$ci]{description}, 0, 24)).' '.$fmt->($cash_lines[$ci]{amount});
-              last;
-            }
-          }
-          push @pieces, $piece;
-        }
-        # Semua baris non-kas lainnya tetap ditampilkan (termasuk akun
-        # beban/pendapatan pemilik baris memo).
-        for my $ln (@{ $mopp{$mtid} }) {
-          next if ($ln->{accno} || '') =~ /^10/;
+      # Urutan tampil: memo diikuti baris akunnya sendiri, lalu sisa baris
+      # dikelompokkan: kas/bank (10xx), pendapatan/beban (4-6xx), terakhir
+      # akun lainnya (piutang/hutang). Masing-masing tetap urut chart.
+      my %used;
+      for my $ml (@memo_lines) {
+        next if $used{$ml->{id}}++;
+        push @pieces, htmlescape($ml->{memo}).'; '
+          .htmlescape($ml->{accno}).' '.htmlescape(substr($ml->{description}, 0, 24)).' '.$fmt->($ml->{amount});
+      }
+      my @rest = grep { !$used{$_->{id}} } @{ $mopp{$mtid} };
+      for my $grp (
+        [ grep { ($_->{accno} || '') =~ /^10/ } @rest ],
+        [ grep { ($_->{accno} || '') =~ /^[456]/ } @rest ],
+        [ grep { ($_->{accno} || '') !~ /^(10|[456])/ } @rest ],
+      ) {
+        for my $ln (@$grp) {
           push @pieces, htmlescape($ln->{accno}).' '.htmlescape(substr($ln->{description}, 0, 24)).' '.$fmt->($ln->{amount});
         }
-      } else {
-        my $mo2 = join('; ', map { htmlescape($_->{accno}).' '.htmlescape(substr($_->{description}, 0, 24)).' '.$fmt->($_->{amount}) } @{ $mopp{$mtid} });
-        push @pieces, $mo2;
       }
     }
     my $ket = join('; ', @pieces);

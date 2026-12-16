@@ -136,6 +136,7 @@ A.listheading:link, A.listheading:active, A.listheading:visited {
   text-decoration: none; }
 .listrow1 { font-size: 11px; background-color: #e8e8e8; color: black; vertical-align: top; }
 .listrow0 { font-size: 11px; background-color: #cbcbcb; color: black; vertical-align: top; }
+.listrow0:hover, .listrow1:hover { background-color: #ffffcc; }
 .listsubtotal { font-size: 11px; background-color: #686868; color: white; }
 A.listsubtotal:link, A.listsubtotal:active, A.listsubtotal:visited {
   color: white;

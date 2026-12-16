@@ -228,6 +228,14 @@ INSERT INTO chart (accno, description, charttype, category, link)
 SELECT '1015', 'Kas Rupiah', 'A', 'A', 'AR_paid:AP_paid'
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1015');
 
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1016', 'Tabungan Toriq', 'A', 'A', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1016');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '1017', 'Tabungan THR', 'A', 'A', ''
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '1017');
+
 -- Akun jasa internet final: 4310 (di bawah heading PENDAPATAN KONSULTASI).
 -- DB lama yang masih memakai 4010/4040 ikut diganti nomornya.
 UPDATE chart
@@ -269,6 +277,14 @@ SELECT c.id, 0.11
 INSERT INTO chart (accno, description, charttype, category, link, contra, closed)
 SELECT '3400', 'Prive', 'A', 'Q', '', true, false
 WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '3400');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '5018', 'Pembelian ATK', 'A', 'E', 'AP_amount:IC_expense:IC_cogs'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '5018');
+
+INSERT INTO chart (accno, description, charttype, category, link)
+SELECT '5101', 'Jasa Koneksi JLA', 'A', 'E', 'AP_amount'
+WHERE NOT EXISTS (SELECT 1 FROM chart WHERE accno = '5101');
 
 -- ---------------------------------------------------------------------------
 -- Perbaiki typo mata uang bawaan chart Bahasa Indonesia: IRD -> IDR

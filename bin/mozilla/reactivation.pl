@@ -37,12 +37,22 @@ sub report {
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.startdate, c.registrationdate,
+           GREATEST(date_trunc('month', current_date)::date,
+                    ((SELECT max(coalesce(a.billing_cycle, a.transdate))
+                        FROM ar a
+                       WHERE a.customer_id = c.id
+                         AND (a.billing_cycle IS NOT NULL OR a.invoice = true))
+                     + interval '1 month')::date) AS resume_suggest,
            e.name AS salesperson,
            concat_ws(', ', NULLIF(addr.address1,''), NULLIF(addr.address2,''),
                           NULLIF(addr.city,''), NULLIF(addr.state,''),
                           NULLIF(addr.zipcode,''), NULLIF(addr.country,'')) AS address,
            ls.last_suspend_disp,
-           ls.last_suspend_at
+           ls.last_suspend_at,
+           li.invnumber AS last_invnumber,
+           li.cycle_date AS last_invcycle,
+           li.amount AS last_invamount,
+           li.paid AS last_invpaid
       FROM customer c
       LEFT JOIN employee e ON (e.id = c.employee_id)
       LEFT JOIN address addr ON (addr.trans_id = c.id)
@@ -53,6 +63,15 @@ sub report {
          WHERE h.customer_id = c.id
            AND h.status = 'Suspend'
       ) ls ON true
+      LEFT JOIN LATERAL (
+        SELECT a.invnumber, coalesce(a.billing_cycle, a.transdate) AS cycle_date,
+               a.amount, a.paid
+          FROM ar a
+         WHERE a.customer_id = c.id
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)
+         ORDER BY coalesce(a.billing_cycle, a.transdate) DESC NULLS LAST, a.id DESC
+         LIMIT 1
+      ) li ON true
      WHERE c.isp_status = 'Suspend'
        $customername_where
      ORDER BY ls.last_suspend_at DESC NULLS LAST, c.name
@@ -70,6 +89,14 @@ sub report {
   my $j = 0;
   for my $r (@rows) {
     $j++; $j %= 2;
+    my $paid_txt = '-';
+    if ($r->{last_invnumber}) {
+      my $amt = $r->{last_invamount} || 0;
+      my $paid = $r->{last_invpaid} || 0;
+      if ($amt > 0 && $paid >= $amt) { $paid_txt = '<b style="color:#0a7d12">Lunas</b>' }
+      elsif ($paid > 0)             { $paid_txt = '<b style="color:#ff8c00">Sebagian</b>' }
+      else                          { $paid_txt = '<b style="color:#d00000">Belum</b>' }
+    }
     my $customer = '<a href="ct.pl?action=edit&db=customer&id='.$r->{id}
       .'&path='.$p.'&login='.$lg.'">'.htmlescape($r->{name}).'</a>';
     my $last_suspend = $r->{last_suspend_disp} || '';
@@ -79,17 +106,24 @@ sub report {
       . '<td>'.htmlescape($r->{contact}).'</td>'
       . '<td>'.htmlescape($r->{address}).'</td>'
       . '<td>'.htmlescape($r->{salesperson}).'</td>'
-      . '<td nowrap>'.fmt_date($r->{startdate}).'</td>'
-      . '<td align=right>'.($r->{terms} || 0).'</td>'
       . '<td>'.htmlescape($r->{billing_type}).'</td>'
-      . '<td nowrap>'.htmlescape($last_suspend).'</td></tr>';
+      . ($r->{last_invnumber}
+          ? '<td nowrap>'.htmlescape($r->{last_invnumber}).' ('.fmt_date($r->{last_invcycle}).')</td>'
+            .'<td align=right>'.$form->format_amount(\%myconfig, $r->{last_invamount}, ($myconfig{precision} || 2)).'</td>'
+          : '<td nowrap>-</td><td align=right>-</td>')
+      . '<td align=center>'.$paid_txt.'</td>'
+      . '<td align=center>'.($r->{terms} || 0).'</td>'
+      . '<td nowrap>'.htmlescape($last_suspend).'</td>'
+      . '<td nowrap><input name="resume_'.$r->{id}.'" size=11 value="'.htmlescape(fmt_date($r->{resume_suggest})).'" title="'.htmlescape($myconfig{dateformat}).'"></td></tr>';
   }
-  $rows_html = '<tr class=listrow1><td colspan=9>Tidak ada customer Suspend.</td></tr>' unless @rows;
+  $rows_html = '<tr class=listrow1><td colspan=12>Tidak ada customer Suspend.</td></tr>' unless @rows;
 
   my $num_rows = scalar @rows;
   my $done = '';
   if ($form->{reactivation_done}) {
-    $done = '<p><b>'.$form->{reactivation_done}.' customer diaktifkan kembali.</b></p>';
+    $done = '<p><b>'.$form->{reactivation_done}.' customer diaktifkan kembali.</b>';
+    $done .= ' Resume: '.htmlescape($form->{reactivation_detail}) if $form->{reactivation_detail};
+    $done .= '</p>';
   }
   my $path_esc = htmlescape($form->{path});
   my $login_esc = htmlescape($form->{login});
@@ -121,7 +155,7 @@ $done
 </table>
 <table width=100% border=0 cellpadding=1 style="table-layout:auto">
   <tr>
-    <th class=listheading colspan=9>Reactivation customers</th>
+    <th class=listheading colspan=12>Reactivation customers</th>
   </tr>
   <tr>
     <th><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
@@ -129,10 +163,13 @@ $done
     <th>Contact</th>
     <th>Address</th>
     <th>Salesperson</th>
-    <th>Startdate</th>
-    <th>Terms</th>
     <th>Jenis Pembayaran</th>
+    <th>Invoice Terakhir</th>
+    <th>Amount</th>
+    <th>Lunas</th>
+    <th>Terms</th>
     <th>Last Suspend</th>
+    <th>Resume</th>
   </tr>
   $rows_html
 </table>
@@ -157,11 +194,68 @@ sub reactivation {
   my $login = $form->{login} || '';
   my $done = 0;
 
+  my %names;
+  my $id_list = join ',', sort { $a <=> $b } keys %ids;
+  my $sth = $dbh->prepare("SELECT id, name FROM customer WHERE id IN ($id_list)");
+  $sth->execute;
+  while (my ($cid, $cname) = $sth->fetchrow_array) { $names{$cid} = $cname }
+  $sth->finish;
+
+  # Resume manual dari kolom Resume (format tanggal Preferences atau ISO).
+  # Divalidasi semua dulu supaya tidak ada reaktivasi setengah jalan.
+  my %resume_manual;
   for my $id (sort { $a <=> $b } keys %ids) {
+    my $v = $form->{"resume_$id"} || '';
+    next unless $v =~ /\S/;
+    my ($last) = $dbh->selectrow_array(qq|
+      SELECT max(coalesce(a.billing_cycle, a.transdate))
+        FROM ar a
+       WHERE a.customer_id = $id
+         AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+    my $num = $form->datetonum(\%myconfig, $v);
+    my $iso = ($num =~ /^\d{8}$/)
+      ? substr($num, 0, 4).'-'.substr($num, 4, 2).'-'.substr($num, 6, 2)
+      : '';
+    my $err = '';
+    if (!$iso) {
+      $err = 'format tanggal tidak dikenali';
+    } elsif (!eval { $dbh->selectrow_array("SELECT date '$iso'") }) {
+      $err = 'tanggal tidak valid';
+    } elsif ($last && $iso lt $last) {
+      $err = "tidak boleh sebelum siklus terakhir yang sudah ditagih ($last)";
+    }
+    if ($err) {
+      $dbh->rollback;
+      $dbh->disconnect;
+      $form->error("Resume $names{$id} ($id): $err - '$v'");
+    }
+    $resume_manual{$id} = $iso;
+  }
+
+  my @applied;
+  for my $id (sort { $a <=> $b } keys %ids) {
+    # Resume: kolom Resume kalau diisi, kalau tidak awal siklus berikutnya
+    # setelah invoice terakhir, minimal tanggal 1 bulan berjalan supaya masa
+    # Suspend tidak ditagih susulan. Definisi "sudah ditagih" sama dengan
+    # generate-invoice-cron.pl: billing_cycle, atau transdate untuk invoice
+    # lama tanpa billing_cycle.
+    my $resume = $resume_manual{$id};
+    unless ($resume) {
+      ($resume) = $dbh->selectrow_array(qq|
+        SELECT GREATEST(
+                 date_trunc('month', current_date)::date,
+                 (max(coalesce(a.billing_cycle, a.transdate))
+                  + interval '1 month')::date)
+          FROM ar a
+         WHERE a.customer_id = $id
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+    }
+    my $quoted = $dbh->quote($resume);
+
     my $rv = $dbh->do(qq|
       UPDATE customer
          SET isp_status = 'Aktif',
-             billing_resume = date_trunc('month', current_date)::date
+             billing_resume = date $quoted
        WHERE id = $id
          AND isp_status = 'Suspend'|);
     $rv = 0 unless defined $rv;
@@ -169,14 +263,15 @@ sub reactivation {
       $dbh->do(qq|
         INSERT INTO customer_isp_status_history
                 (customer_id, status, changed_at, login, resume_date)
-        VALUES ($id, 'Aktif', now(), |.$dbh->quote($login).qq|,
-                date_trunc('month', current_date)::date)|);
+        VALUES ($id, 'Aktif', now(), |.$dbh->quote($login).qq|, date $quoted)|);
       $done++;
+      push @applied, "$names{$id}=$resume";
     }
   }
 
   $dbh->commit;
   $dbh->disconnect;
   $form->{reactivation_done} = $done;
+  $form->{reactivation_detail} = join(', ', @applied);
   &report;
 }

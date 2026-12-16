@@ -116,6 +116,34 @@ sub create_links {
         $form->{bandwidth} = $n;
       }
     }
+
+    # Info invoice terakhir (nomor, tanggal siklus, amount, dibayar) untuk form.
+    if ($form->{db} eq 'customer') {
+      my ($invno, $invcycle, $invamount, $invpaid) = $dbh->selectrow_array(qq|
+        SELECT a.invnumber, coalesce(a.billing_cycle, a.transdate), a.amount, a.paid
+          FROM ar a
+         WHERE a.customer_id = $form->{id}
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)
+         ORDER BY coalesce(a.billing_cycle, a.transdate) DESC NULLS LAST, a.id DESC
+         LIMIT 1|);
+      $form->{last_invnumber} = $invno;
+      $form->{last_invcycle}  = $invcycle;
+      $form->{last_invamount} = $invamount;
+      $form->{last_invpaid}   = $invpaid;
+
+      # Usulan resume (acuan abu-abu di form): awal siklus berikutnya setelah
+      # invoice terakhir, minimal awal bulan berjalan - rumus yang sama
+      # dengan halaman Reactivation.
+      my ($suggest) = $dbh->selectrow_array(qq|
+        SELECT GREATEST(
+                 date_trunc('month', current_date)::date,
+                 (max(coalesce(a.billing_cycle, a.transdate))
+                  + interval '1 month')::date)
+          FROM ar a
+         WHERE a.customer_id = $form->{id}
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+      $form->{resume_suggest} = $suggest;
+    }
     
     $query = qq|SELECT * FROM contact
                 WHERE trans_id = $form->{id}
@@ -349,18 +377,22 @@ sub save {
 
   $form->{db} =~ s/;//g;
 
-  # Reaktivasi Suspend -> Aktif: awal siklus digeser ke awal bulan berjalan.
-  # Siklus yang lewat saat layanan mati sengaja tidak di-backfill cron.
+  # Reaktivasi Suspend -> Aktif: resume = awal siklus berikutnya setelah
+  # invoice terakhir (minimal awal bulan berjalan), sama dengan halaman
+  # Reactivation. Siklus selama layanan mati sengaja tidak di-backfill cron.
   my $resume_now = 0;
   my $status_changed = 0;
   my $new_status = $form->{isp_status} || 'Aktif';
   my $old_package_part_id = undef;
   my $old_monthly_fee = undef;
+  my $old_resume = undef;
+  my $applied_resume = '';
   if ($form->{db} eq 'customer') {
     my $cid = ($form->{id} || 0) * 1;
     if ($cid) {
-      my ($old_status, $oppid, $omf) = $dbh->selectrow_array(
-        qq|SELECT coalesce(isp_status, 'Aktif'), package_part_id, monthly_fee FROM customer WHERE id = $cid|);
+      my ($old_status, $oppid, $omf, $ores) = $dbh->selectrow_array(
+        qq|SELECT coalesce(isp_status, 'Aktif'), package_part_id, monthly_fee, billing_resume FROM customer WHERE id = $cid|);
+      $old_resume = $ores;
       $status_changed = 1 if (($old_status || '') ne $new_status);
       $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
       $old_package_part_id = $oppid;
@@ -694,7 +726,39 @@ sub save {
         $network_fields .= "              $f = ".$dbh->quote($val).qq|,\n|;
       }
     }
-    $network_fields .= "              billing_resume = date_trunc('month', current_date)::date,\n" if $resume_now;
+    # Resume tagihan: nilai manual dari form (format Preferences/ISO), atau
+    # saat Suspend -> Aktif otomatis: awal siklus berikutnya setelah invoice
+    # terakhir (minimal awal bulan berjalan) - sama seperti halaman
+    # Reactivation. Kosong saat edit biasa = nilai lama tidak diubah.
+    my $cid2 = ($form->{id} || 0) * 1;
+    if ($form->{billing_resume} =~ /\S/) {
+      my $num = $form->datetonum($myconfig, $form->{billing_resume});
+      my $iso = ($num =~ /^\d{8}$/)
+        ? substr($num, 0, 4).'-'.substr($num, 4, 2).'-'.substr($num, 6, 2)
+        : '';
+      $form->error("Resume tagihan tidak valid: $form->{billing_resume}") unless $iso;
+      my $valid = eval { $dbh->selectrow_array("SELECT date '$iso'") };
+      $form->error("Resume tagihan tidak valid: $form->{billing_resume}") unless $valid;
+      my ($last) = $dbh->selectrow_array(qq|
+        SELECT max(coalesce(a.billing_cycle, a.transdate))
+          FROM ar a
+         WHERE a.customer_id = $cid2
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+      if ($last && ($old_resume || '') ne $iso && $iso lt $last) {
+        $form->error("Resume tagihan ($iso) tidak boleh sebelum siklus terakhir yang sudah ditagih ($last).");
+      }
+      $applied_resume = $iso;
+    } elsif ($resume_now) {
+      ($applied_resume) = $dbh->selectrow_array(qq|
+        SELECT GREATEST(
+                 date_trunc('month', current_date)::date,
+                 (max(coalesce(a.billing_cycle, a.transdate))
+                  + interval '1 month')::date)
+          FROM ar a
+         WHERE a.customer_id = $cid2
+           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+    }
+    $network_fields .= "              billing_resume = date ".$dbh->quote($applied_resume).",\n" if $applied_resume;
   }
 
   my $extra_phone_fields = '';
@@ -820,7 +884,7 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
 
   # Catat riwayat Status ISP (waktu Suspend / Aktif kembali) untuk report.
   if ($status_changed && $form->{db} eq 'customer' && $form->{id}) {
-    my $resume_sql = $resume_now ? "date_trunc('month', current_date)::date" : 'NULL';
+    my $resume_sql = ($resume_now && $applied_resume) ? $dbh->quote($applied_resume) : 'NULL';
     my $query_hist = qq|
       INSERT INTO customer_isp_status_history
               (customer_id, status, changed_at, login, resume_date)

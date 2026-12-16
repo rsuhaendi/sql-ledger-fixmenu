@@ -2023,6 +2023,19 @@ sub list_history {
 
 sub form_header {
 
+  # Info invoice terakhir customer (dimuat di SL/CT.pm create_links).
+  my $inv_info = '-';
+  if ($form->{last_invnumber}) {
+    my $amt = $form->{last_invamount} || 0;
+    my $paid = $form->{last_invpaid} || 0;
+    my $st = ($amt > 0 && $paid >= $amt) ? '<b style="color:#0a7d12">Lunas</b>'
+           : ($paid > 0) ? '<b style="color:#ff8c00">Sebagian</b>'
+           : '<b style="color:#d00000">Belum</b>';
+    $inv_info = $form->{last_invnumber}.' ('.$form->{last_invcycle}.') &nbsp; '
+              . $form->format_amount(\%myconfig, $form->{last_invamount}, ($myconfig{precision} || 2))
+              . ' &nbsp; '.$st;
+  }
+
   for (qw(creditlimit threshold registration_fee monthly_fee)) { $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}, $form->{precision}) }
   for (qw(discount cashdiscount)) { $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}) }
  
@@ -2501,6 +2514,14 @@ sub form_header {
 	   </select>
 	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
 	 </td>
+	      </tr>
+	      <tr>
+		<th align=right nowrap>Resume Tagihan</th>
+		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
+	      </tr>
+	      <tr>
+		<th align=right nowrap>Invoice Terakhir</th>
+		<td nowrap>|.$inv_info.qq|</td>
 	      </tr>
 	    </table>
 	  </td>

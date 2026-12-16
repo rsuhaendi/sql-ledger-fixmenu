@@ -1384,6 +1384,8 @@ sub update_payment {
   }
 
   my $postedamount = $form->parse_amount(\%myconfig, $form->{amount});
+  # Nilai Amount terakhir yang ditampilkan, sebelum direset oleh redo.
+  my $renderedamount = $form->parse_amount(\%myconfig, $form->{oldamount});
 
   if ($form->{redo}) {
     $form->{rowcount} = 0;
@@ -1412,9 +1414,14 @@ sub update_payment {
 
   $form->{amount} = $form->parse_amount(\%myconfig, $form->{amount});
 
+  # Amount diedit admin pada submit ini (berbeda dari nilai yang ditampilkan).
+  my $amount_edited = ($postedamount != $renderedamount);
+
+  # Bagi Amount yang diedit ke baris yang dicentang supaya Paid ikut berubah.
+  &allocate_amount($postedamount) if $amount_edited;
+
   # recalculate
   $amount = 0;
-  my $totaldue = 0;
   for $i (1 .. $form->{rowcount}) {
 
     for (qw(amount due paid discount)) { $form->{"${_}_$i"} = $form->parse_amount(\%myconfig, $form->{"${_}_$i"}) }
@@ -1435,7 +1442,6 @@ sub update_payment {
       }
       
       $amount += $form->{"paid_$i"};
-      $totaldue += $form->{"due_$i"} - $form->{"discount_$i"};
       $form->{redo} = 1;
     } else {
       for (qw(paid discount)) { $form->{"${_}_$i"} = "" }
@@ -1444,13 +1450,11 @@ sub update_payment {
     for (qw(amount due paid discount)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
   }
 
-  $form->{amount} += ($amount - $form->{oldamount}) if $form->{redo};
-
-  # keep an overpayment entered by the user (cash received in excess of the
-  # amount applied to fully-paid invoices) instead of resetting it to the
-  # applied sum; do not override when the user reduced a line below due
-  if ($form->{redo} && $postedamount > $amount && $amount >= $totaldue) {
-    $form->{amount} = $postedamount;
+  if ($form->{redo}) {
+    # Amount mengikuti baris yang dicentang (sum Paid). Kalau admin mengedit
+    # Amount pada submit ini, pertahankan nilai yang diketik (termasuk
+    # overpayment), karena Paid sudah dibagi mengikuti nilai tersebut.
+    $form->{amount} = $amount_edited ? $postedamount : $amount;
   }
 
   my $standalone_receipt = ($form->{type} eq 'receipt') && ! $ok;
@@ -1467,7 +1471,7 @@ sub update_payment {
     } else {
       $validate =~ s/,//g;
     }
-    if ($validate !~ /^(?:\d+(?:\.\d+)?|\.\d+)$/) {
+    if ($validate !~ /^-?(?:\d+(?:\.\d+)?|\.\d+)$/) {
       $form->error($locale->text('Invalid amount!')." ".$check);
     }
   }
@@ -2380,6 +2384,42 @@ sub print_payment {
 
 
 
+# Bagi Amount yang diedit ke baris-baris yang dicentang (proporsional terhadap
+# due) supaya isian Paid ikut berubah. Kelebihan di atas total due tetap
+# tersisa di Amount sebagai overpayment.
+sub allocate_amount {
+  my ($amount) = @_;
+
+  return unless $amount && $form->{rowcount};
+
+  my $checkeddue = 0;
+  for $i (1 .. $form->{rowcount}) {
+    next unless $form->{"checked_$i"};
+    $checkeddue += $form->parse_amount(\%myconfig, $form->{"due_$i"}) - $form->parse_amount(\%myconfig, $form->{"discount_$i"});
+  }
+
+  return if ! $checkeddue;
+  return unless (($amount > 0) == ($checkeddue > 0));
+
+  my $target = (abs($amount) > abs($checkeddue)) ? $checkeddue : $amount;
+  my $factor = $target / $checkeddue;
+  my @rows = grep { $form->{"checked_$_"} } (1 .. $form->{rowcount});
+  my $applied = 0;
+
+  for my $idx (0 .. $#rows) {
+    $i = $rows[$idx];
+    my $rowdue = $form->parse_amount(\%myconfig, $form->{"due_$i"}) - $form->parse_amount(\%myconfig, $form->{"discount_$i"});
+    if ($idx == $#rows) {
+      # Baris terakhir menyerap pembulatan supaya jumlahnya pas.
+      $form->{"paid_$i"} = $form->round_amount($target - $applied, $form->{precision});
+    } else {
+      $form->{"paid_$i"} = $form->round_amount($rowdue * $factor, $form->{precision});
+      $applied += $form->{"paid_$i"};
+    }
+  }
+}
+
+
 sub check_form {
   
   &check_openvc;
@@ -2397,6 +2437,11 @@ sub check_form {
 
   # this is just to format the year
   $form->{datepaid} = $locale->date(\%myconfig, $form->{datepaid});
+
+  # Amount diedit: samakan Paid dengan Amount sebelum diposting/dicetak.
+  my $postedamount = $form->parse_amount(\%myconfig, $form->{amount});
+  my $renderedamount = $form->parse_amount(\%myconfig, $form->{oldamount});
+  &allocate_amount($postedamount) if ($postedamount != $renderedamount);
   
   $amount = $form->parse_amount(\%myconfig, $form->{amount});
   $form->{amount} = $amount;

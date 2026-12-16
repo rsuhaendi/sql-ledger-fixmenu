@@ -136,12 +136,17 @@ sub create_links {
       # dengan halaman Reactivation.
       my ($suggest) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 date_trunc('month', current_date)::date,
-                 (max(coalesce(a.billing_cycle, a.transdate))
-                  + interval '1 month')::date)
-          FROM ar a
-         WHERE a.customer_id = $form->{id}
-           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+                 make_date(date_part('year', current_date)::int,
+                           date_part('month', current_date)::int,
+                           LEAST(date_part('day', c.startdate)::int,
+                                 date_part('day', (date_trunc('month', current_date)
+                                                   + interval '1 month - 1 day'))::int)),
+                 (SELECT (max(coalesce(a.billing_cycle, a.transdate))
+                          + interval '1 month')::date
+                    FROM ar a
+                   WHERE a.customer_id = c.id
+                     AND (a.billing_cycle IS NOT NULL OR a.invoice = true)))
+          FROM customer c WHERE c.id = $form->{id}|);
       $form->{resume_suggest} = $suggest;
     }
     
@@ -751,12 +756,17 @@ sub save {
     } elsif ($resume_now) {
       ($applied_resume) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 date_trunc('month', current_date)::date,
-                 (max(coalesce(a.billing_cycle, a.transdate))
-                  + interval '1 month')::date)
-          FROM ar a
-         WHERE a.customer_id = $cid2
-           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+                 make_date(date_part('year', current_date)::int,
+                           date_part('month', current_date)::int,
+                           LEAST(date_part('day', c.startdate)::int,
+                                 date_part('day', (date_trunc('month', current_date)
+                                                   + interval '1 month - 1 day'))::int)),
+                 (SELECT (max(coalesce(a.billing_cycle, a.transdate))
+                          + interval '1 month')::date
+                    FROM ar a
+                   WHERE a.customer_id = c.id
+                     AND (a.billing_cycle IS NOT NULL OR a.invoice = true)))
+          FROM customer c WHERE c.id = $cid2|);
     }
     $network_fields .= "              billing_resume = date ".$dbh->quote($applied_resume).",\n" if $applied_resume;
   }

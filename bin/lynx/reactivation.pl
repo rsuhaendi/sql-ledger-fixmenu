@@ -37,12 +37,17 @@ sub report {
   my $query = qq|
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.startdate, c.registrationdate,
-           GREATEST(date_trunc('month', current_date)::date,
-                    ((SELECT max(coalesce(a.billing_cycle, a.transdate))
-                        FROM ar a
-                       WHERE a.customer_id = c.id
-                         AND (a.billing_cycle IS NOT NULL OR a.invoice = true))
-                     + interval '1 month')::date) AS resume_suggest,
+           GREATEST(
+             make_date(date_part('year', current_date)::int,
+                       date_part('month', current_date)::int,
+                       LEAST(date_part('day', c.startdate)::int,
+                             date_part('day', (date_trunc('month', current_date)
+                                               + interval '1 month - 1 day'))::int)),
+             ((SELECT max(coalesce(a.billing_cycle, a.transdate))
+                 FROM ar a
+                WHERE a.customer_id = c.id
+                  AND (a.billing_cycle IS NOT NULL OR a.invoice = true))
+              + interval '1 month')::date) AS resume_suggest,
            e.name AS salesperson,
            concat_ws(', ', NULLIF(addr.address1,''), NULLIF(addr.address2,''),
                           NULLIF(addr.city,''), NULLIF(addr.state,''),
@@ -234,21 +239,24 @@ sub reactivation {
 
   my @applied;
   for my $id (sort { $a <=> $b } keys %ids) {
-    # Resume: kolom Resume kalau diisi, kalau tidak awal siklus berikutnya
-    # setelah invoice terakhir, minimal tanggal 1 bulan berjalan supaya masa
-    # Suspend tidak ditagih susulan. Definisi "sudah ditagih" sama dengan
-    # generate-invoice-cron.pl: billing_cycle, atau transdate untuk invoice
-    # lama tanpa billing_cycle.
+    # Resume: kolom Resume kalau diisi, kalau tidak tanggal startdate pada
+    # bulan berjalan (dibatasi akhir bulan), tidak sebelum siklus terakhir
+    # + 1 bulan supaya tidak dobel tagih. Masa Suspend tidak ditagih.
     my $resume = $resume_manual{$id};
     unless ($resume) {
       ($resume) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 date_trunc('month', current_date)::date,
-                 (max(coalesce(a.billing_cycle, a.transdate))
-                  + interval '1 month')::date)
-          FROM ar a
-         WHERE a.customer_id = $id
-           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
+                 make_date(date_part('year', current_date)::int,
+                           date_part('month', current_date)::int,
+                           LEAST(date_part('day', c.startdate)::int,
+                                 date_part('day', (date_trunc('month', current_date)
+                                                   + interval '1 month - 1 day'))::int)),
+                 (SELECT (max(coalesce(a.billing_cycle, a.transdate))
+                          + interval '1 month')::date
+                    FROM ar a
+                   WHERE a.customer_id = c.id
+                     AND (a.billing_cycle IS NOT NULL OR a.invoice = true)))
+          FROM customer c WHERE c.id = $id|);
     }
     my $quoted = $dbh->quote($resume);
 

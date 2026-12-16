@@ -2252,6 +2252,10 @@ sub dbconnect {
   # connect to database
   my $dbh = DBI->connect($myconfig->{dbconnect}, $myconfig->{dbuser}, $myconfig->{dbpasswd}, {AutoCommit => 1}) or $self->dberror;
 
+  # JIT Postgres hanya membebani query di dataset kecil (mis. 1 query 24 ms
+  # jadi > 1 detik karena kompilasi JIT). Matikan; hasil query tidak berubah.
+  eval { $dbh->do("SET jit = off") } if ($myconfig->{dbdriver} || '') =~ /Pg/;
+
   # set db options
   if ($myconfig->{dboptions}) {
     $dbh->do($myconfig->{dboptions}) || $self->dberror($myconfig->{dboptions});
@@ -2334,6 +2338,9 @@ sub dbconnect_noauto {
 
   # connect to database
   my $dbh = DBI->connect($myconfig->{dbconnect}, $myconfig->{dbuser}, $myconfig->{dbpasswd}, {AutoCommit => 0}) or $self->dberror;
+
+  # JIT Postgres hanya membebani query di dataset kecil - matikan.
+  eval { $dbh->do("SET jit = off") } if ($myconfig->{dbdriver} || '') =~ /Pg/;
 
   # set db options
   if ($myconfig->{dboptions}) {

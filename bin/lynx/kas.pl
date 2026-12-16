@@ -237,7 +237,8 @@ sub ar_billed {
              billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
         FROM due d
         CROSS JOIN LATERAL generate_series(
-          0,
+          GREATEST(0, (date_part('year',  age(date '$start_sql', d.first_cycle)) * 12
+                     + date_part('month', age(date '$start_sql', d.first_cycle)))::int - 1),
           GREATEST(0, (date_part('year',  age(date '$end_sql', d.first_cycle)) * 12
                      + date_part('month', age(date '$end_sql', d.first_cycle)))::int)
         ) AS g(n)

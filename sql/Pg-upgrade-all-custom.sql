@@ -39,15 +39,16 @@ UPDATE customer SET billing_day = EXTRACT(day FROM GREATEST(
  WHERE billing_day IS NULL AND startdate IS NOT NULL;
 
 -- Tanggal siklus ke-n dari sebuah anchor: bulan anchor + n, hari billing_day
--- (dibatasi akhir bulan). Dipakai semua query siklus agar seragam.
+-- (dibatasi akhir bulan). Ditulis sebagai satu ekspresi agar di-inline
+-- Postgres - kalau tidak, pemanggilan per baris jadi sangat lambat.
 CREATE OR REPLACE FUNCTION billing_cycle_date(anchor date, n int, bday int)
 RETURNS date LANGUAGE sql IMMUTABLE AS $$
-  SELECT make_date(y, m, LEAST(bday, ex))
-    FROM (SELECT (date_part('year', anchor)::int * 12
-                  + date_part('month', anchor)::int - 1 + n) AS mi) s,
-         LATERAL (SELECT (mi / 12)::int AS y, (mi % 12 + 1)::int AS m) t,
-         LATERAL (SELECT date_part('day', make_date(y, m, 1)
-                                   + interval '1 month - 1 day')::int AS ex) u
+  SELECT (date_trunc('month', anchor) + (n || ' months')::interval)::date
+         + (LEAST(bday,
+                  date_part('day',
+                    (date_trunc('month', anchor)
+                     + ((n + 1) || ' months')::interval
+                     - interval '1 day')::date)::int) - 1)
 $$;
 
 -- Riwayat perubahan Status ISP (Suspend / Aktif) lengkap dengan waktu.

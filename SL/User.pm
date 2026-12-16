@@ -815,6 +815,17 @@ sub create_config {
   my $key = "";
   my $login;
 
+  # Pertahankan sessionkey lama supaya cookie browser yang sedang dipakai
+  # tetap valid setelah config ditulis ulang (mis. simpan Preferences).
+  my $old_sessionkey = "";
+  if (-f $filename) {
+    open(my $cf, '<', $filename);
+    while (my $line = <$cf>) {
+      $old_sessionkey = $1 if $line =~ /sessionkey\s*=>\s*'([0-9]*)'/;
+    }
+    close $cf;
+  }
+
   $self->{sessionkey} = "";
   $self->{sessioncookie} = "";
 
@@ -825,22 +836,34 @@ sub create_config {
     $login =~ s/(\@| )/_/g;
     $key = "$login$self->{password}$t";
 
-    my $i = 0;
-    my $l = length $key;
-    my $j = $l;
-    my %ndx = ();
-    my $pos;
+    if ($old_sessionkey && length($old_sessionkey) == 2 * length($key)) {
+      # Urutan acak lama dipakai ulang: cookie lama tetap terbaca.
+      for my $pos ($old_sessionkey =~ /(\d\d)/g) {
+        $self->{sessioncookie} .= substr($key, $pos, 1);
+        $self->{sessionkey} .= substr("0$pos", -2);
+      }
+    } else {
+      my $i = 0;
+      my $l = length $key;
+      my $j = $l;
+      my %ndx = ();
+      my $pos;
 
-    while ($j > 0) {
-      $pos = int rand($l);
-      next if $ndx{$pos};
-      $ndx{$pos} = 1;
-      $self->{sessioncookie} .= substr($key, $pos, 1);
-      $self->{sessionkey} .= substr("0$pos", -2);
-      $j--;
+      while ($j > 0) {
+        $pos = int rand($l);
+        next if $ndx{$pos};
+        $ndx{$pos} = 1;
+        $self->{sessioncookie} .= substr($key, $pos, 1);
+        $self->{sessionkey} .= substr("0$pos", -2);
+        $j--;
+      }
     }
     
     $self->{password} = crypt $self->{password}, substr($self->{login}, 0, 2) if ! $self->{encrypted};
+  } elsif ($old_sessionkey) {
+    # Password tidak ikut di-submit (mis. simpan Preferences): pertahankan
+    # sessionkey lama supaya cookie browser tetap valid.
+    $self->{sessionkey} = $old_sessionkey;
   }
 
   $self->{dbpasswd} = pack 'u', $self->{dbpasswd};

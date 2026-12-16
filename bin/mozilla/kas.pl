@@ -117,6 +117,39 @@ sub fmt_ymd {
   return $n;
 }
 
+# Selisih hari antara dua tanggal ISO: hasil = $to - $from.
+sub overdue_days {
+  my ($from, $to) = @_;
+  return 0 unless $from && $to;
+  require Time::Local;
+  my @a = split /-/, $from;
+  my @b = split /-/, $to;
+  return 0 unless @a == 3 && @b == 3;
+  my $t1 = Time::Local::timegm(0, 0, 12, $a[2], $a[1] - 1, $a[0]);
+  my $t2 = Time::Local::timegm(0, 0, 12, $b[2], $b[1] - 1, $b[0]);
+  return int(($t2 - $t1) / 86400);
+}
+
+# Tanggal invoice berikutnya (>= hari ini) untuk hari tagih tertentu.
+sub next_invoice_date {
+  my ($bday, $today) = @_;
+  return '' unless $bday && $today;
+  my $y = int(substr($today, 0, 4));
+  my $m = int(substr($today, 5, 2));
+  my @md = (31,28,31,30,31,30,31,31,30,31,30,31);
+  for my $k (0 .. 24) {
+    my $mm = $m + $k;
+    my $yy = $y + int(($mm - 1) / 12);
+    $mm = (($mm - 1) % 12) + 1;
+    my $last = $md[$mm - 1];
+    $last = 29 if ($mm == 2 && (($yy % 4 == 0 && $yy % 100 != 0) || $yy % 400 == 0));
+    my $dd = ($bday > $last) ? $last : $bday;
+    my $cand = sprintf('%04d-%02d-%02d', $yy, $mm, $dd);
+    return $cand if $cand ge $today;
+  }
+  return '';
+}
+
 # Halaman lain memakai current_date() yang selalu menampilkan tahun 4 digit.
 # CashFlow sebelumnya memakai format_date(dateformat) yang memotong tahun
 # menjadi 2 digit bila dateformat = mm-dd-yy. Samakan ke 4 digit di sini saja
@@ -528,9 +561,10 @@ sub view {
   # setelah invoice dibayar. Tanggal/akun diambil dari setoran deposit
   # terakhir (fallback: baris kelebihan bayar terakhir).
   my $dep_rows = $dbh->selectall_arrayref(qq|
-    SELECT d.name, d.lastpaid, d.accno, d.acctdesc, n.deposit
+    SELECT d.name, d.billing_day, d.lastpaid, d.accno, d.acctdesc, n.deposit
       FROM (
         SELECT DISTINCT ON (c.id) c.id AS cid, c.name,
+               coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
                a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
           FROM ar a JOIN customer c ON c.id = a.customer_id
           LEFT JOIN LATERAL (
@@ -556,16 +590,21 @@ sub view {
      ORDER BY d.lastpaid DESC NULLS LAST, d.name|, { Slice => {} });
   my $dep_total = 0;
   my $deposit_rows_html = '';
+  my @now = localtime;
+  my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
   for my $d (@$dep_rows) {
     $dep_total += $d->{deposit};
     my $depdate = $d->{lastpaid} || '';
     $depdate =~ s/\D//g;
     $depdate = cf_date($depdate) if $depdate;
     my $akun = $d->{acctdesc} || $d->{accno} || '-';
+    # Overdue seperti di cash receipts: hitung mundur ke invoice berikutnya.
+    my $nextinv = next_invoice_date($d->{billing_day}, $today_iso);
+    my $overdue = $nextinv ? overdue_days($nextinv, $today_iso) : '';
     $deposit_rows_html .= qq|<tr><td align=left>|.
       ($depdate ? $depdate.' - ' : '').
       htmlescape($d->{name}).
-      qq|</td><td align=left>|.htmlescape($akun).
+      qq|</td><td align=right style="color:#0a7d12" title="Deposit">$overdue&nbsp;</td><td align=left>|.htmlescape($akun).
       qq|</td><td align=right>|.$fmt->($d->{deposit}).qq|</td></tr>|;
   }
 
@@ -904,10 +943,10 @@ $base_hidden
   </td>
   <td width=40% style="padding-left:16px">
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse; table-layout:fixed">
-      <colgroup><col style="width:67%"><col style="width:15%"><col style="width:18%"></colgroup>
-      <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
+      <colgroup><col style="width:55%"><col style="width:10%"><col style="width:17%"><col style="width:18%"></colgroup>
+      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
       $deposit_rows_html
-      <tr><td align=left colspan=2 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
+      <tr><td align=left colspan=3 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($dep_total).qq|</b></td></tr>
     </table>
     <table width=100% border=0 cellpadding=4>
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Hitungan Terhadap Saldo 1010 Kas rupiah</th></tr>

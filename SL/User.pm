@@ -836,7 +836,11 @@ sub create_config {
     $login =~ s/(\@| )/_/g;
     $key = "$login$self->{password}$t";
 
-    if ($old_sessionkey && length($old_sessionkey) == 2 * length($key)) {
+    if ($self->{encrypted} && $old_sessionkey) {
+      # Password datang sebagai hash (mis. form Preferences): jangan bikin
+      # cookie baru dari hash, pertahankan sesi lama apa adanya.
+      $self->{sessionkey} = $old_sessionkey;
+    } elsif ($old_sessionkey && length($old_sessionkey) == 2 * length($key)) {
       # Urutan acak lama dipakai ulang: cookie lama tetap terbaca.
       for my $pos ($old_sessionkey =~ /(\d\d)/g) {
         $self->{sessioncookie} .= substr($key, $pos, 1);

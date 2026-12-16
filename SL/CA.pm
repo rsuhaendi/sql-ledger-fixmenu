@@ -241,6 +241,21 @@ sub all_transactions {
   $query = "";
   my $union = "";
 
+  # Memo/line item hanya diambil kalau diminta dari filter (checkbox Memo/Line
+  # Item), supaya query daftar transaksi tidak membebani akun yang ramai.
+  my $gl_memo = "'' AS memo";
+  my $arap_memo = "'' AS memo";
+  if ($form->{l_memo}) {
+    $gl_memo = qq|COALESCE(NULLIF(ac.memo, ''),
+		          (SELECT string_agg(DISTINCT NULLIF(ac2.memo, ''), ', ')
+		           FROM acc_trans ac2 WHERE ac2.trans_id = a.id)) AS memo|;
+    $arap_memo = qq|COALESCE(NULLIF(ac.memo, ''),
+		          (SELECT string_agg(DISTINCT NULLIF(ac2.memo, ''), ', ')
+		           FROM acc_trans ac2 WHERE ac2.trans_id = a.id),
+		          (SELECT string_agg(i.description, ', ')
+		           FROM invoice i WHERE i.trans_id = a.id)) AS memo|;
+  }
+
   foreach my $id (@id) {
     
     # get all transactions
@@ -248,7 +263,8 @@ sub all_transactions {
                  SELECT a.id, a.reference, a.description, ac.transdate,
 	         $false AS invoice, ac.amount, 'gl' as module, ac.cleared,
 		 ac.source,
-		 '' AS till, ac.chart_id, '0' AS vc_id
+		 '' AS till, ac.chart_id, '0' AS vc_id,
+		 $gl_memo
 		 FROM gl a
 		 JOIN acc_trans ac ON (ac.trans_id = a.id)
 		 $dpt_join
@@ -264,7 +280,8 @@ sub all_transactions {
                  SELECT a.id, a.invnumber, c.name, ac.transdate,
 	         a.invoice, ac.amount, 'ar' as module, ac.cleared,
 		 ac.source,
-		 a.till, ac.chart_id, c.id AS vc_id
+		 a.till, ac.chart_id, c.id AS vc_id,
+		 $arap_memo
 		 FROM ar a
 		 JOIN acc_trans ac ON (ac.trans_id = a.id)
 		 JOIN customer c ON (a.customer_id = c.id)
@@ -281,7 +298,8 @@ sub all_transactions {
                  SELECT a.id, a.invnumber, v.name, ac.transdate,
 	         a.invoice, ac.amount, 'ap' as module, ac.cleared,
 		 ac.source,
-		 a.till, ac.chart_id, v.id AS vc_id
+		 a.till, ac.chart_id, v.id AS vc_id,
+		 $arap_memo
 		 FROM ap a
 		 JOIN acc_trans ac ON (ac.trans_id = a.id)
 		 JOIN vendor v ON (a.vendor_id = v.id)
@@ -299,7 +317,7 @@ sub all_transactions {
                  |;
   }
 
-  my @sf = qw(transdate reference description);
+  my @sf = qw(transdate reference description memo);
   my %ordinal = $form->ordinal_order($dbh, $query);
   $query .= qq| ORDER BY | .$form->sort_order(\@sf, \%ordinal);
 

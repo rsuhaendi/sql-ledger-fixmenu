@@ -276,7 +276,7 @@ sub report {
 |;
 
   if ($form->{reportcode} eq 'trial_balance') {
-    @checked = qw(l_heading l_subtotal all_accounts);
+    @checked = qw(l_heading l_subtotal all_accounts l_memo);
     @input = qw(fromdate todate month year reportlogin);
     for (qw(department language_code)) {
       push @input, $_ if $form->{"select$_"};
@@ -625,7 +625,7 @@ sub report {
   if ($form->{reportcode} eq "trial_balance") {
 
     %checked = ();
-    for (qw(l_heading l_subtotal all_accounts)) {
+    for (qw(l_heading l_subtotal all_accounts l_memo)) {
       $checked{$_} = ($form->{$_}) ? "checked" : "";
     }
    
@@ -643,7 +643,8 @@ sub report {
           <th align=right nowrap>|.$locale->text('Include in Report').qq|</th>
           <td><input name=l_heading class=checkbox type=checkbox value=Y $checked{l_heading}>&nbsp;|.$locale->text('Heading').qq|
           <input name=l_subtotal class=checkbox type=checkbox value=Y $checked{l_subtotal}>&nbsp;|.$locale->text('Subtotal').qq|
-          <input name=all_accounts class=checkbox type=checkbox value=Y $checked{all_accounts}>&nbsp;|.$locale->text('All Accounts').qq|</td>
+          <input name=all_accounts class=checkbox type=checkbox value=Y $checked{all_accounts}>&nbsp;|.$locale->text('All Accounts').qq|
+          <input name=l_memo class=checkbox type=checkbox value=Y $checked{l_memo}>&nbsp;|.$locale->text('Memo').qq|/|.$locale->text('Line Item').qq|</td>
         </tr>
 |;
   }
@@ -1851,7 +1852,7 @@ sub generate_trial_balance {
   $form->helpref("trial_balance", $myconfig{countrycode});
 
   $form->{callback} = "$form->{script}?action=generate_trial_balance";
-  for (qw(login path nextsub fromdate todate month year interval l_heading l_subtotal all_accounts accounttype reportcode reportlogin)) { $form->{callback} .= "&$_=$form->{$_}" }
+  for (qw(login path nextsub fromdate todate month year interval l_heading l_subtotal all_accounts l_memo accounttype reportcode reportlogin)) { $form->{callback} .= "&$_=$form->{$_}" }
   for (qw(department title report)) { $form->{callback} .= "&$_=".$form->escape($form->{$_},1) }
 
   &list_accounts;
@@ -1939,7 +1940,7 @@ sub list_accounts {
     $description = $form->escape($ref->{description});
     
     $href = qq|ca.pl?action=list_transactions|;
-    for (qw(path accounttype login fromdate todate l_heading l_subtotal project_id nextsub)) { $href .= "&$_=$form->{$_}" }
+    for (qw(path accounttype login fromdate todate l_heading l_subtotal l_memo project_id nextsub)) { $href .= "&$_=$form->{$_}" }
     $href .= "&sort=transdate&prevreport=$callback&department=$department&projectnumber=$projectnumber&title=$title";
     
     if ($form->{accounttype} eq 'gifi') {

@@ -258,7 +258,7 @@ sub list_transactions {
 
   # construct href
   $href = "$form->{script}?action=list_transactions&department=$department&projectnumber=$projectnumber&title=$title";
-  for (qw(path oldsort accno login fromdate todate accounttype gifi_accno l_heading l_subtotal l_accno)) { $href .= "&$_=$form->{$_}" }
+  for (qw(path oldsort accno login fromdate todate accounttype gifi_accno l_heading l_subtotal l_accno l_memo)) { $href .= "&$_=$form->{$_}" }
 
   $drilldown = $href;
   $drilldown .= "&sort=$form->{sort}";
@@ -277,6 +277,7 @@ sub list_transactions {
   $column_header{transdate} = qq|<th><a class=listheading href=$href&sort=transdate>|.$locale->text('Date').qq|</a></th>|;
   $column_header{reference} = qq|<th><a class=listheading href=$href&sort=reference>|.$locale->text('Reference').qq|</a></th>|;
   $column_header{description} = qq|<th><a class=listheading href=$href&sort=description>|.$locale->text('Description').qq|</a></th>|;
+  $column_header{memo} = qq|<th><a class=listheading href=$href&sort=memo>|.$locale->text('Memo').qq|</a></th>|;
   $column_header{cleared} = qq|<th class=listheading>|.$locale->text('R').qq|</th>|;
   $column_header{source} = qq|<th class=listheading>|.$locale->text('Source').qq|</th>|;
   $column_header{debit} = qq|<th class=listheading>|.$locale->text('Debit').qq|</th>|;
@@ -287,6 +288,12 @@ sub list_transactions {
   @columns = qw(transdate reference description debit credit);
   if ($form->{link} =~ /_paid/) {
     @columns = qw(transdate reference description source cleared debit credit);
+  }
+  # Kolom Memo/Line Item hanya tampil jika dicentang di filter.
+  if ($form->{l_memo}) {
+    @columns = ($form->{link} =~ /_paid/)
+      ? qw(transdate reference description source memo cleared debit credit)
+      : qw(transdate reference description memo debit credit);
   }
   push @columns, "accno" if $form->{l_accno};
   @column_index = $form->sort_columns(@columns);
@@ -339,7 +346,7 @@ sub list_transactions {
   $form->{prevreport} = $form->escape($form->{prevreport},1);
  
   $form->{callback} = "$form->{script}?action=list_transactions&department=$department&projectnumber=$projectnumber&title=$title";
-  for (qw(path direction oldsort accno login fromdate todate accounttype gifi_accno l_heading l_subtotal l_accno prevreport)) { $form->{callback} .= "&$_=$form->{$_}" }
+  for (qw(path direction oldsort accno login fromdate todate accounttype gifi_accno l_heading l_subtotal l_accno l_memo prevreport)) { $form->{callback} .= "&$_=$form->{$_}" }
 
   $form->helpref("account_transactions", $myconfig{countrycode});
   
@@ -429,6 +436,11 @@ sub list_transactions {
     } else {
       $column_data{description} = qq|<td>$ca->{description}&nbsp;</td>|;
     }
+    my $memo = $ca->{memo} || '';
+    $memo =~ s/&/&amp;/g;
+    $memo =~ s/</&lt;/g;
+    $memo =~ s/>/&gt;/g;
+    $column_data{memo} = qq|<td>$memo&nbsp;</td>|;
     
     $column_data{cleared} = ($ca->{cleared}) ? qq|<td>*</td>| : qq|<td>&nbsp;</td>|;
     $column_data{source} = qq|<td>$ca->{source}&nbsp;</td>|;

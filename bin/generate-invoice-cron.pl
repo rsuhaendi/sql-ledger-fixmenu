@@ -127,6 +127,7 @@ my $due_query = q{
   WITH base AS (
     SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
            c.terms,
+           coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
            p.id AS part_id, p.description AS part_description, p.sellprice,
            (c.startdate
              + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
@@ -142,7 +143,7 @@ my $due_query = q{
       FROM base b
   ), cycles AS (
     SELECT d.*,
-           (d.first_cycle + (g.n || ' months')::interval)::date AS cycle
+           billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
       FROM due d
       CROSS JOIN LATERAL generate_series(
         0,
@@ -166,6 +167,7 @@ my $due_query = q{
     ) a ON true
    WHERE s.cycle <= current_date
      AND (s.enddate IS NULL OR s.cycle <= s.enddate)
+     AND (s.billing_resume IS NULL OR s.cycle >= s.billing_resume)
      AND a.id IS NULL
    ORDER BY s.customer_id, s.cycle};
 $due_query =~ s/WHERE s\.cycle <= current_date/WHERE s.cycle <= LEAST(current_date, $due_limit)/;

@@ -382,6 +382,7 @@ sub report {
       SELECT c.id AS customer_id, c.name, c.customernumber, c.site,
              c.startdate, c.enddate, c.billing_type, c.employee_id,
              c.isp_status, c.billing_resume, c.terms, c.curr, c.taxincluded,
+             coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
              concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''),
                             NULLIF(addr.city, ''), NULLIF(addr.state, ''),
                             NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,
@@ -400,7 +401,7 @@ sub report {
         FROM base b
     ), cycles AS (
       SELECT d.*,
-             (d.first_cycle + (g.n || ' months')::interval)::date AS cycle
+             billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
         FROM due d
         CROSS JOIN LATERAL generate_series(
           0,

@@ -38,11 +38,16 @@ sub report {
     SELECT c.id, c.customernumber, c.name, c.contact, c.phone, c.terms,
            c.billing_type, c.isp_status, c.startdate, c.registrationdate,
            GREATEST(
-             make_date(date_part('year', current_date)::int,
-                       date_part('month', current_date)::int,
-                       LEAST(date_part('day', c.startdate)::int,
-                             date_part('day', (date_trunc('month', current_date)
-                                               + interval '1 month - 1 day'))::int)),
+             CASE WHEN date_part('day', c.startdate)::int
+                       <= date_part('day', (date_trunc('month', current_date)
+                                            + interval '1 month - 1 day'))::int
+                  THEN make_date(date_part('year', current_date)::int,
+                                 date_part('month', current_date)::int,
+                                 date_part('day', c.startdate)::int)
+                  ELSE make_date(date_part('year', (date_trunc('month', current_date) - interval '1 day'))::int,
+                                 date_part('month', (date_trunc('month', current_date) - interval '1 day'))::int,
+                                 date_part('day', c.startdate)::int)
+             END,
              ((SELECT max(coalesce(a.billing_cycle, a.transdate))
                  FROM ar a
                 WHERE a.customer_id = c.id
@@ -246,11 +251,16 @@ sub reactivation {
     unless ($resume) {
       ($resume) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 make_date(date_part('year', current_date)::int,
-                           date_part('month', current_date)::int,
-                           LEAST(date_part('day', c.startdate)::int,
-                                 date_part('day', (date_trunc('month', current_date)
-                                                   + interval '1 month - 1 day'))::int)),
+                 CASE WHEN date_part('day', c.startdate)::int
+                           <= date_part('day', (date_trunc('month', current_date)
+                                                + interval '1 month - 1 day'))::int
+                      THEN make_date(date_part('year', current_date)::int,
+                                     date_part('month', current_date)::int,
+                                     date_part('day', c.startdate)::int)
+                      ELSE make_date(date_part('year', (date_trunc('month', current_date) - interval '1 day'))::int,
+                                     date_part('month', (date_trunc('month', current_date) - interval '1 day'))::int,
+                                     date_part('day', c.startdate)::int)
+                 END,
                  (SELECT (max(coalesce(a.billing_cycle, a.transdate))
                           + interval '1 month')::date
                     FROM ar a

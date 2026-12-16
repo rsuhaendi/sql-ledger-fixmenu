@@ -26,6 +26,30 @@ UPDATE customer SET isp_status = 'Aktif' WHERE isp_status IS NULL;
 -- Siklus sebelum tanggal ini sengaja dilewati (layanan mati), tidak di-backfill.
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_resume date;
 
+-- Hari tagih (tanggal invoice tiap bulan). Kalau bulan lebih pendek dari
+-- hari tagih, dipakai hari terakhir bulan itu; bulan berikutnya kembali ke
+-- hari tagih semula (seri dihitung dari bulan, bukan dari tanggal terakhir).
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS billing_day int;
+UPDATE customer SET billing_day = EXTRACT(day FROM GREATEST(
+         (startdate + (CASE WHEN lower(coalesce(billing_type, '')) = 'prabayar'
+                            THEN 0 ELSE 1 END || ' months')::interval)::date,
+         COALESCE(billing_resume,
+                  (startdate + (CASE WHEN lower(coalesce(billing_type, '')) = 'prabayar'
+                                     THEN 0 ELSE 1 END || ' months')::interval)::date)))::int
+ WHERE billing_day IS NULL AND startdate IS NOT NULL;
+
+-- Tanggal siklus ke-n dari sebuah anchor: bulan anchor + n, hari billing_day
+-- (dibatasi akhir bulan). Dipakai semua query siklus agar seragam.
+CREATE OR REPLACE FUNCTION billing_cycle_date(anchor date, n int, bday int)
+RETURNS date LANGUAGE sql IMMUTABLE AS $$
+  SELECT make_date(y, m, LEAST(bday, ex))
+    FROM (SELECT (date_part('year', anchor)::int * 12
+                  + date_part('month', anchor)::int - 1 + n) AS mi) s,
+         LATERAL (SELECT (mi / 12)::int AS y, (mi % 12 + 1)::int AS m) t,
+         LATERAL (SELECT date_part('day', make_date(y, m, 1)
+                                   + interval '1 month - 1 day')::int AS ex) u
+$$;
+
 -- Riwayat perubahan Status ISP (Suspend / Aktif) lengkap dengan waktu.
 CREATE TABLE IF NOT EXISTS customer_isp_status_history (
   id int DEFAULT nextval('id'),

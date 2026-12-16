@@ -138,6 +138,7 @@ sub generate {
     my $base = $dbh->selectrow_hashref(qq{
       SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
              c.terms, c.isp_status, c.billing_resume,
+             coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
              p.id AS part_id, p.description AS part_description, p.sellprice
         FROM customer c
         JOIN parts p ON (p.id = c.package_part_id)
@@ -148,12 +149,10 @@ sub generate {
       $failed++; next;
     }
 
+    my $bday = $base->{billing_day} || substr($base_cycle, 8, 2);
     for my $j (0 .. $ahead - 1) {
-      my $cycle = $base_cycle;
-      if ($j > 0) {
-        ($cycle) = $dbh->selectrow_array(
-          qq|SELECT to_char(date '$base_cycle' + interval '$j months', 'YYYY-MM-DD')|);
-      }
+      my ($cycle) = $dbh->selectrow_array(
+        qq|SELECT to_char(billing_cycle_date(date '$base_cycle', $j, $bday), 'YYYY-MM-DD')|);
 
       my ($ar_id) = $dbh->selectrow_array(
         qq|SELECT id FROM ar WHERE customer_id = $cid AND billing_cycle = date '$cycle' LIMIT 1|);
@@ -360,6 +359,7 @@ sub report {
       SELECT c.id AS customer_id, c.name, c.customernumber, c.site,
              c.startdate, c.enddate, c.billing_type, c.employee_id,
              c.isp_status, c.billing_resume, c.terms, c.curr, c.taxincluded,
+             coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
              concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''),
                             NULLIF(addr.city, ''), NULLIF(addr.state, ''),
                             NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,
@@ -378,7 +378,7 @@ sub report {
         FROM base b
     ), cycles AS (
       SELECT d.*,
-             (d.first_cycle + (g.n || ' months')::interval)::date AS cycle
+             billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
         FROM due d
         CROSS JOIN LATERAL generate_series(
           0,

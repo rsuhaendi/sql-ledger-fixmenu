@@ -188,6 +188,7 @@ sub ar_billed {
   my ($predicted) = $dbh->selectrow_array(qq|
     WITH base AS (
       SELECT c.id AS customer_id, c.enddate, c.isp_status, c.billing_resume,
+             coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
              p.sellprice,
              (c.startdate
                + (CASE WHEN lower(coalesce(c.billing_type, '')) = 'prabayar'
@@ -200,7 +201,7 @@ sub ar_billed {
         FROM base b
     ), cycles AS (
       SELECT d.*,
-             (d.first_cycle + (g.n \|\| ' months')::interval)::date AS cycle
+             billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
         FROM due d
         CROSS JOIN LATERAL generate_series(
           0,

@@ -476,7 +476,16 @@ sub header {
     $self->set_cookie($endsession) unless $nocookie;
 
     print qq|Content-Type: text/html
-
+|;
+    if ($self->{nocache}) {
+      # Halaman yang datanya harus selalu segar (mis. CashFlow) tidak boleh
+      # disajikan dari cache browser saat refresh.
+      print qq|Cache-Control: no-store, no-cache, must-revalidate
+Pragma: no-cache
+Expires: 0
+|;
+    }
+    print qq|
 <head>
   <title>$title</title>
   <META NAME="robots" CONTENT="noindex,nofollow" />

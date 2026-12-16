@@ -15,6 +15,11 @@
 
 require "$form->{path}/js.pl";
 
+# Halaman CashFlow selalu diambil segar: posisi dan tabel deposit dihitung
+# dari database saat halaman dibuka, jangan sampai browser menyajikan
+# salinan lama setelah transaksi pembayaran.
+$form->{nocache} = 1;
+
 # 1010-1015 adalah akun PEMBUKUAN GL. "Kas Aktual" adalah entitas hitungan
 # uang fisik yang TIDAK termasuk chart of accounts. Hasil hitungannya
 # dibandingkan dengan saldo GL 1015 Kas Rupiah untuk melihat selisih.

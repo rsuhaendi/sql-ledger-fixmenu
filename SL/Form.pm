@@ -445,12 +445,30 @@ sub isblank {
 }
   
 
+sub is_mobile {
+  my $self = shift;
+
+  # Parameter khusus untuk memaksa tampilan (mis. uji di desktop).
+  return $self->{sl_mobile} if defined $self->{sl_mobile};
+
+  # Kompatibilitas: mobile=1 / mobile=0. Nilai field lain (mis. nomor HP
+  # pelanggan yang juga bernama "mobile") tidak boleh mengubah tampilan.
+  if (defined $self->{mobile} && $self->{mobile} =~ /^[01]$/) {
+    return $self->{mobile};
+  }
+
+  my $ua = $ENV{HTTP_USER_AGENT} || '';
+  return ($ua =~ /android|iphone|ipod|ipad|mobile|opera mini|iemobile|blackberry|windows phone/i) ? 1 : 0;
+
+}
+
+
 sub header {
   my ($self, $endsession, $nocookie) = @_;
 
   return if $self->{header};
 
-  my ($stylesheet, $favicon, $charset);
+  my ($stylesheet, $mobilecss, $mobilenav, $favicon, $charset);
 
   if ($ENV{HTTP_USER_AGENT}) {
 
@@ -458,6 +476,29 @@ sub header {
       my $cssversion = (stat("css/$self->{stylesheet}"))[9] || 0;
       $stylesheet = qq|<LINK REL="stylesheet" HREF="css/$self->{stylesheet}?v=$cssversion" TYPE="text/css" TITLE="SQL-Ledger stylesheet">
   |;
+    }
+
+    # Tampilan HP terpisah: aturan di dalamnya dibatasi media query,
+    # jadi desktop tetap memakai stylesheet tema di atas.
+    if (-f "css/sql-ledger-mobile.css") {
+      my $cssversion = (stat("css/sql-ledger-mobile.css"))[9] || 0;
+      $mobilecss = qq|<LINK REL="stylesheet" HREF="css/sql-ledger-mobile.css?v=$cssversion" TYPE="text/css">
+  |;
+    }
+
+    if ($self->is_mobile && $self->{login} && $self->{path} && $self->{script} !~ /^(menu|login|admin)\.pl$/) {
+      my $login = $self->escape($self->{login});
+      my $path  = $self->escape($self->{path});
+      my $jsversion = (stat("js/sql-ledger-mobile.js"))[9] || 0;
+
+      $mobilenav = qq~<script type="text/javascript">
+window.SL_MOBILE = {
+  menu: "menu.pl?login=$login&path=$path&action=acc_menu",
+  logout: "login.pl?login=$login&path=$path&action=logout"
+};
+</script>
+<script type="text/javascript" src="js/sql-ledger-mobile.js?v=$jsversion"></script>
+~;
     }
 
     if ($self->{favicon} && (-f "$self->{favicon}")) {
@@ -489,12 +530,15 @@ Expires: 0
 <head>
   <title>$title</title>
   <META NAME="robots" CONTENT="noindex,nofollow" />
+  <META NAME="viewport" CONTENT="width=device-width, initial-scale=1" />
   $favicon
   $stylesheet
+  $mobilecss
   $charset
 </head>
 
 $self->{pre}
+$mobilenav
 |;
   }
 

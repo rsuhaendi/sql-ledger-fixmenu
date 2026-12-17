@@ -318,3 +318,28 @@ sudo -u postgres psql -d db1 -f /sql-ledger/sql/Pg-upgrade-customer-isp-status-d
 ```
 
 Kedua script hanya menambah/mengisi yang belum ada dan aman dijalankan berulang kali; tidak menghapus data.
+
+## 10. Tampilan HP (mobile)
+
+Tampilan HP aktif otomatis tanpa pengaturan: di layar sempit aplikasi memakai `css/sql-ledger-mobile.css`, sedangkan desktop tetap memakai stylesheet tema seperti biasa. Yang berubah hanya tampilan; fungsi, logika, dan database tidak berubah.
+
+- `SL/Form.pm` menambahkan `<meta name=viewport>`, stylesheet mobile, dan `js/sql-ledger-mobile.js` (hanya di halaman HP).
+- Di HP, `menu.pl?action=display` langsung menampilkan menu (tanpa frameset) sebagai daftar kartu yang bisa dibuka-tutup dan dicari; tautan menu membuka halaman di tab yang sama.
+- Halaman isi mendapat navigasi bawah **Menu / Atas / Logout**.
+- Form ditumpuk (label di atas field), tabel laporan lebar bisa digeser di dalam kotaknya, dan tombol aksi dikelompokkan sebagai grid.
+- Untuk uji di desktop: tambahkan `&sl_mobile=1` pada URL (paksa tampilan HP) atau `&sl_mobile=0` (paksa tampilan desktop). Berlaku untuk request itu saja. `&mobile=1` / `&mobile=0` juga masih didukung.
+- Tampilan HP hanya aktif di perangkat sentuh (pointer kasar) berlayar ≤ 1366px; desktop tidak tersentuh. Aturannya ada di `css/sql-ledger-mobile.css`.
+
+## 11. Alternatif Apache: PSGI/Plack
+
+Aplikasi yang sama bisa dilayani server PSGI modern tanpa mengubah logika maupun database:
+
+```bash
+sudo cpanm --installdeps .                          # Plack, CGI::Compile, CGI::Emulate::PSGI, dll.
+plackup app.psgi                                   # tes cepat (HTTP::Server::PSGI)
+plackup -s Starman --workers 4 --port 5000 app.psgi # produksi
+```
+
+`app.psgi` hanya melayani `*.pl` di root, folder `css/`, `js/`, `images/`, `index.html`, dan `favicon.ico`. File konfigurasi, `users/`, `sql/`, `.git`, dan `setup.pl` tidak pernah terekspos. Setiap request dijalankan sebagai proses CGI baru (mode aman, perilaku sama dengan Apache CGI). Jika dipasang di belakang reverse proxy dengan prefix `/sql-ledger`, teruskan path tanpa prefix ke aplikasi.
+
+Test regresi logika inti (tanpa database): `prove -l t/`.

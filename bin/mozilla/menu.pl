@@ -21,7 +21,11 @@ require "$form->{path}/js.pl";
 
 
 sub display {
-  
+
+  # Di HP frameset (menu kiri + isi kanan) tidak layak dipakai:
+  # tampilkan menu penuh, tautan membuka halaman di tab yang sama.
+  return &acc_menu if $form->is_mobile;
+
   $menuwidth = ($ENV{HTTP_USER_AGENT} =~ /links/i) ? "240" : "155";
   $menuwidth = $myconfig{menuwidth} if $myconfig{menuwidth};
 
@@ -48,6 +52,12 @@ sub acc_menu {
   my $menu = new Menu "$menufile";
   $menu->add_file("$form->{path}/custom/$menufile") if -f "$form->{path}/custom/$menufile";
   $menu->add_file("$form->{path}/custom/$form->{login}/$menufile") if -f "$form->{path}/custom/$form->{login}/$menufile";
+
+  # Di HP/tablet: menu penuh tanpa frameset, dengan tampilan kartu.
+  if ($form->is_mobile) {
+    &mobile_menu($menu);
+    return;
+  }
 
   $form->{title} = $locale->text('Accounting Menu');
 
@@ -230,6 +240,166 @@ document.onselectstart = new Function("return false");
 }
 
 
+sub mobile_escape {
+  my ($str) = @_;
+  $str = '' unless defined $str;
+  $str =~ s/&/&amp;/g;
+  $str =~ s/</&lt;/g;
+  $str =~ s/>/&gt;/g;
+  $str =~ s/"/&quot;/g;
+  $str;
+}
+
+
+sub mobile_menu {
+  my ($menu) = @_;
+
+  # Tanpa frameset tidak ada jendela main_window; buka tautan di tab yang sama.
+  for (@{ $menu->{ORDER} }) { delete $menu->{$_}{target} }
+
+  $form->{title} = $locale->text('Accounting Menu');
+  $form->header;
+
+  my $login = $form->{login};
+  $login =~ s/ /%20/g;
+  my $path = $form->{path};
+
+  my $name    = &mobile_escape($myconfig{name} || $form->{login});
+  my $dbname  = &mobile_escape($myconfig{dbname});
+  my $initial = &mobile_escape(substr($myconfig{name} || $form->{login} || '?', 0, 1));
+
+  my $logout    = $locale->text('Logout');
+  my $search    = &mobile_escape($locale->text('Search menu'));
+  my $noresult  = &mobile_escape($locale->text('No menu matches'));
+
+  my $content = &mobile_menu_level($menu, "", 0);
+
+  print qq~<body class="menu m-menu" />
+
+<header class="m-menu-top">
+  <div class="m-menu-user">
+    <span class="m-avatar">$initial</span>
+    <div><strong>$name</strong><small>$dbname</small></div>
+  </div>
+  <a class="m-menu-logout" href="login.pl?login=$login&path=$path&action=logout">$logout</a>
+</header>
+
+<div class="m-menu-search">
+  <input type="search" id="menu-search" class="menu-search" placeholder="$search" oninput="MobileFilterMenu(this.value)">
+</div>
+
+<div class="m-menu-list">
+$content
+</div>
+
+<div class="m-menu-empty" id="menu-empty">$noresult</div>
+
+<script type="text/javascript">
+function groupDepth(el) {
+  var d = 0;
+  while (el && el.parentNode) {
+    if (el.className && (' ' + el.className + ' ').indexOf(' m-menu-group ') !== -1) { d++; }
+    el = el.parentNode;
+  }
+  return d;
+}
+
+function MobileFilterMenu(term) {
+  term = (term || '').toLowerCase();
+  var links = document.getElementsByClassName('m-menu-item');
+  var groups = document.getElementsByClassName('m-menu-group');
+  var i, j, g, s, label, visible, text;
+
+  for (i = 0; i < links.length; i++) {
+    text = (links[i].textContent || links[i].innerText || '').toLowerCase();
+    links[i].style.display = (!term || text.indexOf(term) !== -1) ? '' : 'none';
+  }
+
+  var arr = [];
+  for (i = 0; i < groups.length; i++) { arr.push(groups[i]); }
+  arr.sort(function (a, b) { return groupDepth(b) - groupDepth(a); });
+
+  for (i = 0; i < arr.length; i++) {
+    g = arr[i];
+    s = g.getElementsByTagName('summary')[0];
+    label = s ? (s.textContent || s.innerText || '').toLowerCase() : '';
+
+    if (term && label.indexOf(term) !== -1) {
+      var own = g.getElementsByClassName('m-menu-item');
+      for (j = 0; j < own.length; j++) { own[j].style.display = ''; }
+    }
+
+    visible = false;
+    var inner = g.getElementsByClassName('m-menu-item');
+    for (j = 0; j < inner.length; j++) {
+      if (inner[j].style.display !== 'none') { visible = true; }
+    }
+
+    if (term && visible) { g.open = true; }
+    if (!term) { g.open = false; }
+    g.style.display = (!term || visible) ? '' : 'none';
+  }
+
+  var any = false;
+  for (i = 0; i < links.length; i++) {
+    if (links[i].style.display !== 'none') { any = true; }
+  }
+  var empty = document.getElementById('menu-empty');
+  if (empty) { empty.style.display = (term && !any) ? 'block' : 'none'; }
+}
+</script>
+
+</body>
+</html>
+~;
+
+}
+
+
+sub mobile_menu_level {
+  my ($menu, $level, $depth) = @_;
+  my $html = "";
+
+  my @menuorder = $menu->access_control(\%myconfig, $level);
+
+  for my $item (@menuorder) {
+    next if $item eq '<hr>';
+
+    # access_control ikut mengembalikan turunan; proses satu tingkat saja.
+    my $itemdepth = () = $item =~ /--/g;
+    next if $itemdepth != $depth;
+
+    my $label = $item;
+    $label =~ s/.*--//g;
+    $label = $locale->text($label);
+
+    if ($menu->{$item}{submenu}) {
+      my $sub = &mobile_menu_level($menu, $item, $depth + 1);
+      my $count = () = $sub =~ /m-menu-item/g;
+      my $class = ($depth == 0) ? "m-menu-group" : "m-menu-group m-sub";
+      my $badge = ($depth == 0) ? qq|<span class="m-group-count">$count</span>| : "";
+      $html .= qq|<details class="$class"><summary><span>$label</span>$badge</summary><div class="m-menu-links">$sub</div></details>\n|;
+    } elsif ($menu->{$item}{module}) {
+      my $link = $menu->menuitem(\%myconfig, \%$form, $item, $level);
+      my $class = ($depth == 0) ? "m-menu-item m-menu-home" : "m-menu-item";
+      $link =~ s/^<a /<a class="$class" /;
+      $html .= $link.$label."</a>\n";
+    } else {
+      my $sub = &mobile_menu_level($menu, $item, $depth + 1);
+      if ($depth == 0) {
+        my $count = () = $sub =~ /m-menu-item/g;
+        $html .= qq|<details class="m-menu-group"><summary><span>$label</span><span class="m-group-count">$count</span></summary><div class="m-menu-links">$sub</div></details>\n|;
+      } else {
+        $html .= qq|<div class="m-menu-note">$label</div>\n|;
+        $html .= $sub;
+      }
+    }
+  }
+
+  $html;
+}
+
+
 sub section_menu {
   my ($menu, $level) = @_;
 
@@ -254,7 +424,7 @@ sub section_menu {
 
     $label =~ s/ /&nbsp;/g if $label !~ /<img /i;
 
-    $menu->{$item}{target} = "main_window" unless $menu->{$item}{target};
+    $menu->{$item}{target} = "main_window" unless ($menu->{$item}{target} || $form->is_mobile);
     
     if ($menu->{$item}{submenu}) {
 
@@ -323,7 +493,7 @@ sub jsmenu_frame {
       next;
     }
 
-    $menu->{$item}{target} = "main_window" unless $menu->{$item}{target};
+    $menu->{$item}{target} = "main_window" unless ($menu->{$item}{target} || $form->is_mobile);
 
     if ($menu->{$item}{submenu}) {
       

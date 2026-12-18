@@ -1328,7 +1328,7 @@ sub list_names {
   $column_header{registration_fee} = qq|<th class=listheading>|.$locale->text('Biaya Registrasi').qq|</th>|;
   $column_header{monthly_fee} = qq|<th class=listheading>|.$locale->text('Biaya Bulanan').qq|</th>|;
   $column_header{isp_status} = qq|<th class=listheading>|.$locale->text('Status').qq|</th>|;
-  $column_header{billing_day} = qq|<th class=listheading>|.$locale->text('Tgl Tagihan').qq|</th>|;
+  $column_header{billing_day} = qq|<th><a class=listheading href=$href&sort=billing_day>|.$locale->text('Tgl Tagihan').qq|</a></th>|;
   $column_header{gender} = qq|<th>|.$locale->text('G').qq|</th>|;
   $column_header{occupation} = qq|<th><a class=listheading href=$href&sort=occupation>|.$locale->text('Occupation').qq|</a></th>|;
   $column_header{phone} = qq|<th><a class=listheading href=$href&sort=phone>|.$locale->text('Phone').qq|</a></th>|;

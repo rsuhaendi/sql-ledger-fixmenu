@@ -6,7 +6,7 @@ A:link { color: #a0522d; text-decoration: none; }
 A:visited { color: #a0522d; text-decoration: none; }
 A:active { color: #a0522d; text-decoration: underline; }
 A:hover { color: white;
-  background-color: #bbbbbb;
+  background-color: #666666;
   text-decoration: none;
 }
 
@@ -198,7 +198,7 @@ body.menu {
 }
 
 .submenu a:hover {
-  color: #a0522d;
+  color: #ffffff;
   text-decoration: none;
 }
 
@@ -302,9 +302,9 @@ A.listheading:link, A.listheading:active, A.listheading:visited {
   text-decoration: none; }
 .listrow1 { font-size: 11px; background-color: #e8e6fa; color: black; vertical-align: top; }
 .listrow0 { font-size: 11px; background-color: #ffe6e3; color: black; vertical-align: top; }
-.listrow0:hover, .listrow1:hover { background-color: #ffd0c9; color: #000000; }
+.listrow0:hover, .listrow1:hover { background-color: #ffb3a7; color: #000000; }
 .listrow0:hover a, .listrow1:hover a { color: #000000; }
-.listrow0:hover a:hover, .listrow1:hover a:hover { background-color: transparent; color: #000000; text-decoration: underline; }
+.listrow0:hover a:hover, .listrow1:hover a:hover { background-color: #666666; color: #ffffff; text-decoration: none; }
 .listsubtotal { font-size: 11px; background-color: #5a7d9b; color: white; }
 A.listsubtotal:link, A.listsubtotal:active, A.listsubtotal:visited {
   color: white;

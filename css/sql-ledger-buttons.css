@@ -5,7 +5,7 @@ A:link { color: #a0522d; text-decoration: none; }
 A:visited { color: #a0522d; text-decoration: none; }
 A:active { color: #a0522d; text-decoration: underline; }
 A:hover { color: white;
-  background-color: #bbbbbb;
+  background-color: #666666;
   text-decoration: none;
 }
 
@@ -67,10 +67,10 @@ body.menu {
 
 .menuOver {
   cursor: pointer;
-  background-color: #5a7d9b;
+  background-color: #336666;
   font-size: 11px;
   color: #ffffff;
-  border: 1px solid #5a7d9b;
+  border: 1px solid #336666;
   padding: 2px;
   text-align: left;
   font-weight: bold;
@@ -182,7 +182,7 @@ body.menu {
 .menuOver a {
   cursor: pointer;
   margin: 0px;
-  background-color: #5a7d9b;
+  background-color: #336666;
   font-size: 11px;
   color: #ffffff;
   border: 0px solid #000000;
@@ -197,7 +197,7 @@ body.menu {
 }
 
 .submenu a:hover {
-  color: #a0522d;
+  color: #ffffff;
   text-decoration: none;
 }
 

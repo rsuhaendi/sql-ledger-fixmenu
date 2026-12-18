@@ -355,6 +355,19 @@ select {
   font-size: 11px;
 }
 
+/* Baris tabel lebih ringkas: input di dalam baris dipadatkan. */
+.listrow0 input:not([type="checkbox"]):not([type="radio"]),
+.listrow1 input:not([type="checkbox"]):not([type="radio"]) {
+  height: 16px;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+.listrow0 input[type="checkbox"], .listrow1 input[type="checkbox"],
+.listrow0 input[type="radio"], .listrow1 input[type="radio"] {
+  margin: 0;
+  vertical-align: middle;
+}
+
 .plus0 {    /* font color for negative numbers */
   color: red;
 }

@@ -88,7 +88,7 @@ function jsp() {
 <center>
 <table class=login cellpadding=20 style="border-radius:14px;border:3px outset #8a9baa">
   <tr>
-    <td class=login align=center style="border-radius:3px;border:1px inset #8a9baa"><img src=$images/sql-ledger.png border=0>
+    <td class=login align=center style="border-radius:3px;border:1px solid #8a9baa"><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 
 <p>
@@ -155,7 +155,7 @@ sub selectdataset {
 <center>
 <table class=login cellpadding=20 style="border-radius:14px;border:3px outset #8a9baa">
   <tr>
-    <td class=login align=center style="border-radius:3px;border:1px inset #8a9baa"><img src=$images/sql-ledger.png border=0>
+    <td class=login align=center style="border-radius:3px;border:1px solid #8a9baa"><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 
 <p>
@@ -432,7 +432,7 @@ sub email_tan {
 <center>
 <table class=login cellpadding=20 style="border-radius:14px;border:3px outset #8a9baa">
   <tr>
-    <td class=login align=center style="border-radius:3px;border:1px inset #8a9baa"><img src=$images/sql-ledger.png border=0>
+    <td class=login align=center style="border-radius:3px;border:1px solid #8a9baa"><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 <h1 class=login align=center>$user->{company}</h1>
 

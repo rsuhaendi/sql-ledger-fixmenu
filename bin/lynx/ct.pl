@@ -487,6 +487,7 @@ sub include_in_report {
     push @isp, qq|<input name="l_registrationdate" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_registrationdate}> |.$locale->text('Tanggal Registrasi');
     push @isp, qq|<input name="l_registration_fee" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_registration_fee}> |.$locale->text('Biaya Registrasi');
     push @isp, qq|<input name="l_monthly_fee" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_monthly_fee}> |.$locale->text('Biaya Bulanan');
+    push @isp, qq|<input name="l_billing_day" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_billing_day}> |.$locale->text('Tgl Tagihan');
     push @isp, qq|<input name="l_isp_status" type=checkbox class="checkbox isp-check" value=Y onchange="SyncISPAll()" $form->{l_isp_status}> |.$locale->text('Status');
   }
 
@@ -582,9 +583,10 @@ sub search {
 
   $form->{title} = $locale->text('Search') unless $form->{title};
 
-  for (qw(name contact phone email address startdate)) { $form->{"l_$_"} = 'checked' }
+  for (qw(name contact phone email address)) { $form->{"l_$_"} = 'checked' }
+  $form->{l_startdate} = 'checked' if $form->{db} ne 'customer';
   $form->{l_site} = 'checked' if $form->{db} eq 'customer';
-  for (qw(billing_type employee bandwidth monthly_fee isp_status)) { $form->{"l_$_"} = 'checked' if $form->{db} eq 'customer' }
+  for (qw(billing_type employee bandwidth monthly_fee isp_status billing_day)) { $form->{"l_$_"} = 'checked' if $form->{db} eq 'customer' }
 
   $form->{nextsub} = "list_names";
 
@@ -902,13 +904,13 @@ sub list_names {
   push @columns, 'billing_type' if $form->{db} eq 'customer';
   push @columns, qw(latitude longitude odp_location pon cable_length signal_dbm
                     device_type ip_address pppoe_username pppoe_password
-                    bandwidth registration_fee monthly_fee isp_status
+                    bandwidth registration_fee monthly_fee billing_day isp_status
                     registrationdate) if $form->{db} eq 'customer';
 
   if ($form->{l_isp_all} eq 'Y') {
     for (qw(billing_type employee site ktp latitude longitude odp_location pon cable_length
             signal_dbm device_type ip_address pppoe_username pppoe_password
-            bandwidth registration_fee monthly_fee isp_status)) {
+            bandwidth registration_fee monthly_fee billing_day isp_status)) {
       $form->{"l_$_"} = 'Y';
     }
   }
@@ -1268,6 +1270,7 @@ sub list_names {
   $column_header{registration_fee} = qq|<th class=listheading>|.$locale->text('Biaya Registrasi').qq|</th>|;
   $column_header{monthly_fee} = qq|<th class=listheading>|.$locale->text('Biaya Bulanan').qq|</th>|;
   $column_header{isp_status} = qq|<th class=listheading>|.$locale->text('Status').qq|</th>|;
+  $column_header{billing_day} = qq|<th class=listheading>|.$locale->text('Tgl Tagihan').qq|</th>|;
   $column_header{gender} = qq|<th>|.$locale->text('G').qq|</th>|;
   $column_header{occupation} = qq|<th><a class=listheading href=$href&sort=occupation>|.$locale->text('Occupation').qq|</a></th>|;
   $column_header{phone} = qq|<th><a class=listheading href=$href&sort=phone>|.$locale->text('Phone').qq|</a></th>|;
@@ -1417,6 +1420,12 @@ sub list_names {
 
       if ($ref->{registrationdate}) {
         $column_data{registrationdate} = "<td nowrap>".$form->format_date($myconfig{dateformat}, $ref->{registrationdate})."&nbsp;</td>";
+      }
+
+      if (($form->{l_billing_day} || '') eq 'Y') {
+        my $bd = $ref->{billing_day};
+        $bd = $1 + 0 if ((!defined $bd || $bd eq '') && $ref->{startdate} && $ref->{startdate} =~ /^\d{4}-\d{2}-(\d{2})/);
+        $column_data{billing_day} = "<td align=right>".(defined $bd && $bd ne '' ? int($bd) : '&nbsp;')."&nbsp;</td>";
       }
 
       if (($form->{l_isp_status} || '') eq 'Y') {

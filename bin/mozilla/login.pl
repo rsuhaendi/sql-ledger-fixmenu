@@ -103,9 +103,9 @@ function jsp() {
 </pre>
 
 <center>
-<table class=login border=3 cellpadding=20>
+<table class=login border=3 cellpadding=20 style="border-radius:14px">
   <tr>
-    <td class=login align=center><a href="http://www.sql-ledger.com" target=_blank><img src=$images/sql-ledger.png border=0></a>
+    <td class=login align=center><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 
 <p>
@@ -168,9 +168,9 @@ sub selectdataset {
 </pre>
 
 <center>
-<table class=login border=3 cellpadding=20>
+<table class=login border=3 cellpadding=20 style="border-radius:14px">
   <tr>
-    <td class=login align=center><a href="http://www.sql-ledger.com" target=_blank><img src=$images/sql-ledger.png border=0></a>
+    <td class=login align=center><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 
 <p>
@@ -445,9 +445,9 @@ sub email_tan {
 </pre>
 
 <center>
-<table class=login border=3 cellpadding=20>
+<table class=login border=3 cellpadding=20 style="border-radius:14px">
   <tr>
-    <td class=login align=center><a href="http://www.sql-ledger.com" target=_blank><img src=$images/sql-ledger.png border=0></a>
+    <td class=login align=center><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
 <h1 class=login align=center>$user->{company}</h1>
 

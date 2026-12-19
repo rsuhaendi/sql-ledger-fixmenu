@@ -49,7 +49,7 @@ if ($form->{action}) {
 # halaman login memakai stylesheet dari Preferences (users/members),
 # supaya tombol mengikuti theme pilihan tanpa mengubah css/sql-ledger.css
 sub preferred_stylesheet {
-  my $css = "sql-ledger.css";
+  my $css = "sql-ledger-buttons-zebra.css";
   if (open(my $fh, "<", $memberfile)) {
     while (my $line = <$fh>) {
       if ($line =~ /^stylesheet=(\S+)/) {

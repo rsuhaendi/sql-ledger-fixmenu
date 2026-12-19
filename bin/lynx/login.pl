@@ -48,7 +48,7 @@ if ($form->{action}) {
 
 sub login_screen {
 
-  $form->{stylesheet} = "sql-ledger.css";
+  $form->{stylesheet} = "sql-ledger-buttons-zebra.css";
   $form->{favicon} = "sql-ledger.ico";
 
   # Teruskan endsession supaya cookie sesi benar-benar dihapus browser
@@ -137,8 +137,8 @@ function jsp() {
 sub selectdataset {
   my ($login) = @_;
   
-  if (-f "css/sql-ledger.css") {
-    $form->{stylesheet} = "sql-ledger.css";
+  if (-f "css/sql-ledger-buttons-zebra.css") {
+    $form->{stylesheet} = "sql-ledger-buttons-zebra.css";
   }
   if (-f sql-ledger.ico) {
     $form->{favicon} = "sql-ledger.ico";
@@ -218,7 +218,7 @@ sub selectdataset {
 
 sub login {
 
-  $form->{stylesheet} = "sql-ledger.css";
+  $form->{stylesheet} = "sql-ledger-buttons-zebra.css";
   $form->{favicon} = "sql-ledger.ico";
   
   $form->error($locale->text('You did not enter a name!')) unless ($form->{login});

@@ -1306,7 +1306,7 @@ sub save_memberfile {
 
       $m{dbpasswd} = pack 'u', $myconfig{dbpasswd};
       chop $m{dbpasswd};
-      $m{stylesheet} = $myconfig{stylesheet} || 'sql-ledger-buttons.css';
+      $m{stylesheet} = $myconfig{stylesheet} || 'sql-ledger-buttons-zebra.css';
       $m{timeout} = 86400;
 
       if ($form->{employeepassword}) {

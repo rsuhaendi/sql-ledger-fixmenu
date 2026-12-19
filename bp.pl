@@ -216,10 +216,11 @@ sub check_password {
 
 	} else {
 
-	  if ($form->{action} ne 'display') {
-	    &getpassword(1);
-	    exit;
-	  }
+	  # Tanpa cookie selalu minta password, termasuk action=display:
+	  # pengecualian lama membuat request tanpa autentikasi mencapai
+	  # header yang mengirim cookie dari parameter URL (sessioncookie).
+	  &getpassword(1);
+	  exit;
 
 	}
       } else {

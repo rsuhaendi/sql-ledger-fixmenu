@@ -3260,6 +3260,10 @@ sub save_preferences {
   $form->{charset} = $form->{encoding};
 
   if (AM->save_preferences(\%$form, $memberfile, $userspath)) {
+    # Bila password ikut diganti, create_config menerbitkan cookie baru;
+    # kirimkan ke browser sekarang karena redirect tidak mengirim cookie.
+    # Password tidak berubah: sessioncookie kosong, cookie lama tetap dipakai.
+    $form->set_cookie if $form->{sessioncookie};
     $form->redirect($locale->text('Preferences saved!'));
   } else {
     $form->error($locale->text('Cannot save preferences!'));

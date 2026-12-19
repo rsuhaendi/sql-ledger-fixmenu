@@ -162,7 +162,7 @@ sub check_password {
 	  use SL::User;
 	  my $ck = User::request_cookie($form->{login});
 	  my $same_session = ($ck && $myconfig{sessionkey})
-	    ? User::session_cookie_valid($form->{login}, $ck, $myconfig{sessionkey}, $myconfig{password})
+	    ? User::session_cookie_identity($form->{login}, $ck, $myconfig{sessionkey}, $myconfig{password})
 	    : 0;
 	  # Satu sesi per user: tolak login baru jika sesi user ini masih aktif
 	  # di perangkat lain, kecuali request ini memang dari sesi tersebut.
@@ -172,6 +172,7 @@ sub check_password {
 	  # create new session
 	  $user = new User $memberfile, $form->{login};
 	  $user->{password} = $form->{password};
+	  $user->{new_session} = 1 unless $same_session;
 	  $user->create_config("$userspath/$form->{login}.conf");
 	  $form->{sessioncookie} = $user->{sessioncookie};
 	  User::touch_session($userspath, $form->{login});
@@ -195,32 +196,22 @@ sub check_password {
 
 	  $form->{sessioncookie} = $cookie{"SL-$login"};
 
-	  $s = "";
-	  %ndx = ();
-	  $l = length $form->{sessioncookie};
-
-	  for $i (0 .. $l - 1) {
-	    $j = substr($myconfig{sessionkey}, $i * 2, 2);
-	    $ndx{$j} = substr($cookie{"SL-$login"}, $i, 1);
-	  }
-
-	  for (sort keys %ndx) {
-	    $s .= $ndx{$_};
-	  }
-
-	  $l = length $form->{login};
-	  $login = substr($s, 0, $l);
-	  $password = substr($s, $l, (length $s) - ($l + 10));
-
-          $flogin = $form->{login};
-          $flogin =~ s/(\@| )/_/g;
-
-          # validate cookie
-	  if (($login ne $flogin) || ($myconfig{password} ne crypt $password, substr($form->{login}, 0, 2))) {
+	  use SL::User;
+	  # validate cookie: identitas cocok dengan sessionkey terakhir dan
+	  # belum kedaluwarsa. Cookie yang sudah digantikan login dari
+	  # perangkat lain (sessionkey baru) tidak lolos di sini.
+	  if (!User::session_cookie_identity($form->{login}, $cookie{"SL-$login"}, $myconfig{sessionkey}, $myconfig{password})) {
 	    &getpassword(1);
 	    exit;
 	  }
-	  use SL::User;
+	  if (!User::session_cookie_valid($form->{login}, $cookie{"SL-$login"}, $myconfig{sessionkey}, $myconfig{password})) {
+	    # Cookie perangkat ini kedaluwarsa: terbitkan ulang dari password
+	    # di cookie (sessionkey dipertahankan) agar sesi tidak terputus.
+	    my $user = new User $memberfile, $form->{login};
+	    $user->{password} = User::session_cookie_plaintext($form->{login}, $cookie{"SL-$login"}, $myconfig{sessionkey}, $myconfig{password});
+	    $user->create_config("$userspath/$form->{login}.conf");
+	    $form->{sessioncookie} = $user->{sessioncookie} if $user->{sessioncookie};
+	  }
 	  User::touch_session($userspath, $form->{login});
 
 	} else {

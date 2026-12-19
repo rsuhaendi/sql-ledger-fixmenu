@@ -381,9 +381,16 @@ sub logout {
     $myconfig{dbpasswd} = unpack 'u', $myconfig{dbpasswd};
 
     User->logout(\%myconfig, \%$form);
+
+    # Hapus penanda sesi hanya bila request ini memang sesi terakhir,
+    # supaya logout dari perangkat lain tidak membebaskan sesi yang
+    # sedang dipakai.
+    if (!$myconfig{sessionkey}
+        || User::session_cookie_identity($form->{login}, User::request_cookie($form->{login}), $myconfig{sessionkey}, $myconfig{password})) {
+      User::clear_session($userspath, $form->{login});
+    }
   }
 
-  User::clear_session($userspath, $form->{login});
   $form->redirect;
 
 }
@@ -513,6 +520,8 @@ sub tan_login {
 
     # remove stale locks
     $form->remove_locks(\%myconfig);
+
+    User::touch_session($userspath, $form->{login});
 
     unlink "$userspath/$form->{login}.tan";
 

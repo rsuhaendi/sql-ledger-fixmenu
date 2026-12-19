@@ -100,25 +100,29 @@ sub login {
 
     $self->{password} = $form->{password};
 
-    # Satu sesi per user: tolak login baru selama sesi lama masih tercatat di
-    # perangkat lain, kecuali request ini berasal dari sesi tersebut atau user
-    # memilih "Paksa logout sesi lain" (dengan password yang benar).
+    # Satu sesi per user: login baru ditolak selama sesi di perangkat lain
+    # masih aktif; sesi yang sedang dipakai tidak pernah ditendang. Yang
+    # diuji adalah identitas cookie terhadap sessionkey terakhir (tanpa
+    # peduli kedaluwarsanya): cocok = perangkat yang sama, boleh lanjut;
+    # tidak cocok = perangkat lain, ditolak. Bila sesi lama sudah idle
+    # lewat timeout, login diperbolehkan dan create_config menerbitkan
+    # sessionkey baru sehingga cookie perangkat lama tidak berlaku lagi.
     if ($ENV{HTTP_USER_AGENT}) {
       my $same_session = 0;
-      if (-f "$userspath/$self->{login}.active") {
-        my ($ck_sessionkey, $ck_password) = ('', '');
-        if (open(my $cfh, '<', "$userspath/$self->{login}.conf")) {
-          my $conf = do { local $/; <$cfh> };
-          close($cfh);
-          ($ck_sessionkey) = $conf =~ /sessionkey\s*=>\s*'([^']*)'/;
-          ($ck_password)   = $conf =~ /password\s*=>\s*'([^']*)'/;
-        }
-        $same_session = session_cookie_valid($self->{login}, request_cookie($self->{login}),
-                                            $ck_sessionkey, $ck_password);
+      my ($ck_sessionkey, $ck_password) = ('', '');
+      if (open(my $cfh, '<', "$userspath/$self->{login}.conf")) {
+        my $conf = do { local $/; <$cfh> };
+        close($cfh);
+        $conf ||= '';
+        ($ck_sessionkey) = $conf =~ /sessionkey\s*=>\s*'([^']*)'/;
+        ($ck_password)   = $conf =~ /password\s*=>\s*'([^']*)'/;
       }
+      $same_session = session_cookie_identity($self->{login}, request_cookie($self->{login}),
+                                              $ck_sessionkey, $ck_password);
       if (!$same_session && session_active($userspath, $self->{login}, $self->{timeout})) {
         $form->error("User $self->{login} sedang login di perangkat lain. Logout dulu di perangkat tersebut atau tunggu sesinya berakhir.");
       }
+      $self->{new_session} = 1 unless $same_session;
     }
 
     return -1 unless $self->create_config("$userspath/$self->{login}.conf");
@@ -257,10 +261,8 @@ sub request_cookie {
   $ck;
 }
 
-sub session_cookie_valid {
-  my ($login, $cookie, $sessionkey, $password) = @_;
-
-  return 0 unless $cookie && $sessionkey && defined $password;
+sub _decode_session_cookie {
+  my ($cookie, $sessionkey) = @_;
 
   my $s = '';
   my %ndx = ();
@@ -270,12 +272,53 @@ sub session_cookie_valid {
   }
   for (sort keys %ndx) { $s .= $ndx{$_} }
 
+  $s;
+}
+
+# Identitas sesi: cookie ter-decode dengan sessionkey terakhir menjadi
+# login + password yang sama. Kedaluwarsa diabaikan di sini supaya
+# perangkat yang sama tetap dikenali saat password dimasukkan ulang.
+sub session_cookie_identity {
+  my ($login, $cookie, $sessionkey, $password) = @_;
+
+  return 0 unless $cookie && $sessionkey && defined $password;
+  return 0 unless length($cookie) * 2 == length($sessionkey);
+
+  my $s = _decode_session_cookie($cookie, $sessionkey);
+  return 0 unless length($s) == length($cookie) && length($s) > length($login) + 10;
+
   my $flogin = $login;
   $flogin =~ s/(\@| )/_/g;
   my $ckuser = substr($s, 0, length($login));
   my $ckpass = substr($s, length($login), length($s) - length($login) - 10);
 
   (($ckuser eq $flogin) && (crypt($ckpass, substr($login, 0, 2)) eq $password)) ? 1 : 0;
+}
+
+sub session_cookie_valid {
+  my ($login, $cookie, $sessionkey, $password) = @_;
+
+  return 0 unless session_cookie_identity($login, $cookie, $sessionkey, $password);
+
+  # 10 digit terakhir adalah waktu kedaluwarsa cookie; cookie lama yang sudah
+  # lewat waktu tidak boleh dipakai sendirian (kalau tidak, sesi lama bisa
+  # terus hidup walau perangkat lain sudah mengambil alih sesi).
+  my $s = _decode_session_cookie($cookie, $sessionkey);
+  my $cktime = substr($s, -10);
+
+  ($cktime =~ /^\d{9,10}$/ && $cktime >= time) ? 1 : 0;
+}
+
+# Password polos dari cookie yang identitasnya sudah terverifikasi.
+# Dipakai untuk menerbitkan ulang cookie kedaluwarsa milik perangkat
+# yang sama (sessionkey dipertahankan).
+sub session_cookie_plaintext {
+  my ($login, $cookie, $sessionkey, $password) = @_;
+
+  return undef unless session_cookie_identity($login, $cookie, $sessionkey, $password);
+
+  my $s = _decode_session_cookie($cookie, $sessionkey);
+  substr($s, length($login), length($s) - length($login) - 10);
 }
 
 sub session_active {
@@ -840,8 +883,10 @@ sub create_config {
       # Password datang sebagai hash (mis. form Preferences): jangan bikin
       # cookie baru dari hash, pertahankan sesi lama apa adanya.
       $self->{sessionkey} = $old_sessionkey;
-    } elsif ($old_sessionkey && length($old_sessionkey) == 2 * length($key)) {
-      # Urutan acak lama dipakai ulang: cookie lama tetap terbaca.
+    } elsif ($old_sessionkey && !$self->{new_session} && length($old_sessionkey) == 2 * length($key)) {
+      # Urutan acak lama dipakai ulang: cookie lama tetap terbaca. Login
+      # dari sesi baru (new_session) sengaja tidak lewat sini supaya
+      # cookie perangkat lama tidak lagi cocok dengan sessionkey baru.
       for my $pos ($old_sessionkey =~ /(\d\d)/g) {
         $self->{sessioncookie} .= substr($key, $pos, 1);
         $self->{sessionkey} .= substr("0$pos", -2);

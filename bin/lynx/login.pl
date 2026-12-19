@@ -51,7 +51,9 @@ sub login_screen {
   $form->{stylesheet} = "sql-ledger.css";
   $form->{favicon} = "sql-ledger.ico";
 
-  $form->header;
+  # Teruskan endsession supaya cookie sesi benar-benar dihapus browser
+  # setelah logout (tanpa ini Set-Cookie tertekan guard redirect internal).
+  $form->header($form->{endsession} ? 1 : 0);
 
   $focus = ($form->{login}) ? "password" : "login";
 
@@ -374,7 +376,7 @@ sub login {
 
 sub logout {
 
-  $form->{callback} = "$form->{script}?path=$form->{path}&endsession=1";
+  $form->{callback} = "$form->{script}?path=$form->{path}&endsession=1&login=$form->{login}";
 
   if (-f "$userspath/$form->{login}.conf") {
     require "$userspath/$form->{login}.conf";
@@ -384,9 +386,18 @@ sub logout {
 
     # Hapus penanda sesi hanya bila request ini memang sesi terakhir,
     # supaya logout dari perangkat lain tidak membebaskan sesi yang
-    # sedang dipakai.
-    if (!$myconfig{sessionkey}
-        || User::session_cookie_identity($form->{login}, User::request_cookie($form->{login}), $myconfig{sessionkey}, $myconfig{password})) {
+    # sedang dipakai. Sekalian rotasi sessionkey: cookie lama yang masih
+    # tersimpan di browser mana pun tidak berlaku lagi setelah logout.
+    if (!$myconfig{sessionkey}) {
+      User::clear_session($userspath, $form->{login});
+    } elsif (User::session_cookie_identity($form->{login}, User::request_cookie($form->{login}), $myconfig{sessionkey}, $myconfig{password})) {
+      my $plain = User::session_cookie_plaintext($form->{login}, User::request_cookie($form->{login}), $myconfig{sessionkey}, $myconfig{password});
+      if (defined $plain) {
+        my $user = new User $memberfile, $form->{login};
+        $user->{password} = $plain;
+        $user->{new_session} = 1;
+        $user->create_config("$userspath/$form->{login}.conf");
+      }
       User::clear_session($userspath, $form->{login});
     }
   }

@@ -218,7 +218,7 @@ sub generate {
       : "$cycle_start s/d $cycle_end";
     $one->{period} = $period;
     $one->{notes} = "";
-    $one->{intnotes} = "Dibuat manual dari Status Cron oleh $login";
+    $one->{intnotes} = "Dibuat manual/otomatis dari Antrian Cron oleh $login";
     $one->{description} = $row->{part_description};
 
     $one->{id_1}          = $row->{part_id};

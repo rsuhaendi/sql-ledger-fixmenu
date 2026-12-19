@@ -855,7 +855,9 @@ sub post_payment {
       ($arap) = $ath->fetchrow_array || $arapdefault;
       $ath->finish;
       
-      $amount = $form->round_amount($form->{"paid_$i"} * $trans{$form->{"id_$i"}}{exchangerate}, $form->{precision});
+      # Baris lama bisa punya exchangerate NULL (kolom tanpa default di DB
+      # hasil upgrade); anggap 1 supaya paid tidak ikut jadi 0.
+      $amount = $form->round_amount($form->{"paid_$i"} * ($trans{$form->{"id_$i"}}{exchangerate} || 1), $form->{precision});
 
       # add AR/AP
       $query = qq|INSERT INTO acc_trans (trans_id, chart_id, transdate,
@@ -1002,7 +1004,7 @@ sub post_payment {
       }
 
 
-      $form->{"paid_$i"} = $form->round_amount($form->{"paid_$i"} * $trans{$form->{"id_$i"}}{exchangerate}, $form->{precision});
+      $form->{"paid_$i"} = $form->round_amount($form->{"paid_$i"} * ($trans{$form->{"id_$i"}}{exchangerate} || 1), $form->{precision});
       $form->{"discount_$i"} = $form->round_amount($form->{"discount_$i"} * $trans{$form->{"id_$i"}}{exchangerate}, $form->{precision});
 
       # unlock arap

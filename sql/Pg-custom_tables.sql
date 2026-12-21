@@ -329,35 +329,3 @@ CREATE TABLE IF NOT EXISTS cashflow_period (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS cashflow_period_auto_key ON cashflow_period (period_start, period_end) WHERE auto;
 CREATE INDEX IF NOT EXISTS cashflow_period_period_idx ON cashflow_period (period_start DESC);
-
--- ---------------------------------------------------------------------------
--- Absensi manual: satu record per karyawan per hari
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS employee_attendance (
-    id serial PRIMARY KEY,
-    employee_id integer NOT NULL REFERENCES employee(id) ON DELETE CASCADE,
-    attdate date NOT NULL,
-    status varchar(2) NOT NULL DEFAULT 'H',
-    deduction_amount numeric(14,2) NOT NULL DEFAULT 0,
-    deduction_id integer,
-    notes text,
-    entered_by text,
-    created_at timestamp NOT NULL DEFAULT now(),
-    updated_at timestamp NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS employee_attendance_emp_date_key ON employee_attendance (employee_id, attdate);
-CREATE INDEX IF NOT EXISTS employee_attendance_date_idx ON employee_attendance (attdate);
-ALTER TABLE employee_attendance OWNER TO "sql-ledger";
-ALTER SEQUENCE employee_attendance_id_seq OWNER TO "sql-ledger";
-ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS piket_amount numeric(14,2) NOT NULL DEFAULT 0;
-
--- Gaji Pokok per karyawan (tarif harian). Payroll: gaji_pokok x hari hadir.
--- Bila 0/kosong, dipakai nominal master wage 'Gaji Pokok'.
-ALTER TABLE employee ADD COLUMN IF NOT EXISTS gaji_pokok numeric(14,2) DEFAULT 0;
-
--- Penanda tipe wage yang dipakai payroll otomatis, tahan rename.
-ALTER TABLE wage ADD COLUMN IF NOT EXISTS wage_type text;
-UPDATE wage SET wage_type = 'gaji_pokok'
- WHERE wage_type IS NULL AND (lower(btrim(description)) LIKE 'gaji pokok%' OR lower(btrim(description)) LIKE 'gajih pokok%');
-UPDATE wage SET wage_type = 'piket_minggu'
- WHERE wage_type IS NULL AND lower(btrim(description)) LIKE 'piket minggu%';

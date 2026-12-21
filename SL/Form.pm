@@ -2278,31 +2278,17 @@ sub ensure_custom_schema {
   my $key = $myconfig->{dbconnect} || '';
   return if $CUSTOM_SCHEMA_CHECKED{$key};
 
-  my $version = '20261221-5';
+  my $version = '20261217-1';
   my $file = 'sql/Pg-upgrade-all-custom.sql';
   return unless -f $file;
 
   my $ok = eval {
-    # Bila pemanggil AutoCommit (dbconnect), pakai koneksinya: tiap statement
-    # langsung commit dan marker tidak bisa ter-rollback. Hanya bila pemanggil
-    # berada dalam transaksi (dbconnect_noauto) migrasi memakai koneksi sendiri
-    # supaya rollback pemanggil tidak membatalkan marker versi (dulu membuat
-    # migrasi 100+ statement diulang di setiap request).
-    my $mdbh = $dbh;
-    my $own_dbh = 0;
-    if (! $dbh->{AutoCommit}) {
-      $mdbh = DBI->connect($myconfig->{dbconnect}, $myconfig->{dbuser},
-                           $myconfig->{dbpasswd}, { AutoCommit => 1, PrintError => 0 })
-        or die "migrasi skema: tidak bisa koneksi ke database\n";
-      $own_dbh = 1;
-    }
-
-    local $mdbh->{PrintError} = 0;
+    local $dbh->{PrintError} = 0;
     # DBD::Pg emits "already exists" NOTICEs for idempotent DDL. Send them to
     # the server log instead of the browser via SQL-Ledger's __WARN__ handler.
     local $SIG{__WARN__} = sub { print STDERR $_[0] };
 
-    my ($current) = $mdbh->selectrow_array(
+    my ($current) = $dbh->selectrow_array(
       qq|SELECT fldvalue FROM defaults WHERE fldname = 'custom_schema_version'|);
 
     if (!defined $current || $current ne $version) {
@@ -2317,14 +2303,13 @@ sub ensure_custom_schema {
         next unless $line =~ /;\s*$/;
 
         $query =~ s/;\s*$//;
-        # Satu statement yang gagal (mis. GRANT pada tabel yang bukan milik
-        # user ini) tidak boleh membatalkan migrasi. AutoCommit membuat
-        # kegagalan tidak meninggalkan transaksi aborted.
-        my $stmt_ok = eval { $mdbh->do($query); 1 };
-        if (!$stmt_ok) {
-          my $err = $@ || $mdbh->errstr || 'unknown error';
-          $err =~ s/\s+/ /g;
-          print STDERR "$file: $err\n";
+        # Jangan biarkan satu statement yang gagal (mis. GRANT pada tabel
+        # yang tidak dimiliki user ini) membatalkan seluruh migrasi dan
+        # meninggalkan marker unset (yang akan mengulang migrasi tiap request).
+        eval { $dbh->do($query) };
+        if ($@) {
+          print STDERR "$file: $@\n";
+          eval { $dbh->rollback };
         }
         $query = '';
       }
@@ -2332,13 +2317,11 @@ sub ensure_custom_schema {
 
       die "Unterminated SQL statement in $file\n" if $query =~ /\S/;
 
-      $mdbh->do(qq|DELETE FROM defaults WHERE fldname = 'custom_schema_version'|)
-        or die $mdbh->errstr;
-      $mdbh->do(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('custom_schema_version', '$version')|)
-        or die $mdbh->errstr;
+      $dbh->do(qq|DELETE FROM defaults WHERE fldname = 'custom_schema_version'|)
+        or die $dbh->errstr;
+      $dbh->do(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('custom_schema_version', '$version')|)
+        or die $dbh->errstr;
     }
-
-    $mdbh->disconnect if $own_dbh;
 
     1;
   };

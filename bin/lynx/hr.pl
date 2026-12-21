@@ -581,9 +581,6 @@ sub employee_header {
 
   if ($form->{admin}) {
     $sales = ($form->{sales}) ? "checked" : "";
-    # Jenis employee: karyawan dan sales adalah dua checkbox terpisah.
-    # Karyawan = bukan sales; employee baru default ke Karyawan.
-    $karyawan = ($form->{sales}) ? "" : "checked";
     $tan = ($form->{tan}) ? "checked" : "";
     
     if ($form->{selectacsrole}) {
@@ -611,9 +608,8 @@ sub employee_header {
                 <td><input name=tan class=checkbox type=checkbox value=1 $tan></td>
               </tr>
 	      <tr>
-		<th align=right nowrap>Jenis Employee</th>
-		<td><input name=karyawan class=checkbox type=checkbox value=1 $karyawan onclick="if(this.checked){document.main.sales.checked=false;}"> Karyawan
-		    <input name=sales class=checkbox type=checkbox value=1 $sales onclick="if(this.checked){document.main.karyawan.checked=false;}"> Sales</td>
+		<th align=right>|.$locale->text('Sales').qq|</th>
+		<td><input name=sales class=checkbox type=checkbox value=1 $sales></td>
 	      </tr>
 |;
   } else {
@@ -642,32 +638,17 @@ sub employee_header {
               </tr>
 |;
     }
-    $login .= qq|
+    if ($form->{sales}) {
+      $sales ||= "x";
+      $login .= qq|
 	      <tr>
-		<th align=right nowrap>Jenis Employee</th>
-		<td>|.($form->{sales} ? "Sales" : "Karyawan").qq|</td>
+		<th align=right>|.$locale->text('Sales').qq|</th>
+		<td>$sales</td>
 	      </tr>
 |;
+    }
 
     $form->hide_form(qw(acsrole employeelogin sales tan employeepassword));
-  }
-
-  # Gaji Pokok per karyawan (tarif harian) dipakai Payroll: gaji_pokok x
-  # jumlah hadir. Bila kosong, dipakai nominal master wage 'Gaji Pokok'.
-  if ($form->{readonly}) {
-    $gajipokok = qq|
-	  <tr>
-	    <th align=right nowrap>Gaji Pokok (Harian)</th>
-	    <td>|.$form->format_amount(\%myconfig, $form->{gaji_pokok}, $form->{precision}).qq|</td>
-	  </tr>
-|;
-  } else {
-    $gajipokok = qq|
-	  <tr>
-	    <th align=right nowrap>Gaji Pokok (Harian)</th>
-	    <td><input name=gaji_pokok class=inputright size=20 value="|.$form->quote($form->format_amount(\%myconfig, $form->{gaji_pokok}, $form->{precision})).qq|"></td>
-	  </tr>
-|;
   }
 
   # Commission fields are needed by the sales commission setup, so expose
@@ -757,7 +738,6 @@ sub employee_header {
 		<td><input name=email size=35 value="$form->{email}"></td>
 	      </tr>
 	      $login
-	      $gajipokok
 	      $commission
 	    </table>
 	  </td>
@@ -1230,39 +1210,11 @@ sub display_form {
 sub save { &{ "save_$form->{db}" } };
 
 
-sub check_memberfile_writable {
-
-  # save_memberfile() rewrites $memberfile after HR->save_employee() /
-  # HR->delete_employee() have already committed to the DB, so check
-  # writability first. Without this a read-only members file (e.g. owned
-  # by root while Apache runs as www-data) left the employee saved in
-  # the DB while the request still failed with "Permission denied".
-  return if (-w $memberfile);
-
-  $form->error("$memberfile : ".$locale->text('Permission denied! File harus bisa ditulis user web server (www-data): sudo chown www-data:www-data $memberfile; sudo chmod 640 $memberfile. Perubahan belum disimpan, perbaiki lalu coba lagi.'));
-
-}
-
-
 sub save_employee {
 
   $form->isblank("name", $locale->text("Name missing!"));
   $form->error("$memberfile : ".$locale->text('locked!')) if (-f ${memberfile}.LCK);
-  &check_memberfile_writable;
   $form->error($locale->text('Cannot use admin as login!')) if $form->{employeelogin} eq 'admin';
-
-  # Jenis employee: checkbox Karyawan dan Sales terpisah, tidak boleh
-  # keduanya aktif. Sales yang tersimpan di DB; Karyawan = bukan sales.
-  # Bila keduanya tercentang (JS terlewat), Sales menang. Bila tidak ada
-  # yang tercentang, default-nya Karyawan.
-  if ($form->{sales}) {
-    $form->{karyawan} = 0;
-  } elsif ($form->{karyawan}) {
-    $form->{sales} = 0;
-  } else {
-    $form->{sales} = 0;
-    $form->{karyawan} = 1;
-  }
 
   $form->{userspath} = $userspath;
 
@@ -1277,10 +1229,6 @@ sub save_employee {
 
 sub save_memberfile {
   
-  # Lokal per panggilan: hash global yang menumpuk membuat isi members
-  # berlipat dua setiap kali fungsi ini dipanggil lagi di proses yang sama.
-  my (%member, @member);
-
   # change memberfile
   open(FH, ">${memberfile}.LCK") or $form->error("${memberfile}.LCK : $!");
   close(FH);
@@ -1458,7 +1406,6 @@ sub yes {
 sub delete_employee {
 
   $form->error("$memberfile : ".$locale->text('locked!')) if (-f ${memberfile}.LCK);
-  &check_memberfile_writable;
 
   if (HR->delete_employee(\%myconfig, \%$form)) {
     delete $form->{employeelogin};
@@ -1473,334 +1420,8 @@ sub delete_employee {
 }
 
 
-sub prepare_attendance {
-
-  $form->{title} = "Absensi";
-  $form->{attdate} ||= $form->current_date(\%myconfig);
-
-  HR->attendance_day(\%myconfig, \%$form);
-
-}
-
-
-sub attendance_header {
-
-  $form->header;
-
-  &calendar;
-
-  print qq|
-<body>
-
-<form method=post name=main action=$form->{script}>
-|;
-
-  $form->hide_form(qw(db path login callback));
-
-  print qq|
-<table width=100%>
-  <tr>
-    <th class=listtop>$form->{title}</th>
-  </tr>
-  <tr height="5"></tr>
-  <tr>
-    <td>
-      <table>
-	<tr>
-	  <th align=right nowrap>Tanggal</th>
-	  <td><input name=attdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdate}).qq|">|.&js_calendar("main", "attdate").qq|
-	  <input type=submit class=submit name=action value="Add" accesskey="A" title="Add [A]"></td>
-	</tr>
-	<tr>
-	  <th align=right nowrap>Input cepat</th>
-	  <td><a href="$form->{script}?action=add&amp;db=attendance&amp;path=$form->{path}&amp;login=$form->{login}&amp;attdate=|.$form->escape($form->{attendance_yesterday}).qq|">Kemarin ($form->{attendance_yesterday})</a> &middot;
-	  <a href="$form->{script}?action=add&amp;db=attendance&amp;path=$form->{path}&amp;login=$form->{login}&amp;attdate=|.$form->escape($form->{attendance_last_sunday}).qq|"><b>Minggu terakhir ($form->{attendance_last_sunday})</b></a> &middot;
-	  <a href="$form->{script}?action=add&amp;db=attendance&amp;path=$form->{path}&amp;login=$form->{login}&amp;attdate=|.$form->escape($form->{attendance_today}).qq|">Hari ini ($form->{attendance_today})</a>
-	  <i>(Piket hanya muncul di tanggal Minggu)</i></td>
-	</tr>
-      </table>
-      <p>Input hanya untuk yang <b>tidak masuk</b>: <b>A</b>=Alpa, <b>S</b>=Sakit, <b>I</b>=Izin, <b>C</b>=Cuti.
-      Tanpa input = <b>Hadir otomatis</b> (Minggu: <b>libur</b>). Minggu hanya diisi untuk <b>piket</b>: pilih <b>Piket</b> di dropdown bagi yang piket masuk. Kosongkan lagi status exception untuk mengembalikan ke default.
-      Input boleh menyusul, mis. hari Senin pilih tanggal Minggu lalu pilih <b>Piket</b> untuk yang piket &mdash; tanggal record tetap Minggu.
-      Hanya karyawan (non-sales) yang tampil di sini; sales dikelola lewat checkbox Sales di Add Employee.
-      Total potongan absensi periode berjalan (26 s/d 25) otomatis masuk Payroll sebagai deduction <b>Potongan Absensi</b>.
-      Piket Minggu (status Piket di dropdown) masuk Payroll sebagai wage terpisah <b>Piket Minggu</b> (penambahan).</p>
-    </td>
-  </tr>
-</table>
-</form>
-|;
-
-  print qq|
-<form method=post name=absensi action=$form->{script}>
-|;
-
-  $form->hide_form(qw(db path login attdate attendance_rows));
-
-  if ($form->{attendance_holiday}) {
-    print qq|
-<p><b>Minggu Libur</b> &mdash; input hanya untuk <b>piket</b>: pilih <b>Piket</b> di dropdown bagi yang piket masuk (A/S/I/C bila piket berhalangan). Tanpa input = libur. Boleh diisi menyusul hari berikutnya, tanggalnya tetap Minggu ini.</p>
-|;
-  }
-
-  $per_day_label = ($form->{attendance_holiday})
-    ? "Bayaran default/hari piket" : "Potongan default/hari (Alpa)";
-  $per_day_help = ($form->{attendance_holiday})
-    ? "dipakai bila bayaran piket pada baris dikosongkan." : "dipakai bila nominal potongan pada baris Alpa dikosongkan. Hadir selalu Rp 0.";
-  $amount_heading = ($form->{attendance_holiday})
-    ? "Bayaran Piket (Rp)" : "Potongan (Rp)";
-
-  print qq|
-<table width=100%>
-  <tr>
-    <th align=right nowrap>$per_day_label</th>
-    <td><input name=deduction_per_day class=inputright size=15 value="|.$form->quote($form->format_amount(\%myconfig, $form->{deduction_per_day}, $form->{precision} || 2)).qq|">
-    &nbsp;$per_day_help</td>
-  </tr>
-</table>
-
-<table width=100%>
-  <tr>
-    <th class=listheading>No</th>
-    <th class=listheading>Karyawan</th>
-    <th class=listheading>Status</th>
-    <th class=listheading>$amount_heading</th>
-    <th class=listheading>Keterangan</th>
-  </tr>
-|;
-
-  $selectstatus = ($form->{attendance_holiday})
-    ? "--Libur (otomatis)\nP--Piket\nA--Alpa\nS--Sakit\nI--Izin\nC--Cuti\n"
-    : "--Hadir (otomatis)\nH--Hadir\nA--Alpa\nS--Sakit\nI--Izin\nC--Cuti\n";
-
-  for $i (1 .. $form->{attendance_rows}) {
-    $ref = $form->{all_attendance}[$i - 1];
-    $employeenumber = ($ref->{employeenumber}) ? " ($ref->{employeenumber})" : "";
-    $amountval = ($form->{attendance_holiday}) ? $ref->{piket_amount} : $ref->{deduction_amount};
-    $selstatus = ($form->{attendance_holiday} && $ref->{status} eq 'H')
-      ? 'P' : $ref->{status};   # record Minggu lama berstatus H tampil sebagai Piket
-
-    print qq|
-  <tr>
-    <td>$i</td>
-    <td>$ref->{name}$employeenumber<input type=hidden name="employee_id_$i" value="$ref->{id}"></td>
-    <td><select name="status_$i">|
-    .$form->select_option($selectstatus, $selstatus, 1).qq|</select></td>
-    <td><input name="deduction_$i" class="inputright" size=12 value="|.$form->format_amount(\%myconfig, $amountval, $form->{precision} || 2).qq|"></td>
-    <td><input name="notes_$i" size=30 value="|.$form->quote($ref->{notes}).qq|"></td>
-  </tr>
-|;
-  }
-
-  print qq|
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
-</table>
-|;
-
-}
-
-
-sub attendance_footer {
-
-  %button = ('Save' => { ndx => 1, key => 'S', value => $locale->text('Save') }
-	    );
-
-  $form->print_button(\%button);
-
-  if ($form->{menubar}) {
-    require "$form->{path}/menu.pl";
-    &menubar;
-  }
-
-  print qq|
-
-  </form>
-
-</body>
-</html>
-|;
-
-}
-
-
-sub save_attendance {
-
-  $form->isblank("attdate", $locale->text('Date missing!'));
-
-  # Jangan buang input diam-diam: nominal/keterangan tanpa status tidak
-  # akan tersimpan (status kosong berarti kembali ke default).
-  for $i (1 .. $form->{attendance_rows}) {
-    my $status = $form->{"status_$i"} || "";
-    $status =~ s/--.*//s;
-    $status =~ s/^\s+|\s+$//g;
-    my $filled = ($form->{"deduction_$i"} || "") ne "" || ($form->{"notes_$i"} || "") ne "";
-    if ($filled && $status !~ /^(H|A|S|I|C|P)$/) {
-      $form->error("Status belum dipilih pada baris $i. Pilih status dulu (mis. Alpa/Piket) supaya nominal dan keterangan tersimpan.");
-    }
-  }
-
-  HR->save_attendance(\%myconfig, \%$form);
-
-  $form->{callback} = "$form->{script}?action=add&db=attendance&attdate=".$form->escape($form->{attdate})."&path=$form->{path}&login=$form->{login}";
-
-  $form->redirect($locale->text('Attendance saved!'));
-
-}
-
-
-sub search_attendance {
-
-  $form->{title} = "Rekap Absensi";
-
-  # Default periode berjalan 26 s/d 25 (bisa diubah lewat From/To).
-  unless ($form->{attdatefrom} && $form->{attdateto}) {
-    HR->attendance_default_period(\%myconfig, \%$form);
-  }
-
-  $form->header;
-
-  &calendar;
-
-  print qq|
-<body>
-
-<form method=post name=main action=$form->{script}>
-
-<table width=100%>
-  <tr>
-    <th class=listtop>$form->{title}</th>
-  </tr>
-  <tr height="5"></tr>
-  <tr>
-    <td>
-      <table>
-	<tr>
-	  <th align=right nowrap>From</th>
-	  <td><input name=attdatefrom size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdatefrom}).qq|">|.&js_calendar("main", "attdatefrom").qq|</td>
-	</tr>
-	<tr>
-	  <th align=right nowrap>To</th>
-	  <td><input name=attdateto size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdateto}).qq|">|.&js_calendar("main", "attdateto").qq|</td>
-	</tr>
-      </table>
-    </td>
-  </tr>
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
-</table>
-|;
-
-  $form->{nextsub} = "attendance_report";
-
-  $form->hide_form(qw(nextsub db path login));
-
-  print qq|
-<br>
-<input type=submit class=submit name=action value="|.$locale->text('Continue').qq|">
-</form>
-|;
-
-  if ($form->{menubar}) {
-    require "$form->{path}/menu.pl";
-    &menubar;
-  }
-
-  print qq|
-
-</body>
-</html>
-|;
-
-}
-
-
-sub attendance_report {
-
-  HR->attendance_report(\%myconfig, \%$form);
-
-  $form->{title} = "Rekap Absensi - $form->{attendance_from} s/d $form->{attendance_to}";
-
-  $form->header;
-
-  print qq|
-<body>
-
-<table width=100%>
-  <tr>
-    <th class=listtop>$form->{title}</th>
-  </tr>
-  <tr height="5"></tr>
-  <tr>
-    <td>
-      <table width=100%>
-	<tr>
-	  <th class=listheading>Karyawan</th>
-	  <th class=listheading>H<br>Hadir</th>
-	  <th class=listheading>A<br>Alpa</th>
-	  <th class=listheading>S<br>Sakit</th>
-	  <th class=listheading>I<br>Izin</th>
-	  <th class=listheading>C<br>Cuti</th>
-	  <th class=listheading>P<br>Piket</th>
-	  <th class=listheading>Potongan<br>Potongan Absensi (Rp)</th>
-	  <th class=listheading>Piket<br>Piket Minggu (Rp)</th>
-	</tr>
-|;
-
-  for $ref (@{ $form->{all_attendance_report} }) {
-    $employeach = ($ref->{employeenumber}) ? " ($ref->{employeenumber})" : "";
-
-    print qq|
-	<tr>
-	  <td>$ref->{name}$employeach</td>
-	  <td align=right>$ref->{jml_h}</td>
-	  <td align=right>$ref->{jml_a}</td>
-	  <td align=right>$ref->{jml_s}</td>
-	  <td align=right>$ref->{jml_i}</td>
-	  <td align=right>$ref->{jml_c}</td>
-	  <td align=right>$ref->{jml_p}</td>
-	  <td align=right>|.$form->format_amount(\%myconfig, $ref->{total_deduction}, $form->{precision} || 2).qq|</td>
-	  <td align=right>|.$form->format_amount(\%myconfig, $ref->{total_piket}, $form->{precision} || 2).qq|</td>
-	</tr>
-|;
-  }
-
-  print qq|
-	<tr>
-	  <td colspan=7 align=right><b>Total potongan periode ini</b></td>
-	  <td align=right><b>|.$form->format_amount(\%myconfig, $form->{attendance_grand_total}, $form->{precision} || 2).qq|</b></td>
-	  <td align=right><b>|.$form->format_amount(\%myconfig, $form->{attendance_grand_piket}, $form->{precision} || 2).qq|</b></td>
-	</tr>
-      </table>
-      <p>H = hadir hari kerja otomatis (Senin&ndash;Sabtu dikurangi Alpa/Sakit/Izin/Cuti). P = piket Minggu (status Piket).
-      Tanpa input pada Minggu = libur. Total hari kerja periode ini: <b>$form->{attendance_working_days} hari</b>.</p>
-      <p>Total potongan per karyawan di atas adalah nominal yang akan masuk Payroll periode ini
-      sebagai deduction <b>Potongan Absensi</b>. Kolom Piket adalah bayaran piket Minggu yang masuk
-      Payroll sebagai wage terpisah <b>Piket Minggu</b> (penambahan).</p>
-    </td>
-  </tr>
-</table>
-|;
-
-  if ($form->{menubar}) {
-    require "$form->{path}/menu.pl";
-    &menubar;
-  }
-
-  print qq|
-
-</body>
-</html>
-|;
-
-}
-
-
 sub continue { &{ $form->{nextsub} } };
 
-sub add_attendance { &add };
 sub add_employee { &add };
 sub add_deduction { &add };
 sub add_wage { &add };
@@ -2199,9 +1820,6 @@ sub update_payroll {
   ($employee, $form->{id}) = split /--/, $form->{employee};
   HR->get_employee(\%myconfig, \%$form, 1);
 
-  # $form->{id} masih employee_id di titik ini (dipulihkan ke trans_id sesudahnya)
-  HR->attendance_payroll_totals(\%myconfig, \%$form, $form->{id});
-
   $form->{oldemployee} = $form->{employee};
   $form->{id} = $id;
 
@@ -2241,25 +1859,6 @@ sub update_payroll {
 	$form->{"amount_$i"} = $ref->{amount};
 	$form->{"qty_$i"} = 1;
       }
-    }
-
-    # Piket Minggu: wage terpisah (penambahan), nominalnya dari total
-    # bayaran piket absensi pada periode transdate, bukan potongan.
-    if ($form->{attendance_piket_wage_id} && $ref->{id} == $form->{attendance_piket_wage_id}) {
-      $form->{"amount_$i"} = $form->{attendance_piket_total} || 0;
-      $form->{"qty_$i"} = 1;
-    }
-
-    # Gaji Pokok dihitung dari rekap absensi: tarif harian (master wage)
-    # x jumlah hadir hari kerja periode transdate. Potongan Absensi tetap
-    # menjadi baris deduction tersendiri.
-    # Kenali "Gaji Pokok", "Gajih Pokok - 125", dst. (prefix), atau penanda.
-    if (($ref->{wage_type} || '') eq 'gaji_pokok' || $ref->{description} =~ /^\s*gajih?\s+pokok/i) {
-      # Tarif harian per karyawan (Add/Edit Employee) menggantikan master
-      # wage bila diisi.
-      # (nilai "0.00" string tetap true di Perl, jadi bandingkan numerik)
-      $form->{"amount_$i"} = $form->{gaji_pokok} if ($form->{gaji_pokok} || 0) > 0;
-      $form->{"qty_$i"} = $form->{attendance_hadir_total} if defined $form->{attendance_hadir_total};
     }
 
     $amount = $form->round_amount($form->{"qty_$i"} * $form->{"amount_$i"}, $form->{precision});
@@ -2368,12 +1967,6 @@ sub update_payroll {
 	      $amount = 0 if $transdate > $d;
 	    }
 	  }
-	}
-
-	# Potongan Absensi: nominal selalu dari total absensi bulan transdate,
-	# bukan dari bracket deductionrate (deduction ini tanpa rate).
-	if ($form->{attendance_deduction_id} && $ed->{id} == $form->{attendance_deduction_id}) {
-	  $amount = $form->{attendance_deduction_total} || 0;
 	}
 
 	$temp{$ed->{id}} = $form->{"deduct_$i"} = $amount;;

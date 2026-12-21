@@ -380,6 +380,7 @@ sub save_employee {
   my $bank_address_id;
   my $employeelogin;
   my $sales;
+  my $karyawan;
   my $acsrole_id;
   my $rn;
   my $current_deduction;
@@ -387,13 +388,13 @@ sub save_employee {
   for (qw(paymentmethod acsrole)) { (undef, $form->{"${_}_id"}) = split /--/, $form->{$_} }
   
   if ($form->{id} *= 1) {
-    $query = qq|SELECT e.login, e.sales, e.acsrole_id, a.rn,
+    $query = qq|SELECT e.login, e.sales, e.karyawan, e.acsrole_id, a.rn,
                        e.commission_deduction
                 FROM employee e
                 LEFT JOIN acsrole a ON (e.acsrole_id = a.id)
                 WHERE e.id = $form->{id}|;
 
-    ($employeelogin, $sales, $acsrole_id, $rn, $current_deduction) = $dbh->selectrow_array($query);
+    ($employeelogin, $sales, $karyawan, $acsrole_id, $rn, $current_deduction) = $dbh->selectrow_array($query);
 
     my $login = $form->{login};
     $login =~ s/@.*//;
@@ -408,6 +409,7 @@ sub save_employee {
       if ($rn <= $loginrn) {
         $form->{acsrole_id} *= 1;
         $form->{sales} = $sales;
+        $form->{karyawan} = $karyawan;
         $form->{acsrole} = qq|--$acsrole_id|;
         $form->{nochange} = 1;
       }
@@ -465,6 +467,7 @@ sub save_employee {
   for (qw(ap payment)) { ($form->{$_}) = split /--/, $form->{$_} }
   $form->{acsrole_id} ||= 'NULL';
   $form->{sales} *= 1;
+  $form->{karyawan} *= 1;
   $form->{commission_amount} = $form->parse_amount($myconfig, $form->{commission_amount});
 
   if (!defined $form->{commission_deduction} || $form->{commission_deduction} eq '') {
@@ -489,6 +492,7 @@ sub save_employee {
 	      enddate = |.$form->dbquote($form->{enddate}, SQL_DATE).qq|,
 	      notes = |.$dbh->quote($form->{notes}).qq|,
 	      sales = '$form->{sales}',
+	      karyawan = '$form->{karyawan}',
 	      commission_amount = $form->{commission_amount},
 	      commission_deduction = $form->{commission_deduction},
 	      login = $employeelogin,

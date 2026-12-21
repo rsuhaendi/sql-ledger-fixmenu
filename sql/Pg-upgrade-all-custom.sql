@@ -132,6 +132,9 @@ ALTER TABLE employee ADD COLUMN IF NOT EXISTS employeenumber varchar(32);
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_amount numeric(14,2) NOT NULL DEFAULT 0;
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) NOT NULL DEFAULT 10;
 
+-- Penanda karyawan (dicentang di Add/Edit Employee, di samping Sales).
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS karyawan boolean NOT NULL DEFAULT false;
+
 -- Salespersons imported from a name only had no employeenumber. Give every
 -- existing employee a stable, unique number before exporting them again.
 WITH empties AS (

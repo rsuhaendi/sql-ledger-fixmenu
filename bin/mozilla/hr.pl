@@ -89,6 +89,7 @@ sub search_employee {
   push @f, qq|<input name="l_enddate" type=checkbox class=checkbox value=Y checked> |.$locale->text('Enddate');
   push @f, qq|<input name="l_acsrole" type=checkbox class=checkbox value=Y checked> |.$locale->text('Role');
   push @f, qq|<input name="l_sales" type=checkbox class=checkbox value=Y> |.$locale->text('Sales');
+  push @f, qq|<input name="l_karyawan" type=checkbox class=checkbox value=Y> |.$locale->text('Karyawan');
   push @f, qq|<input name="l_payroll" type=checkbox class=checkbox value=Y> |.$locale->text('Payroll');
   push @f, qq|<input name="l_login" type=checkbox class=checkbox value=Y checked> |.$locale->text('Login');
   push @f, qq|<input name="l_email" type=checkbox class=checkbox value=Y> |.$locale->text('E-mail');
@@ -209,7 +210,7 @@ sub list_employees {
   $callback = "$form->{script}?action=list_employees";
   for (qw(direction oldsort db path login status)) { $callback .= "&$_=$form->{$_}" }
   
-  @columns = $form->sort_columns(qw(id employeenumber name address city state zipcode country workphone workfax workmobile homephone homemobile email startdate enddate ssn dob iban bic sales payroll acsrole login notes));
+  @columns = $form->sort_columns(qw(id employeenumber name address city state zipcode country workphone workfax workmobile homephone homemobile email startdate enddate ssn dob iban bic sales karyawan payroll acsrole login notes));
   unshift @columns, "ndx";
 
   $form->{l_acsrole} = "" if $form->{acsrole};
@@ -328,6 +329,7 @@ sub list_employees {
   $column_header{login} = qq|<th><a class=listheading href=$href&sort=login>|.$locale->text('Login').qq|</a></th>|;
   
   $column_header{sales} = qq|<th class=listheading>|.$locale->text('S').qq|</th>|;
+  $column_header{karyawan} = qq|<th class=listheading>|.$locale->text('K').qq|</th>|;
   $column_header{payroll} = qq|<th class=listheading>|.$locale->text('P').qq|</th>|;
   $column_header{email} = qq|<th><a class=listheading href=$href&sort=email>|.$locale->text('E-mail').qq|</a></th>|;
   $column_header{ssn} = qq|<th><a class=listheading href=$href&sort=ssn>|.$locale->text('SSN').qq|</a></th>|;
@@ -372,7 +374,7 @@ sub list_employees {
 
     $column_data{ndx} = "<td align=right>$i</td>";
 
-    for (qw(sales payroll)) {
+    for (qw(sales karyawan payroll)) {
       $column_data{$_} = ($ref->{$_}) ? "<td>x</td>" : "<td>&nbsp;</td>";
     }
     $column_data{acsrole} = qq|<td>$ref->{acsrole}&nbsp;</td>|;
@@ -581,6 +583,7 @@ sub employee_header {
 
   if ($form->{admin}) {
     $sales = ($form->{sales}) ? "checked" : "";
+    $karyawan = ($form->{karyawan}) ? "checked" : "";
     $tan = ($form->{tan}) ? "checked" : "";
     
     if ($form->{selectacsrole}) {
@@ -607,6 +610,10 @@ sub employee_header {
                 <th align=right>|.$locale->text('E-mail TAN').qq|</th>
                 <td><input name=tan class=checkbox type=checkbox value=1 $tan></td>
               </tr>
+	      <tr>
+		<th align=right>|.$locale->text('Karyawan').qq|</th>
+		<td><input name=karyawan class=checkbox type=checkbox value=1 $karyawan></td>
+	      </tr>
 	      <tr>
 		<th align=right>|.$locale->text('Sales').qq|</th>
 		<td><input name=sales class=checkbox type=checkbox value=1 $sales></td>
@@ -647,8 +654,17 @@ sub employee_header {
 	      </tr>
 |;
     }
+    if ($form->{karyawan}) {
+      $karyawan ||= "x";
+      $login .= qq|
+	      <tr>
+		<th align=right>|.$locale->text('Karyawan').qq|</th>
+		<td>$karyawan</td>
+	      </tr>
+|;
+    }
 
-    $form->hide_form(qw(acsrole employeelogin sales tan employeepassword));
+    $form->hide_form(qw(acsrole employeelogin sales karyawan tan employeepassword));
   }
 
   # Commission fields are needed by the sales commission setup, so expose

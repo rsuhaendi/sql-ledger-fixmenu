@@ -2278,7 +2278,7 @@ sub ensure_custom_schema {
   my $key = $myconfig->{dbconnect} || '';
   return if $CUSTOM_SCHEMA_CHECKED{$key};
 
-  my $version = '20261217-1';
+  my $version = '20261221-2';
   my $file = 'sql/Pg-upgrade-all-custom.sql';
   return unless -f $file;
 

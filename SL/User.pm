@@ -324,10 +324,6 @@ sub session_cookie_plaintext {
 sub session_active {
   my ($userspath, $login, $timeout) = @_;
 
-  # Akun admin (administrator dataset) tidak ikut aturan satu sesi:
-  # admin harus selalu bisa masuk untuk memulihkan sesi yang macet.
-  return 0 if $login =~ /^admin(\@|$)/;
-
   return 0 unless $ENV{HTTP_USER_AGENT} && $userspath && $login;
   my $actfile = "$userspath/$login.active";
   return 0 unless -f $actfile;

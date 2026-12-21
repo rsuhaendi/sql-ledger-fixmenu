@@ -1,0 +1,140 @@
+<body bgcolor=ffffff>
+
+<table width=100%>
+
+  <%include letterhead.html%>
+
+  <tr>
+    <td width=10>&nbsp;</td>
+
+    <th colspan=3>
+      <h4>PAY SLIP</h4>
+    </th>
+  </tr>
+
+  <tr>
+    <td>&nbsp;</td>
+
+    <td>
+      <table width=100%>
+        <tr>
+          <td colspan=2>
+            <p><%text_amount%> <b><%decimal%>/100</b></p>
+          </td>
+        </tr>
+
+        <tr valign=top>
+          <td>
+            <%name%><br>
+            <%address1%><br>
+            <%if address2%>
+            <%address2%><br>
+            <%end address2%>
+            <%city%><%if state%>, <%state%><%end state%> <%zipcode%><br>
+            <%if country%>
+            <%country%>
+            <%end country%>
+          </td>
+
+          <td align=right>
+            <table>
+              <tr>
+                <th align=right nowrap>Date</th>
+                <td><%datepaid%></td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Pay Period</th>
+                <td><%dateto%></td>
+              </tr>
+              <tr>
+                <th align=right nowrap>Source</th>
+                <td><%source%></td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <br>
+      <%memo%>
+
+      <br><br>
+
+      <table width=100%>
+        <tr valign=top>
+          <td width=50%>
+            <table width=100%>
+              <tr bgcolor=000000>
+                <th align=left><font color=ffffff>Wage</th>
+                <th align=right><font color=ffffff>Qty</th>
+                <th align=right><font color=ffffff>Amount</th>
+                <th align=right><font color=ffffff>Total</th>
+              </tr>
+
+              <%foreach wage%>
+              <tr>
+                <td><%wage%></td>
+                <td align=right><%qty%></td>
+                <td align=right><%amount%></td>
+                <td align=right><%pay%></td>
+              </tr>
+              <%end wage%>
+
+              <tr>
+                <td colspan=4><hr noshade></td>
+              </tr>
+              <tr>
+                <td colspan=3 align=right><b>Gross</b></td>
+                <td align=right><b><%gross%></b></td>
+              </tr>
+            </table>
+          </td>
+
+          <td width=10>&nbsp;</td>
+
+          <td width=50%>
+            <table width=100%>
+              <tr bgcolor=000000>
+                <th align=left><font color=ffffff>Deduction</th>
+                <th align=right><font color=ffffff>Amount</th>
+              </tr>
+
+              <%foreach deduction%>
+              <tr>
+                <td><%deduction%></td>
+                <td align=right><%deduct%></td>
+              </tr>
+              <%end deduction%>
+
+              <tr>
+                <td colspan=2><hr noshade></td>
+              </tr>
+              <tr>
+                <td align=right><b>Withheld</b></td>
+                <td align=right><b><%withheld%></b></td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+
+      <br>
+
+      <table width=100%>
+        <tr>
+          <td colspan=2><hr noshade></td>
+        </tr>
+        <tr>
+          <td align=right width=80%><b>Net</b></td>
+          <td align=right><b><%net%></b></td>
+        </tr>
+      </table>
+
+      <br><br>
+
+      <p><%company%></p>
+    </td>
+  </tr>
+</table>
+
+</body>

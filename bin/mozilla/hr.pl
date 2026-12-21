@@ -652,6 +652,24 @@ sub employee_header {
     $form->hide_form(qw(acsrole employeelogin sales tan employeepassword));
   }
 
+  # Gaji Pokok per karyawan (tarif harian) dipakai Payroll: gaji_pokok x
+  # jumlah hadir. Bila kosong, dipakai nominal master wage 'Gaji Pokok'.
+  if ($form->{readonly}) {
+    $gajipokok = qq|
+	  <tr>
+	    <th align=right nowrap>Gaji Pokok (Harian)</th>
+	    <td>|.$form->format_amount(\%myconfig, $form->{gaji_pokok}, $form->{precision}).qq|</td>
+	  </tr>
+|;
+  } else {
+    $gajipokok = qq|
+	  <tr>
+	    <th align=right nowrap>Gaji Pokok (Harian)</th>
+	    <td><input name=gaji_pokok class=inputright size=20 value="|.$form->quote($form->format_amount(\%myconfig, $form->{gaji_pokok}, $form->{precision})).qq|"></td>
+	  </tr>
+|;
+  }
+
   # Commission fields are needed by the sales commission setup, so expose
   # them to any user allowed to edit employees, not just admin.
   if ($form->{readonly}) {
@@ -739,6 +757,7 @@ sub employee_header {
 		<td><input name=email size=35 value="$form->{email}"></td>
 	      </tr>
 	      $login
+	      $gajipokok
 	      $commission
 	    </table>
 	  </td>
@@ -1258,6 +1277,10 @@ sub save_employee {
 
 sub save_memberfile {
   
+  # Lokal per panggilan: hash global yang menumpuk membuat isi members
+  # berlipat dua setiap kali fungsi ini dipanggil lagi di proses yang sama.
+  my (%member, @member);
+
   # change memberfile
   open(FH, ">${memberfile}.LCK") or $form->error("${memberfile}.LCK : $!");
   close(FH);
@@ -1720,6 +1743,7 @@ sub attendance_report {
 	  <th class=listheading>S<br>Sakit</th>
 	  <th class=listheading>I<br>Izin</th>
 	  <th class=listheading>C<br>Cuti</th>
+	  <th class=listheading>P<br>Piket</th>
 	  <th class=listheading>Potongan<br>Potongan Absensi (Rp)</th>
 	  <th class=listheading>Piket<br>Piket Minggu (Rp)</th>
 	</tr>
@@ -1736,6 +1760,7 @@ sub attendance_report {
 	  <td align=right>$ref->{jml_s}</td>
 	  <td align=right>$ref->{jml_i}</td>
 	  <td align=right>$ref->{jml_c}</td>
+	  <td align=right>$ref->{jml_p}</td>
 	  <td align=right>|.$form->format_amount(\%myconfig, $ref->{total_deduction}, $form->{precision} || 2).qq|</td>
 	  <td align=right>|.$form->format_amount(\%myconfig, $ref->{total_piket}, $form->{precision} || 2).qq|</td>
 	</tr>
@@ -1744,12 +1769,12 @@ sub attendance_report {
 
   print qq|
 	<tr>
-	  <td colspan=6 align=right><b>Total potongan periode ini</b></td>
+	  <td colspan=7 align=right><b>Total potongan periode ini</b></td>
 	  <td align=right><b>|.$form->format_amount(\%myconfig, $form->{attendance_grand_total}, $form->{precision} || 2).qq|</b></td>
 	  <td align=right><b>|.$form->format_amount(\%myconfig, $form->{attendance_grand_piket}, $form->{precision} || 2).qq|</b></td>
 	</tr>
       </table>
-      <p>Hadir dihitung otomatis: hari kerja (Senin&ndash;Sabtu) dikurangi Alpa/Sakit/Izin/Cuti, ditambah piket Minggu (status Piket) yang diinput.
+      <p>H = hadir hari kerja otomatis (Senin&ndash;Sabtu dikurangi Alpa/Sakit/Izin/Cuti). P = piket Minggu (status Piket).
       Tanpa input pada Minggu = libur. Total hari kerja periode ini: <b>$form->{attendance_working_days} hari</b>.</p>
       <p>Total potongan per karyawan di atas adalah nominal yang akan masuk Payroll periode ini
       sebagai deduction <b>Potongan Absensi</b>. Kolom Piket adalah bayaran piket Minggu yang masuk
@@ -2175,8 +2200,7 @@ sub update_payroll {
   HR->get_employee(\%myconfig, \%$form, 1);
 
   # $form->{id} masih employee_id di titik ini (dipulihkan ke trans_id sesudahnya)
-  HR->attendance_deduction_total(\%myconfig, \%$form, $form->{id});
-  HR->attendance_piket_total(\%myconfig, \%$form, $form->{id});
+  HR->attendance_payroll_totals(\%myconfig, \%$form, $form->{id});
 
   $form->{oldemployee} = $form->{employee};
   $form->{id} = $id;
@@ -2224,6 +2248,18 @@ sub update_payroll {
     if ($form->{attendance_piket_wage_id} && $ref->{id} == $form->{attendance_piket_wage_id}) {
       $form->{"amount_$i"} = $form->{attendance_piket_total} || 0;
       $form->{"qty_$i"} = 1;
+    }
+
+    # Gaji Pokok dihitung dari rekap absensi: tarif harian (master wage)
+    # x jumlah hadir hari kerja periode transdate. Potongan Absensi tetap
+    # menjadi baris deduction tersendiri.
+    # Kenali "Gaji Pokok", "Gajih Pokok - 125", dst. (prefix), atau penanda.
+    if (($ref->{wage_type} || '') eq 'gaji_pokok' || $ref->{description} =~ /^\s*gajih?\s+pokok/i) {
+      # Tarif harian per karyawan (Add/Edit Employee) menggantikan master
+      # wage bila diisi.
+      # (nilai "0.00" string tetap true di Perl, jadi bandingkan numerik)
+      $form->{"amount_$i"} = $form->{gaji_pokok} if ($form->{gaji_pokok} || 0) > 0;
+      $form->{"qty_$i"} = $form->{attendance_hadir_total} if defined $form->{attendance_hadir_total};
     }
 
     $amount = $form->round_amount($form->{"qty_$i"} * $form->{"amount_$i"}, $form->{precision});

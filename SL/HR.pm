@@ -466,6 +466,8 @@ sub save_employee {
   $form->{acsrole_id} ||= 'NULL';
   $form->{sales} *= 1;
   $form->{commission_amount} = $form->parse_amount($myconfig, $form->{commission_amount});
+  $form->{gaji_pokok} = $form->parse_amount($myconfig, $form->{gaji_pokok});
+  $form->{gaji_pokok} = 0 if $form->{gaji_pokok} < 0;
 
   if (!defined $form->{commission_deduction} || $form->{commission_deduction} eq '') {
     $form->{commission_deduction} = 0;
@@ -489,6 +491,7 @@ sub save_employee {
 	      enddate = |.$form->dbquote($form->{enddate}, SQL_DATE).qq|,
 	      notes = |.$dbh->quote($form->{notes}).qq|,
 	      sales = '$form->{sales}',
+	      gaji_pokok = $form->{gaji_pokok},
 	      commission_amount = $form->{commission_amount},
 	      commission_deduction = $form->{commission_deduction},
 	      login = $employeelogin,
@@ -2273,11 +2276,15 @@ sub _att_deduction_id {
 
 
 # Piket Minggu adalah wage terpisah (penambahan bayaran), bukan deduction.
+# Dicocokkan lewat penanda wage_type agar tahan rename, dengan fallback nama.
 sub _att_piket_wage_id {
   my ($dbh) = @_;
 
   my ($id) = $dbh->selectrow_array(
-    qq|SELECT id FROM wage WHERE description = 'Piket Minggu' ORDER BY id LIMIT 1|);
+    qq|SELECT id FROM wage
+       WHERE wage_type = 'piket_minggu'
+          OR lower(btrim(description)) LIKE 'piket minggu%'
+       ORDER BY id LIMIT 1|);
 
   $id;
 }
@@ -2451,9 +2458,10 @@ sub save_attendance {
   my $piket_wage_id = _att_piket_wage_id($dbh);
 
   if ($need_piket && !$piket_wage_id) {
-    my $query = qq|INSERT INTO wage (description, amount, chart_id)
+    my $query = qq|INSERT INTO wage (description, amount, chart_id, wage_type)
                    VALUES ('Piket Minggu', 0,
-                     (SELECT chart_id FROM wage WHERE chart_id IS NOT NULL ORDER BY id LIMIT 1))|;
+                     (SELECT chart_id FROM wage WHERE chart_id IS NOT NULL ORDER BY id LIMIT 1),
+                     'piket_minggu')|;
     $dbh->do($query) || $form->dberror($query);
     $piket_wage_id = _att_piket_wage_id($dbh);
   }
@@ -2606,12 +2614,13 @@ sub attendance_report {
 
   while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
     for (qw(jml_h jml_a jml_s jml_i jml_c jml_minggu_h jml_minggu_exc)) { $ref->{$_} ||= 0 }
-    # Hadir = hari kerja (Senin-Sabtu) - exception hari kerja + piket Minggu (H).
+    # H = hadir hari kerja (Senin-Sabtu) otomatis - exception hari kerja.
+    # P = piket Minggu (status Piket/H pada hari Minggu), kolom terpisah.
     # Exception pada Minggu (piket berhalangan) tetap terhitung di A/S/I/C,
     # tapi tidak mengurangi hari kerja Senin-Sabtu.
+    $ref->{jml_p} = $ref->{jml_minggu_h};
     $ref->{jml_h} = $working_days
-      - (($ref->{jml_a} + $ref->{jml_s} + $ref->{jml_i} + $ref->{jml_c}) - $ref->{jml_minggu_exc})
-      + $ref->{jml_minggu_h};
+      - (($ref->{jml_a} + $ref->{jml_s} + $ref->{jml_i} + $ref->{jml_c}) - $ref->{jml_minggu_exc});
     $ref->{jml_h} = 0 if $ref->{jml_h} < 0;
     $ref->{total_deduction} ||= 0;
     $ref->{total_piket} ||= 0;
@@ -2676,6 +2685,58 @@ sub attendance_deduction_total {
 }
 
 
+# Jumlah hadir hari kerja (Senin-Sabtu) pada periode 26-25 yang memuat
+# transdate. Dipakai update_payroll() untuk Gaji Pokok harian x hadir.
+# Piket Minggu tidak dihitung di sini karena sudah dibayar terpisah
+# sebagai wage 'Piket Minggu' (agar tidak dobel bayar).
+sub attendance_hadir_total {
+  my ($self, $myconfig, $form, $employee_id) = @_;
+
+  $form->{attendance_hadir_total} = undef;
+
+  my $eid = $employee_id || 0;
+  $eid *= 1;
+  return unless $eid;
+
+  my $iso = _att_iso_date($myconfig, $form, $form->{transdate});
+  return unless $iso;
+
+  my ($start, $end) = _att_period_bounds_for($iso);
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my ($reg) = eval {
+    $dbh->selectrow_array(qq|SELECT to_regclass('employee_attendance')|) };
+  unless ($reg) {
+    $dbh->disconnect;
+    return;
+  }
+
+  my $working_days = 0;
+  for (my $d = $start; $d lt $end; $d = _att_shift_day($d, 1)) {
+    $working_days++ unless _att_is_sunday($d);
+  }
+
+  my ($exceptions) = eval {
+    $dbh->selectrow_array(
+      qq|SELECT count(*)
+         FROM employee_attendance
+         WHERE employee_id = ? AND status IN ('A','S','I','C')
+           AND EXTRACT(DOW FROM attdate) <> 0
+           AND attdate >= ? AND attdate < ?|,
+      undef, $eid, $start, $end) };
+
+  $dbh->disconnect;
+
+  my $hadir = $working_days - ($exceptions || 0);
+  $hadir = 0 if $hadir < 0;
+
+  $form->{attendance_working_days} = $working_days;
+  $form->{attendance_hadir_total} = $hadir;
+
+}
+
+
 # Total bayaran piket Minggu-H dalam periode 26-25 yang memuat transdate.
 # Dipakai update_payroll() sebagai nominal wage 'Piket Minggu' (penambahan),
 # terpisah dari total deduction di atas.
@@ -2722,6 +2783,81 @@ sub attendance_piket_total {
 
   $form->{attendance_piket_wage_id} = $wage_id;
   $form->{attendance_piket_total} = $total || 0;
+
+}
+
+
+# Semua total absensi satu karyawan dalam SATU koneksi DB. Dipakai
+# update_payroll() supaya tidak membuka 3 koneksi terpisah per pilih karyawan.
+sub attendance_payroll_totals {
+  my ($self, $myconfig, $form, $employee_id) = @_;
+
+  $form->{attendance_deduction_id} = undef;
+  $form->{attendance_deduction_total} = 0;
+  $form->{attendance_piket_wage_id} = undef;
+  $form->{attendance_piket_total} = 0;
+  $form->{attendance_hadir_total} = undef;
+
+  my $eid = $employee_id || 0;
+  $eid *= 1;
+  return unless $eid;
+
+  my $iso = _att_iso_date($myconfig, $form, $form->{transdate});
+  return unless $iso;
+
+  my ($start, $end) = _att_period_bounds_for($iso);
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my ($reg) = eval {
+    $dbh->selectrow_array(qq|SELECT to_regclass('employee_attendance')|) };
+  unless ($reg) {
+    $dbh->disconnect;
+    return;
+  }
+
+  my $deduction_id = eval { _att_deduction_id($dbh) };
+  my $piket_wage_id = eval { _att_piket_wage_id($dbh) };
+
+  my $working_days = 0;
+  for (my $d = $start; $d lt $end; $d = _att_shift_day($d, 1)) {
+    $working_days++ unless _att_is_sunday($d);
+  }
+
+  my ($exceptions) = eval {
+    $dbh->selectrow_array(
+      qq|SELECT count(*) FROM employee_attendance
+         WHERE employee_id = ? AND status IN ('A','S','I','C')
+           AND EXTRACT(DOW FROM attdate) <> 0
+           AND attdate >= ? AND attdate < ?|,
+      undef, $eid, $start, $end) };
+
+  my ($ded_total) = eval {
+    $dbh->selectrow_array(
+      qq|SELECT COALESCE(SUM(deduction_amount), 0) FROM employee_attendance
+         WHERE employee_id = ? AND deduction_amount > 0
+           AND attdate >= ? AND attdate < ?|,
+      undef, $eid, $start, $end) };
+
+  my ($piket_total) = eval {
+    $dbh->selectrow_array(
+      qq|SELECT COALESCE(SUM(piket_amount), 0) FROM employee_attendance
+         WHERE employee_id = ? AND status IN ('H','P') AND piket_amount > 0
+           AND EXTRACT(DOW FROM attdate) = 0
+           AND attdate >= ? AND attdate < ?|,
+      undef, $eid, $start, $end) };
+
+  $dbh->disconnect;
+
+  my $hadir = $working_days - ($exceptions || 0);
+  $hadir = 0 if $hadir < 0;
+
+  $form->{attendance_working_days} = $working_days;
+  $form->{attendance_hadir_total} = $hadir;
+  $form->{attendance_deduction_id} = $deduction_id;
+  $form->{attendance_deduction_total} = $ded_total || 0;
+  $form->{attendance_piket_wage_id} = $piket_wage_id;
+  $form->{attendance_piket_total} = $piket_total || 0;
 
 }
 

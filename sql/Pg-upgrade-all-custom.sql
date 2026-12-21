@@ -396,3 +396,17 @@ CREATE INDEX IF NOT EXISTS employee_attendance_date_idx ON employee_attendance (
 ALTER TABLE employee_attendance OWNER TO "sql-ledger";
 ALTER SEQUENCE employee_attendance_id_seq OWNER TO "sql-ledger";
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS piket_amount numeric(14,2) NOT NULL DEFAULT 0;
+
+-- ---------------------------------------------------------------------------
+-- Gaji Pokok per karyawan (tarif harian). Payroll: gaji_pokok x hari hadir.
+-- Bila 0/kosong, dipakai nominal master wage 'Gaji Pokok'.
+-- ---------------------------------------------------------------------------
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS gaji_pokok numeric(14,2) DEFAULT 0;
+
+-- Penanda tipe wage yang dipakai payroll otomatis, tahan rename:
+-- gaji_pokok (tarif harian x hadir) dan piket_minggu (bayaran piket).
+ALTER TABLE wage ADD COLUMN IF NOT EXISTS wage_type text;
+UPDATE wage SET wage_type = 'gaji_pokok'
+ WHERE wage_type IS NULL AND (lower(btrim(description)) LIKE 'gaji pokok%' OR lower(btrim(description)) LIKE 'gajih pokok%');
+UPDATE wage SET wage_type = 'piket_minggu'
+ WHERE wage_type IS NULL AND lower(btrim(description)) LIKE 'piket minggu%';

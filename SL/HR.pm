@@ -962,6 +962,8 @@ sub save_attendance {
     my $absen = ($form->{"absen_$id"}) ? 1 : 0;
     my $keterangan = $form->{"keterangan_$id"};
     $keterangan = "" unless defined $keterangan;
+    # Hadir tidak menyimpan keterangan; hanya absen yang perlu alasan.
+    $keterangan = "" unless $absen;
 
     $delete->execute($id, $iso) || $form->dberror;
 
@@ -1002,6 +1004,9 @@ sub update_attendance_detail {
     my $absen = ($form->{"rekap_absen_$i"}) ? 1 : 0;
     my $keterangan = $form->{"rekap_keterangan_$i"};
     $keterangan = "" unless defined $keterangan;
+    # Hadir tidak menyimpan keterangan; sisa keterangan absen (mis. "izin")
+    # otomatis dikosongkan saat status diubah menjadi hadir.
+    $keterangan = "" unless $absen;
 
     $update->execute($absen, $keterangan, $entered_by, $emp_id, $attdate)
       || $form->dberror;

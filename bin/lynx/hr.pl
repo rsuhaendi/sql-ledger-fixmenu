@@ -1305,7 +1305,7 @@ sub absensi {
 
   $message_row = "";
   if ($form->{message}) {
-    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
   }
 
   print qq|
@@ -1491,7 +1491,7 @@ sub rekap_absensi {
 
   $message_row = "";
   if ($form->{message}) {
-    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
   }
 
   print qq|
@@ -1619,7 +1619,7 @@ sub rekap_absensi_report {
 
   $message_row = "";
   if ($form->{message}) {
-    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
   }
 
   print qq|

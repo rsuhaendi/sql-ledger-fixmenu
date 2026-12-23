@@ -3525,11 +3525,6 @@ function CheckAllPayroll(cb) {
   $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
   for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
 
-  $perpage = $form->{payroll_perpage} || 16;
-  $perpageoption = qq|<option value="8">8</option>
-<option value="16">16</option>|;
-  $perpageoption =~ s/(<option value="$perpage")/$1 selected/;
-
   $cols = $form->{payroll_cols} || 3;
   $colsoption = qq|<option value="2">2</option>
 <option value="3">3</option>|;
@@ -3537,7 +3532,6 @@ function CheckAllPayroll(cb) {
 
   print qq|<select name=payroll_format>$formatoption</select>
 <select name=payroll_media>$mediaoption</select>
-<select name=payroll_perpage title="Payslip per halaman">$perpageoption</select>
 <select name=payroll_cols title="Kolom">$colsoption</select>
 <input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
 <input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
@@ -3647,11 +3641,13 @@ sub payroll_print_selected {
   my $combined = "$userspath/${fileid}_payslip.$outformat";
 
   if ($nup) {
-    # Susun payslip TXT dalam grid (2 kolom) di halaman A4; jumlah per
-    # halaman dari dropdown (8 atau 16), sel kosong tidak digambar.
-    my $perpage = ($form->{payroll_perpage} =~ /^\d+$/ && $form->{payroll_perpage} >= 2) ? $form->{payroll_perpage} : 8;
+    # Susun payslip TXT dalam grid di halaman A4 portrait; tinggi tiap
+    # payslip 65mm sebagai panduan potong, sel kosong tidak digambar.
     my $cols = ($form->{payroll_cols} =~ /^\d+$/ && $form->{payroll_cols} >= 1) ? $form->{payroll_cols} : 2;
-    my $rows_cap = int(($perpage + $cols - 1) / $cols);
+    my $sliph = 65;   # mm, tinggi satu payslip
+    # wkhtmltopdf merender satuan CSS lebih kecil dari ukuran PDF,
+    # jadi tinggi CSS dikompensasi agar hasil cetak tepat 65mm.
+    my $sliph_css = sprintf("%.1f", $sliph / 0.767);
 
     my @slips;
     for my $file (@files) {
@@ -3661,16 +3657,6 @@ sub payroll_print_selected {
       unlink $file;
       for ($slip) { s/[ \t]+$//mg; s/&/&amp;/g; s/</&lt;/g; s/>/&gt;/g }
       push @slips, $slip;
-    }
-
-    # baris yang benar-benar dipakai; halaman terakhir tidak perlu sel kosong
-    my $rows = int((@slips + $cols - 1) / $cols);
-    $rows = $rows_cap if $rows > $rows_cap;
-    $rows = 1 unless $rows;
-
-    # rapatkan baris kosong bila halaman memuat banyak payslip
-    if ($rows > 4) {
-      for (@slips) { s/\n(\s*\n)+/\n\n/g }
     }
 
     # hitung ukuran huruf agar isi muat di dalam sel
@@ -3684,8 +3670,9 @@ sub payroll_print_selected {
 
     my $orientation = 'Portrait';
     my ($pgw, $pgh) = (200, 287);   # mm, area cetak A4
+    my $rows = int($pgh / $sliph) || 1;
     my $fs  = (($pgw / $cols - 4) * 2.845) / ($maxlen * 0.62);
-    my $fsh = (($pgh / $rows - 4) * 2.845) / ($maxlines * 1.25);
+    my $fsh = (($sliph - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;
     $fs = 6.5 if $fs > 6.5;
     $fs = 2 if $fs < 2;
@@ -3698,7 +3685,7 @@ sub payroll_print_selected {
     print $out qq|<html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-td { width: ${cellpct}%; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td { width: ${cellpct}%; height: ${sliph_css}mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
 td + td { border-left: 1px dashed #000; }
 pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
 </style></head><body>

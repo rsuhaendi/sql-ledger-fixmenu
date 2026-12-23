@@ -35,13 +35,13 @@ EARNINGS / WAGES
 -------------------------------------
 <%foreach wage%>
 <%wage_description%>
-  Qty: <%wage_qty%> x <%wage_rate%> = <%wage_amount%>
+Qty: <%wage_qty align=right width=4%> x <%wage_rate align=right width=10%> = <%wage_amount align=right width=12%>
 <%end wage%>
 DEDUCTIONS
 -------------------------------------
 <%foreach deduction%>
 <%deduction_description%>
-  Qty: <%deduction_qty%> x <%deduction_rate%> = <%deduction_amount%>
+Qty: <%deduction_qty align=right width=4%> x <%deduction_rate align=right width=10%> = <%deduction_amount align=right width=12%>
 <%end deduction%>
 -------------------------------------
           Gross Pay <%currency%> <%gross align=right width=13%>

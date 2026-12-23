@@ -23,7 +23,7 @@ Wage                Qty         Total
 Deduction
 -------------------------------------
 <%foreach deduction%>
-<%deduction align=left width=24%><%deduct align=right width=13%>
+<%deduction align=left width=19%><%deduct align=right width=4%>
 <%end deduction%>
               Withheld: <%withheld align=right width=13%>
 -------------------------------------

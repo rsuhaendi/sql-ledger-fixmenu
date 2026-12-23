@@ -1105,6 +1105,8 @@ sub attendance_report {
         $order_by = "e.name $dir, a.attdate, e.id";
       } elsif (($form->{sort} || '') eq 'date') {
         $order_by = "a.attdate $dir, e.name, e.id";
+      } elsif (($form->{sort} || '') eq 'hari') {
+        $order_by = "extract(dow from a.attdate) $dir, a.attdate, e.name, e.id";
       }
 
       $query = qq|SELECT a.attdate,

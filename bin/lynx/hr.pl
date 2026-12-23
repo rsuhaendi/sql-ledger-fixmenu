@@ -1283,6 +1283,27 @@ function CheckAllAtt(prefix) {
   for (var i = 0; i < el.length; i++) {
     if (el[i].type == 'checkbox' && el[i].name && re.test(el[i].name)) {
       el[i].checked = checked;
+
+      var id = el[i].name.replace(/^[a-z]+_/, '');
+      var hadir = frm.elements['hadir_' + id];
+      var absen = frm.elements['absen_' + id];
+      var piket = frm.elements['piket_' + id];
+      var lembur = frm.elements['lembur_' + id];
+      var ket = frm.elements['keterangan_' + id];
+
+      if (!absen || !piket || !lembur) continue;
+
+      if (prefix == 'absen') {
+        if (absen.checked) { if (hadir) hadir.checked = false; piket.checked = false; lembur.checked = false; }
+      } else if (prefix == 'piket') {
+        if (piket.checked) { if (hadir) hadir.checked = false; absen.checked = false; lembur.checked = false; }
+      } else if (prefix == 'hadir') {
+        if (hadir && hadir.checked) { absen.checked = false; piket.checked = false; }
+      } else if (prefix == 'lembur') {
+        if (lembur.checked) { if (hadir) hadir.checked = true; absen.checked = false; piket.checked = false; }
+      }
+
+      if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked);
     }
   }
 }
@@ -1781,11 +1802,12 @@ sub rekap_absensi_report {
     <td>
 |;
 
-  @detail_columns = qw(date name employeenumber hadir lembur piket absen keterangan entered_by);
+  @detail_columns = qw(date hari name employeenumber hadir lembur piket absen keterangan entered_by);
   @detail_columns = $form->sort_columns(@detail_columns)
-    if (($form->{sort} || '') eq 'name');
+    if (($form->{sort} || '') eq 'name' || ($form->{sort} || '') eq 'hari');
 
   $column_header{date} = qq|<th align=left>|.$locale->text('Date').qq|</th>|;
+  $column_header{hari} = qq|<th align=left><a class=listheading href=$href&sort=hari>|.$locale->text('Hari').qq|</a></th>|;
   $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;
   $column_header{employeenumber} = qq|<th align=left>|.$locale->text('Employee Number').qq|</th>|;
   $column_header{hadir} = qq|<th>|.$locale->text('Hadir').qq|</th>|;
@@ -1827,6 +1849,11 @@ sub rekap_absensi_report {
     $entered_by = $form->quote($ref->{entered_by});
     $employeenumber = $form->quote($ref->{employeenumber});
     $column_data{date} = qq|<td nowrap>$displaydate</td>|;
+    my $daynum = $form->datetonum(\%myconfig, $ref->{attdate});
+    $dayname = &att_dayname($daynum);
+    $ref->{hari} = $dayname;
+    $daycolor = ($daynum =~ /^\d{8}$/ && &att_wday($daynum) == 0) ? ' style="color:red"' : '';
+    $column_data{hari} = qq|<td nowrap><span$daycolor>$dayname</span></td>|;
     $column_data{name} = qq|<td>$name</td>|;
     $column_data{employeenumber} = qq|<td>$employeenumber&nbsp;</td>|;
     $column_data{hadir} = qq|<td align=center><input name="rekap_hadir_$i" class=checkbox type=checkbox value=1 $rekap_hadir_checked onClick="AttToggle(this)"></td>|;
@@ -1840,6 +1867,7 @@ sub rekap_absensi_report {
     # pada baris berikutnya yang masih satu grup.
     if ($sortfield && ($ref->{$sortfield} || '') eq $sameitem) {
       $column_data{$form->{sort}} = "<td>&nbsp;</td>";
+      $column_data{hari} = "<td>&nbsp;</td>" if ($column_data{date} eq "<td>&nbsp;</td>");
     }
 
     print qq|
@@ -1858,13 +1886,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=9>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=10>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=9>&nbsp;</th>
+          <th colspan=10>&nbsp;</th>
         </tr>
 |;
   }

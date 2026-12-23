@@ -3524,6 +3524,7 @@ function CheckAllPayroll(cb) {
 
   $formatoption = qq|<option value="txt">TXT</option>|;
   $formatoption .= qq|<option value="pdf">PDF</option>| if $latex;
+  $formatoption .= qq|<option value="txtpdf">TXT (PDF)</option>|;
 
   $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
   for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
@@ -3592,8 +3593,11 @@ sub payroll_print_selected {
   }
   $form->error($locale->text('Pilih dulu transaksi yang akan dicetak')) unless @ids;
 
-  my $format = ($form->{payroll_format} eq 'pdf' && $latex) ? 'pdf' : 'txt';
-  my $media  = ($form->{payroll_preview_selected}) ? 'screen' : ($form->{payroll_media} || 'screen');
+  # txtpdf: susun hasil TXT jadi PDF, 8 payslip per halaman A4
+  my $nup       = ($form->{payroll_format} eq 'txtpdf') ? 1 : 0;
+  my $format    = ($form->{payroll_format} eq 'pdf' && $latex) ? 'pdf' : 'txt';
+  my $outformat = ($format eq 'pdf' || $nup) ? 'pdf' : 'txt';
+  my $media     = ($form->{payroll_preview_selected}) ? 'screen' : ($form->{payroll_media} || 'screen');
 
   $form->{formname} = 'payslip';
   $form->{skiplock} = 1;
@@ -3632,9 +3636,56 @@ sub payroll_print_selected {
 
   # gabungkan semua payslip jadi satu keluaran
   my $dashes = "-" x 78;
-  my $combined = "$userspath/${fileid}_payslip.$format";
+  my $combined = "$userspath/${fileid}_payslip.$outformat";
 
-  if ($format eq 'txt') {
+  if ($nup) {
+    # 8 payslip per halaman A4 (2 kolom x 4 baris) dari teks payslip
+    my @slips;
+    for my $file (@files) {
+      open(my $in, '<', $file) or next;
+      my $slip = do { local $/; <$in> };
+      close($in);
+      unlink $file;
+      for ($slip) { s/&/&amp;/g; s/</&lt;/g; s/>/&gt;/g }
+      push @slips, $slip;
+    }
+
+    my $html = "$userspath/${fileid}_payslip.html";
+    open(my $out, '>', $html) or $form->error("$html : $!");
+    print $out qq|<html><head><meta charset="utf-8"><style>
+body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td { width: 50%; height: 71mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td + td { border-left: 1px dashed #000; }
+pre { margin: 0; font-size: 5.5pt; line-height: 1.25; }
+</style></head><body>
+|;
+
+    my $idx = 0;
+    while ($idx < @slips) {
+      print $out "<table>\n";
+      for my $row (1 .. 4) {
+        print $out "<tr>\n";
+        for my $col (1 .. 2) {
+          my $slip = ($idx < @slips) ? $slips[$idx++] : '';
+          print $out "<td><pre>$slip</pre></td>\n";
+        }
+        print $out "</tr>\n";
+      }
+      print $out "</table>\n";
+      print $out qq|<div style="page-break-after: always"></div>\n| if $idx < @slips;
+    }
+    print $out "</body></html>\n";
+    close($out);
+
+    system("wkhtmltopdf", "--quiet", "--page-size", "A4",
+           "--margin-top", "5mm", "--margin-bottom", "5mm",
+           "--margin-left", "5mm", "--margin-right", "5mm",
+           $html, $combined);
+    unlink $html;
+    $form->error($locale->text('Gagal membuat PDF')) unless -s $combined;
+
+  } elsif ($format eq 'txt') {
     open(my $out, '>', $combined) or $form->error("$combined : $!");
     my $idx = 0;
     for my $file (@files) {
@@ -3660,7 +3711,7 @@ sub payroll_print_selected {
   }
 
   if ($media eq 'screen') {
-    if ($format eq 'txt') {
+    if ($outformat eq 'txt') {
       $form->{pre} = "<body bgcolor=#ffffff>\n<pre>";
       $form->header;
       open(my $in, '<', $combined) or $form->error("$combined : $!");

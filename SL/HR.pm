@@ -1047,10 +1047,13 @@ sub piket_schedule {
   my $sth = $dbh->prepare($query);
   $sth->execute($isofrom) || $form->dberror($query);
   my @employee;
-  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) { push @employee, $ref }
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    next if $form->{"exclude_$ref->{id}"};
+    push @employee, $ref;
+  }
   $sth->finish;
 
-  $form->error("Tidak ada karyawan aktif") unless @employee;
+  $form->error("Tidak ada karyawan untuk dijadwalkan") unless @employee;
 
   # hari libur: Minggu + daftar hari libur nasional dalam periode
   $query = qq|SELECT to_char(d, 'YYYYMMDD'), COALESCE(h.description, '')
@@ -1069,6 +1072,7 @@ sub piket_schedule {
 
   # acak bergiliran supaya semua kebagian sebelum diulang
   my @queue;
+  my $last_id = 0;
   my $i = 0;
   for my $ref (@holiday) {
     for my $slot (1 .. $slots) {
@@ -1078,8 +1082,14 @@ sub piket_schedule {
           my $k = int(rand($j + 1));
           @queue[$j, $k] = @queue[$k, $j];
         }
+        # jangan sampai orang yang sama dapat dua kali berturut-turut
+        if (@queue > 1 && $queue[0]{id} == $last_id) {
+          my $k = 1 + int(rand($#queue));
+          @queue[0, $k] = @queue[$k, 0];
+        }
       }
       my $e = shift @queue;
+      $last_id = $e->{id};
       $i++;
       $form->{"piket_date_$i"} = $ref->{date};
       $form->{"piket_description_$i"} = $ref->{description};
@@ -1089,6 +1099,28 @@ sub piket_schedule {
     }
   }
   $form->{piket_rows} = $i;
+}
+
+
+# Karyawan aktif yang bisa dijadwalkan piket.
+sub piket_employees {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $query = qq|SELECT id, name
+                 FROM employee
+                 WHERE karyawan = true
+                 AND enddate IS NULL
+                 ORDER BY name|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{piket_employee} }, $ref;
+  }
+  $sth->finish;
+
+  $dbh->disconnect;
 }
 
 

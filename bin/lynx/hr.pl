@@ -1658,6 +1658,7 @@ sub jadwal_piket {
   $form->{db} = 'absensi';
 
   HR->piket_schedules(\%myconfig, \%$form);
+  HR->piket_employees(\%myconfig, \%$form);
 
   # default: periode selanjutnya (tanggal 26 s/d 25)
   if (!$form->{transdatefrom} && !$form->{transdateto}) {
@@ -1690,6 +1691,13 @@ sub jadwal_piket {
     $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
   }
 
+  # karyawan yang dikecualikan dari giliran piket
+  my $exclude_list = "";
+  for my $ref (@{ $form->{piket_employee} }) {
+    my $checked = ($form->{"exclude_$ref->{id}"}) ? "checked" : "";
+    $exclude_list .= qq|<input name="exclude_$ref->{id}" class=checkbox type=checkbox value=1 $checked>&nbsp;$ref->{name}<br>\n|;
+  }
+
   print qq|
 <table width=100%>
   <tr>
@@ -1709,6 +1717,10 @@ sub jadwal_piket {
         <tr>
           <th align=right nowrap>|.$locale->text('Piket per Hari').qq|</th>
           <td><input name=slots size=4 value="|.$form->quote($form->{slots}).qq|"></td>
+        </tr>
+        <tr>
+          <th align=right valign=top nowrap>|.$locale->text('Kecualikan').qq|</th>
+          <td>$exclude_list</td>
         </tr>
       </table>
     </td>

@@ -2924,6 +2924,7 @@ sub update_payroll {
     $form->{"deduction_id_$i"} = 'absensi';
     $form->{"deduct_$i"} = $absence;
     $form->{absensi_accno} = $daily_accno;
+    $form->{absensi_rate} = $daily_rate;
     $temp{net} -= $absence;
   }
 
@@ -3609,7 +3610,7 @@ sub payroll_print_selected {
     for (keys %$form) {
       delete $form->{$_} if /^(?:wage|pay|qty|amount|deduction|deduction_id|deduct|exempt|defer|rate|above)_\d+$/;
     }
-    for (qw(wage pay qty amount deduction deduct)) { delete $form->{$_} }
+    for (qw(wage pay qty amount deduction deduct wage_description wage_qty wage_rate wage_amount deduction_description deduction_qty deduction_rate deduction_amount)) { delete $form->{$_} }
     for (qw(description source memo)) { delete $form->{$_} }
 
     $form->{id} = $id;

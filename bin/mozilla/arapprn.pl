@@ -537,6 +537,11 @@ sub print_payslip {
       push @{ $form->{pay} }, $form->{"pay_$i"};
       push @{ $form->{qty} }, $form->{"qty_$i"};
       push @{ $form->{amount} }, $form->{"amount_$i"};
+
+      push @{ $form->{wage_description} }, $form->{"wage_$i"};
+      push @{ $form->{wage_qty} }, $form->{"qty_$i"};
+      push @{ $form->{wage_rate} }, $form->{"amount_$i"};
+      push @{ $form->{wage_amount} }, $form->{"pay_$i"};
     }
   }
 
@@ -547,10 +552,17 @@ sub print_payslip {
       push @a, "deduction_$i";
 
       push @{ $form->{deduction} }, $form->{"deduction_$i"};
-      # potongan absensi ditampilkan jumlah hari absen, potongan lain nominal
+      push @{ $form->{deduction_description} }, $form->{"deduction_$i"};
+      push @{ $form->{deduction_amount} }, $form->{"deduct_$i"};
+
+      # potongan absensi: qty = jumlah hari absen, rate = upah harian
       if (($form->{"deduction_id_$i"} || '') eq 'absensi') {
+	push @{ $form->{deduction_qty} }, ($form->{att_absen} || 0);
+	push @{ $form->{deduction_rate} }, $form->format_amount(\%myconfig, ($form->{absensi_rate} || 0), $form->{precision});
 	push @{ $form->{deduct} }, ($form->{att_absen} || 0);
       } else {
+	push @{ $form->{deduction_qty} }, 1;
+	push @{ $form->{deduction_rate} }, ($form->{"deduct_$i"} =~ s/-//r);
 	$form->{"deduct_$i"} =~ s/-//;
 	push @{ $form->{deduct} }, $form->{"deduct_$i"};
       }
@@ -558,6 +570,11 @@ sub print_payslip {
   }
 
   $form->format_string(@a);
+
+  # nominal nol tetap ditampilkan
+  for (qw(gross withheld net)) {
+    $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}, $form->{precision}, "0") unless $form->{$_};
+  }
 
   $form->{templates} = "$templates/$myconfig{templates}";
   $form->{IN} = "$form->{formname}.$form->{format}";

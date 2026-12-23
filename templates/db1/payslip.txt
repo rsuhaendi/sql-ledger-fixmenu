@@ -32,15 +32,16 @@ Role: <%acsrole%>
 <%end city%>
 
 EARNINGS / WAGES
-Wage                Qty         Total
 -------------------------------------
 <%foreach wage%>
-<%wage align=left width=19%><%qty align=right width=4%> <%pay align=right width=13%>
+<%wage_description%>
+  Qty: <%wage_qty%> x <%wage_rate%> = <%wage_amount%>
 <%end wage%>
-Deduction
+DEDUCTIONS
 -------------------------------------
 <%foreach deduction%>
-<%deduction align=left width=19%><%deduct align=right width=4%>
+<%deduction_description%>
+  Qty: <%deduction_qty%> x <%deduction_rate%> = <%deduction_amount%>
 <%end deduction%>
 -------------------------------------
           Gross Pay <%currency%> <%gross align=right width=13%>

@@ -1736,13 +1736,12 @@ sub jadwal_piket {
   print qq|
 <br>
 <table width=100%>
-  <tr><th colspan=5 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
+  <tr><th colspan=4 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
 |;
 
   if (@{ $form->{all_piket_schedule} }) {
     print qq|
   <tr class=listheading>
-    <th width=5%>No</th>
     <th>|.$locale->text('Period').qq|</th>
     <th>|.$locale->text('Jumlah').qq|</th>
     <th>|.$locale->text('Dibuat').qq|</th>
@@ -1758,7 +1757,6 @@ sub jadwal_piket {
       my $pto = $locale->date(\%myconfig, $ref->{period_to});
       print qq|
   <tr class=listrow$m>
-    <td>$k</td>
     <td nowrap>$pfrom - $pto</td>
     <td align=right>$ref->{rows}</td>
     <td nowrap>$ref->{created_at}</td>
@@ -1768,10 +1766,12 @@ sub jadwal_piket {
     }
   } else {
     print qq|
-  <tr class=listrow0><td colspan=5>|.$locale->text('Belum ada jadwal piket tersimpan').qq|</td></tr>
+  <tr class=listrow0><td colspan=4>|.$locale->text('Belum ada jadwal piket tersimpan').qq|</td></tr>
 |;
   }
-  print qq|</table>|;
+  print qq|
+  <tr class=listtotal><th colspan=4>&nbsp;</th></tr>
+</table>|;
 
   print qq|
 

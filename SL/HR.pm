@@ -1143,7 +1143,7 @@ sub piket_schedules {
 
   my $query = qq|SELECT s.id, to_char(s.period_from, 'YYYYMMDD') AS period_from,
                         to_char(s.period_to, 'YYYYMMDD') AS period_to,
-                        s.slots, s.created_at, s.created_by,
+                        s.slots, to_char(s.created_at, 'DD-MM-YYYY HH24:MI') AS created_at, s.created_by,
                         (SELECT count(*) FROM piket_schedule_detail d WHERE d.schedule_id = s.id) AS rows
                  FROM piket_schedule s
                  ORDER BY s.id DESC|;

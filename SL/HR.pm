@@ -1874,6 +1874,9 @@ sub payslip_details {
 
   %defaults = $form->get_defaults($dbh, \@{['printer_%']});
   
+  # mata uang bawaan dataset untuk tampilan nominal
+  ($form->{currency}) = $dbh->selectrow_array(qq|SELECT curr FROM curr ORDER BY rn|);
+  
   (undef, $id) = split /--/, $form->{employee};
 
   if ($id *= 1) {

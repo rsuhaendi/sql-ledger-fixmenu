@@ -42,9 +42,9 @@ Deduction
 <%deduction align=left width=19%><%deduct align=right width=4%>
 <%end deduction%>
 -------------------------------------
-              Gross Pay <%gross align=right width=13%>
-             Deductions <%withheld align=right width=13%>
-                Net Pay <%net align=right width=13%>
+          Gross Pay <%currency%> <%gross align=right width=13%>
+         Deductions <%currency%> <%withheld align=right width=13%>
+            Net Pay <%currency%> <%net align=right width=13%>
 <%text_amount%> <%decimal%>/100
 -------------------------------------
 <%if account%>

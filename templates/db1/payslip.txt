@@ -24,21 +24,21 @@ Source: <%source%>
 
 <%text_amount%> <%decimal%>/100
 
-Wage                Qty        Amount        Total
+Wage                 Qty       Amount        Total
 --------------------------------------------------
 <%foreach wage%>
 <%wage align=left width=20%><%qty align=right width=4%><%amount align=right width=13%><%pay align=right width=13%>
 <%end wage%>
-                             Gross: <%gross align=right width=13%>
+                              Gross: <%gross align=right width=13%>
 
-Deduction                                  Amount
+Deduction                                   Amount
 --------------------------------------------------
 <%foreach deduction%>
 <%deduction align=left width=37%><%deduct align=right width=13%>
 <%end deduction%>
-                          Withheld: <%withheld align=right width=13%>
+                           Withheld: <%withheld align=right width=13%>
 
-                               Net: <%net align=right width=13%>
+                                Net: <%net align=right width=13%>
 
 <%memo%>
 

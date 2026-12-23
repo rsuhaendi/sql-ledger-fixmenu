@@ -937,6 +937,16 @@ sub save_attendance {
   while (my ($id) = $sth->fetchrow_array) { push @id, $id }
   $sth->finish;
 
+  # Baris yang sudah ada untuk tanggal ini tetap diperbarui, tapi karyawan
+  # lain tanpa isian tidak dibuatkan baris (Hadir otomatis sudah dihitung
+  # dari hari kerja berjalan).
+  $sth = $dbh->prepare(qq|SELECT employee_id FROM employee_attendance WHERE attdate = ?|)
+    || $form->dberror;
+  $sth->execute($iso) || $form->dberror;
+  my %has_row;
+  while (my ($eid) = $sth->fetchrow_array) { $has_row{$eid} = 1 }
+  $sth->finish;
+
   # Satu halaman input untuk Hadir/Piket/Lembur/Absen: baris tanggal yang
   # sudah ada diperbarui (upsert), bukan ditolak, supaya salah input bisa
   # langsung dikoreksi dari halaman yang sama.
@@ -969,6 +979,8 @@ sub save_attendance {
     my $piket = ($form->{"piket_$id"}) ? 1 : 0;
     my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
     my $hadir = defined $form->{"hadir_$id"} ? (($form->{"hadir_$id"}) ? 1 : 0) : $auto_hadir;
+
+    next if (!$has_row{$id} && !$absen && !$piket && !$lembur && !defined $form->{"hadir_$id"});
 
     # Absen bukan Hadir/Piket/Lembur; Piket bukan Hadir/Lembur/Absen.
     # Hadir boleh Lembur (Lembur menyiratkan Hadir), tapi Hadir tidak boleh Piket.
@@ -1014,6 +1026,9 @@ sub update_attendance_detail {
 
   my $entered_by = $form->{login};
 
+  my $today = $form->datetonum($myconfig, $form->current_date($myconfig));
+  my $iso_today = substr($today, 0, 4)."-".substr($today, 4, 2)."-".substr($today, 6, 2);
+
   my $i = 0;
   while (defined $form->{"rekap_emp_" . ($i + 1)}) {
     $i++;
@@ -1029,7 +1044,11 @@ sub update_attendance_detail {
     my $absen = ($form->{"rekap_absen_$i"}) ? 1 : 0;
     my $piket = ($form->{"rekap_piket_$i"}) ? 1 : 0;
     my $lembur = ($form->{"rekap_lembur_$i"}) ? 1 : 0;
-    my $hadir = ($form->{"rekap_hadir_$i"}) ? 1 : 0;
+
+    # Hadir otomatis (tidak diinput): hari kerja yang sudah berjalan,
+    # lalu mengikuti aturan di bawah.
+    my ($dow) = $dbh->selectrow_array(qq|SELECT extract(dow FROM CAST(? AS date))|, undef, $attdate);
+    my $hadir = ($attdate le $iso_today && $dow != 0) ? 1 : 0;
 
     # Aturan sama dengan halaman Input Absensi.
     if ($absen) {

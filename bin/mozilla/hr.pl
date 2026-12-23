@@ -1802,7 +1802,7 @@ sub rekap_absensi_report {
     <td>
 |;
 
-  @detail_columns = qw(date hari name employeenumber hadir lembur piket absen keterangan entered_by);
+  @detail_columns = qw(date hari name employeenumber lembur piket absen keterangan entered_by);
   @detail_columns = $form->sort_columns(@detail_columns)
     if (($form->{sort} || '') eq 'name' || ($form->{sort} || '') eq 'date' || ($form->{sort} || '') eq 'hari');
 
@@ -1810,7 +1810,6 @@ sub rekap_absensi_report {
   $column_header{hari} = qq|<th align=left><a class=listheading href=$href&sort=hari>|.$locale->text('Hari').qq|</a></th>|;
   $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;
   $column_header{employeenumber} = qq|<th align=left>|.$locale->text('Employee Number').qq|</th>|;
-  $column_header{hadir} = qq|<th>|.$locale->text('Hadir').qq|</th>|;
   $column_header{piket} = qq|<th>|.$locale->text('Piket').qq|</th>|;
   $column_header{lembur} = qq|<th>|.$locale->text('Lembur').qq|</th>|;
   $column_header{absen} = qq|<th>|.$locale->text('Absen').qq|</th>|;
@@ -1842,7 +1841,6 @@ sub rekap_absensi_report {
       ? $locale->date(\%myconfig, $attnum)
       : $ref->{attdate};
     $rekap_absen_checked = ($ref->{absen}) ? "checked" : "";
-    $rekap_hadir_checked = ($ref->{hadir} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $rekap_piket_checked = ($ref->{piket} && !$ref->{absen}) ? "checked" : "";
     $rekap_lembur_checked = ($ref->{lembur} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $name = $form->quote($ref->{name});
@@ -1860,7 +1858,6 @@ sub rekap_absensi_report {
     $column_data{hari} = qq|<td nowrap><span$daycolor>$dayname</span></td>|;
     $column_data{name} = qq|<td>$name</td>|;
     $column_data{employeenumber} = qq|<td>$employeenumber&nbsp;</td>|;
-    $column_data{hadir} = qq|<td align=center><input name="rekap_hadir_$i" class=checkbox type=checkbox value=1 $rekap_hadir_checked onClick="AttToggle(this)"></td>|;
     $column_data{piket} = qq|<td align=center><input name="rekap_piket_$i" class=checkbox type=checkbox value=1 $rekap_piket_checked onClick="AttToggle(this)"></td>|;
     $column_data{lembur} = qq|<td align=center><input name="rekap_lembur_$i" class=checkbox type=checkbox value=1 $rekap_lembur_checked onClick="AttToggle(this)"></td>|;
     $column_data{absen} = qq|<td align=center><input name="rekap_absen_$i" class=checkbox type=checkbox value=1 $rekap_absen_checked onClick="AttToggle(this)"></td>|;
@@ -1890,13 +1887,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=10>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=9>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=10>&nbsp;</th>
+          <th colspan=9>&nbsp;</th>
         </tr>
 |;
   }

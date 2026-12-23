@@ -3534,9 +3534,15 @@ function CheckAllPayroll(cb) {
 <option value="16">16</option>|;
   $perpageoption =~ s/(<option value="$perpage")/$1 selected/;
 
+  $cols = $form->{payroll_cols} || 3;
+  $colsoption = qq|<option value="2">2</option>
+<option value="3">3</option>|;
+  $colsoption =~ s/(<option value="$cols")/$1 selected/;
+
   print qq|<select name=payroll_format>$formatoption</select>
 <select name=payroll_media>$mediaoption</select>
 <select name=payroll_perpage title="Payslip per halaman">$perpageoption</select>
+<select name=payroll_cols title="Kolom">$colsoption</select>
 <input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
 <input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
@@ -3648,7 +3654,7 @@ sub payroll_print_selected {
     # Susun payslip TXT dalam grid (2 kolom) di halaman A4; jumlah per
     # halaman dari dropdown (8 atau 16), sel kosong tidak digambar.
     my $perpage = ($form->{payroll_perpage} =~ /^\d+$/ && $form->{payroll_perpage} >= 2) ? $form->{payroll_perpage} : 8;
-    my $cols = 2;
+    my $cols = ($form->{payroll_cols} =~ /^\d+$/ && $form->{payroll_cols} >= 1) ? $form->{payroll_cols} : 2;
     my $rows_cap = int(($perpage + $cols - 1) / $cols);
 
     my @slips;
@@ -3682,19 +3688,20 @@ sub payroll_print_selected {
 
     my $cellw = 200 / $cols;     # mm, A4 dikurangi margin 5mm
     my $cellh = 287 / $rows;
-    my $fs  = (($cellw - 4) * 2.845) / ($maxlen * 0.6);
+    my $fs  = (($cellw - 4) * 2.845) / ($maxlen * 0.62);
     my $fsh = (($cellh - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;
     $fs = 6.5 if $fs > 6.5;
     $fs = 2 if $fs < 2;
     $fs = sprintf("%.1f", $fs);
+    my $cellpct = sprintf("%.2f", 100 / $cols);
 
     my $html = "$userspath/${fileid}_payslip.html";
     open(my $out, '>', $html) or $form->error("$html : $!");
     print $out qq|<html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-td { width: 50%; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td { width: ${cellpct}%; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
 td + td { border-left: 1px dashed #000; }
 pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
 </style></head><body>

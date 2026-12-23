@@ -2095,6 +2095,9 @@ sub hari_libur {
   <tr>
     <th align=right nowrap>|.$locale->text('Tambah Hari Libur').qq|</th>
     <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
+  </tr>
+  <tr>
+    <th align=right nowrap><b>Description</b></th>
     <td><input name=holiday_description size=30></td>
   </tr>
   <tr>

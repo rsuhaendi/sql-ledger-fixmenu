@@ -3251,7 +3251,7 @@ sub payroll_transactions {
     @column_index = qw(checked employee transdate payslip invnumber reference paid);
   }
   
-  $column_data{checked} = qq|<th align=center><input name=allbox_checked class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle" onClick="CheckAllPayroll(this)"></th>|;
+  $column_data{checked} = qq|<th width=1% align=center><input name=allbox_checked class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle" onClick="CheckAllPayroll(this)"></th>|;
   $column_data{employee} = "<th class=listheading>".$locale->text('Employee')."</th>";
   $column_data{transdate} = "<th class=listheading>".$locale->text('Date')."</th>";
   $column_data{invnumber} = "<th class=listheading>".$locale->text('AP')."</th>";
@@ -3362,7 +3362,7 @@ function CheckAllPayroll(cb) {
     $column_data{payslip} = "<td><a href=$form->{script}?action=edit&id=$ref->{id}&db=payroll&path=$form->{path}&login=$form->{login}&callback=$callback>$ref->{invnumber}&nbsp;</a></td>";
     $column_data{transdate} = "<td nowrap>$ref->{transdate}</td>";
     $column_data{employee} = "<td>$ref->{employee}</td>";
-    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle"><input type=hidden name="id_$n" value="$ref->{id}"><input type=hidden name="invid_$n" value="|.$form->quote($ref->{invnumber} || "").qq|"></td>|;
+    $column_data{checked} = qq|<td width=1% align=center nowrap><input name="checked_$n" class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle"><input type=hidden name="id_$n" value="$ref->{id}"><input type=hidden name="invid_$n" value="|.$form->quote($ref->{invnumber} || "").qq|"></td>|;
 
 
     if ($form->{summary}) {
@@ -3531,8 +3531,8 @@ function CheckAllPayroll(cb) {
 
   $form->print_button(\%button);
 
-  print qq|<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">
-<input class=submit type=submit name=payroll_delete_selected value="|.$locale->text('Delete').qq|">|;
+  print qq|<input class=submit type=submit name=payroll_delete_selected value="|.$locale->text('Delete').qq|">
+<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";

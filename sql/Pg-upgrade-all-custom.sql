@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS employee_attendance (
     attdate date NOT NULL,
     absen boolean NOT NULL DEFAULT false,
     keterangan text,
+    hadir boolean NOT NULL DEFAULT true,
+    piket boolean NOT NULL DEFAULT false,
     lembur boolean NOT NULL DEFAULT false,
     keterangan_lembur text,
     entered_by text,
@@ -155,6 +157,8 @@ CREATE INDEX IF NOT EXISTS employee_attendance_date_idx
 -- Tabel lama (modul absensi sebelumnya) mungkin sudah ada tanpa kolom ini.
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS absen boolean NOT NULL DEFAULT false;
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS keterangan text;
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS hadir boolean NOT NULL DEFAULT true;
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS piket boolean NOT NULL DEFAULT false;
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS lembur boolean NOT NULL DEFAULT false;
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS keterangan_lembur text;
 ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS entered_by text;

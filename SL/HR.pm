@@ -900,7 +900,8 @@ sub attendance {
   my $iso = ($attdate =~ /^\d{8}$/) ? substr($attdate, 0, 4)."-".substr($attdate, 4, 2)."-".substr($attdate, 6, 2) : undef;
 
   my $query = qq|SELECT e.id, e.name, e.employeenumber,
-                        a.absen, a.keterangan, a.lembur, a.keterangan_lembur
+                        a.hadir, a.absen, a.keterangan, a.piket,
+                        a.lembur, a.keterangan_lembur
                  FROM employee e
                  LEFT JOIN employee_attendance a
                         ON (a.employee_id = e.id AND a.attdate = ?)
@@ -928,18 +929,6 @@ sub save_attendance {
 
   my $dbh = $form->dbconnect_noauto($myconfig);
 
-  # Pengaman input ganda: tanggal yang sudah terisi tidak boleh ditimpa
-  # dari halaman Input. Koreksi data tersimpan lewat Rekap Absensi.
-  my $check = $dbh->prepare(qq|SELECT count(*) FROM employee_attendance
-                               WHERE attdate = ?|)
-    || $form->dberror;
-  $check->execute($iso) || $form->dberror;
-  my ($existing) = $check->fetchrow_array;
-  $check->finish;
-  if ($existing) {
-    $form->error("Absensi untuk tanggal ini sudah pernah diisi. Edit data melalui Rekap Absensi.");
-  }
-
   my $query = qq|SELECT id FROM employee WHERE karyawan = true|;
   my $sth = $dbh->prepare($query);
   $sth->execute || $form->dberror($query);
@@ -948,34 +937,55 @@ sub save_attendance {
   while (my ($id) = $sth->fetchrow_array) { push @id, $id }
   $sth->finish;
 
-  my $delete = $dbh->prepare(qq|DELETE FROM employee_attendance
-                                WHERE employee_id = ? AND attdate = ?|)
-    || $form->dberror;
-  my $insert = $dbh->prepare(qq|INSERT INTO employee_attendance
-                                (employee_id, attdate, absen, keterangan, lembur, keterangan_lembur, entered_by)
-                                VALUES (?, ?, ?, ?, ?, ?, ?)|)
+  # Satu halaman input untuk Hadir/Piket/Lembur/Absen: baris tanggal yang
+  # sudah ada diperbarui (upsert), bukan ditolak, supaya salah input bisa
+  # langsung dikoreksi dari halaman yang sama.
+  my $upsert = $dbh->prepare(qq|INSERT INTO employee_attendance
+                                (employee_id, attdate, hadir, absen, keterangan,
+                                 piket, lembur, keterangan_lembur, entered_by)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                ON CONFLICT (employee_id, attdate) DO UPDATE
+                                SET hadir = EXCLUDED.hadir,
+                                    absen = EXCLUDED.absen,
+                                    keterangan = EXCLUDED.keterangan,
+                                    piket = EXCLUDED.piket,
+                                    lembur = EXCLUDED.lembur,
+                                    keterangan_lembur = EXCLUDED.keterangan_lembur,
+                                    entered_by = EXCLUDED.entered_by,
+                                    updated_at = now()|)
     || $form->dberror;
 
   my $entered_by = $form->{login};
 
   for my $id (@id) {
     my $absen = ($form->{"absen_$id"}) ? 1 : 0;
+    my $piket = ($form->{"piket_$id"}) ? 1 : 0;
+    my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
+    my $hadir = ($form->{"hadir_$id"}) ? 1 : 0;
+
+    # Absen bukan Hadir/Piket/Lembur; Piket bukan Hadir/Lembur/Absen.
+    # Hadir boleh Lembur (Lembur menyiratkan Hadir), tapi Hadir tidak boleh Piket.
+    if ($absen) {
+      $hadir = 0;
+      $piket = 0;
+      $lembur = 0;
+    } elsif ($piket) {
+      $hadir = 0;
+      $lembur = 0;
+    } else {
+      $hadir = 1 if $lembur;
+    }
+
+    # Satu kolom keterangan di halaman input: isinya disimpan sesuai
+    # checkbox yang dicentang (Absen/Piket atau Lembur, bisa keduanya).
     my $keterangan = $form->{"keterangan_$id"};
     $keterangan = "" unless defined $keterangan;
-    # Hadir tidak menyimpan keterangan; hanya absen yang perlu alasan.
-    $keterangan = "" unless $absen;
 
-    my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
-    # Lembur hanya masuk akal kalau karyawan hadir.
-    $lembur = 0 if $absen;
-    my $keterangan_lembur = $form->{"keterangan_lembur_$id"};
-    $keterangan_lembur = "" unless defined $keterangan_lembur;
-    $keterangan_lembur = "" unless $lembur;
+    my $keterangan_absen = ($absen || $piket) ? $keterangan : "";
+    my $keterangan_lembur = ($lembur) ? $keterangan : "";
 
-    $delete->execute($id, $iso) || $form->dberror;
-
-    # Simpan selalu (hadir maupun absen) supaya rekap bisa menghitung hari hadir.
-    $insert->execute($id, $iso, $absen, $keterangan, $lembur, $keterangan_lembur, $entered_by) || $form->dberror;
+    $upsert->execute($id, $iso, $hadir, $absen, $keterangan_absen, $piket, $lembur, $keterangan_lembur, $entered_by)
+      || $form->dberror;
   }
 
   $dbh->commit;
@@ -989,8 +999,8 @@ sub update_attendance_detail {
   my $dbh = $form->dbconnect_noauto($myconfig);
 
   my $update = $dbh->prepare(qq|UPDATE employee_attendance
-                                SET absen = ?, keterangan = ?,
-                                    lembur = ?, keterangan_lembur = ?,
+                                SET hadir = ?, absen = ?, keterangan = ?,
+                                    piket = ?, lembur = ?, keterangan_lembur = ?,
                                     entered_by = ?, updated_at = now()
                                 WHERE employee_id = ? AND attdate = ?|)
     || $form->dberror;
@@ -1010,19 +1020,31 @@ sub update_attendance_detail {
     }
 
     my $absen = ($form->{"rekap_absen_$i"}) ? 1 : 0;
+    my $piket = ($form->{"rekap_piket_$i"}) ? 1 : 0;
+    my $lembur = ($form->{"rekap_lembur_$i"}) ? 1 : 0;
+    my $hadir = ($form->{"rekap_hadir_$i"}) ? 1 : 0;
+
+    # Aturan sama dengan halaman Input Absensi.
+    if ($absen) {
+      $hadir = 0;
+      $piket = 0;
+      $lembur = 0;
+    } elsif ($piket) {
+      $hadir = 0;
+      $lembur = 0;
+    } else {
+      $hadir = 1 if $lembur;
+    }
+
+    # Satu kolom keterangan di halaman rekap: isinya disimpan sesuai
+    # checkbox yang dicentang (Absen/Piket atau Lembur, bisa keduanya).
     my $keterangan = $form->{"rekap_keterangan_$i"};
     $keterangan = "" unless defined $keterangan;
-    # Hadir tidak menyimpan keterangan; sisa keterangan absen (mis. "izin")
-    # otomatis dikosongkan saat status diubah menjadi hadir.
-    $keterangan = "" unless $absen;
 
-    my $lembur = ($form->{"rekap_lembur_$i"}) ? 1 : 0;
-    $lembur = 0 if $absen;
-    my $keterangan_lembur = $form->{"rekap_keterangan_lembur_$i"};
-    $keterangan_lembur = "" unless defined $keterangan_lembur;
-    $keterangan_lembur = "" unless $lembur;
+    my $keterangan_absen = ($absen || $piket) ? $keterangan : "";
+    my $keterangan_lembur = ($lembur) ? $keterangan : "";
 
-    $update->execute($absen, $keterangan, $lembur, $keterangan_lembur, $entered_by, $emp_id, $attdate)
+    $update->execute($hadir, $absen, $keterangan_absen, $piket, $lembur, $keterangan_lembur, $entered_by, $emp_id, $attdate)
       || $form->dberror;
   }
 
@@ -1079,7 +1101,9 @@ sub attendance_report {
       }
 
       $query = qq|SELECT a.attdate,
+                          CASE WHEN a.hadir THEN 1 ELSE 0 END AS hadir,
                           CASE WHEN a.absen THEN 1 ELSE 0 END AS absen,
+                          CASE WHEN a.piket THEN 1 ELSE 0 END AS piket,
                           CASE WHEN a.lembur THEN 1 ELSE 0 END AS lembur,
                           a.keterangan, a.keterangan_lembur, a.entered_by,
                           e.id AS employee_id, e.name, e.employeenumber
@@ -1096,6 +1120,10 @@ sub attendance_report {
         push @{ $form->{attendance} }, $ref;
         $form->{total_records}++;
         $form->{total_absen}++ if $ref->{absen};
+        $form->{total_piket}++ if $ref->{piket};
+        $form->{total_lembur}++ if $ref->{lembur};
+        # Lembur punya nilai terpisah dan tidak mengurangi Hadir.
+        $form->{total_hadir}++ if ($ref->{hadir} && !$ref->{absen} && !$ref->{piket});
       }
       $sth->finish;
     }
@@ -1120,7 +1148,19 @@ sub attendance_summary {
 
   if ($isofrom && $isoteto) {
 
-    my @args = ($isofrom, $isoteto);
+    my $today = $form->datetonum($myconfig, $form->current_date($myconfig));
+    my $iso_today = substr($today, 0, 4)."-".substr($today, 4, 2)."-".substr($today, 6, 2);
+
+    # Hadir otomatis mengikuti hari berjalan: hanya hari kerja (Senin-Sabtu,
+    # Minggu libur) yang sudah lewat dalam periode.
+    my $iso_until = ($today < $dateto) ? $iso_today : $isoteto;
+    my ($elapsed_days) = $dbh->selectrow_array(
+      qq|SELECT count(*)
+          FROM generate_series(CAST(? AS date), CAST(? AS date), interval '1 day') d
+          WHERE extract(dow FROM d) <> 0|,
+      undef, $isofrom, $iso_until);
+
+    my @args = ($iso_today, $isofrom, $isoteto);
     my $where = "";
 
     if ($form->{employee} && $form->{employee} =~ /--(\d+)$/) {
@@ -1128,15 +1168,19 @@ sub attendance_summary {
       push @args, $1;
     }
 
-    # Hitung hari hadir/absen per karyawan, semua karyawan tetap tampil.
+    # Hadir = hari kerja yang berjalan - hari bertanda Absen/Piket atau tidak
+    # Hadir. Lembur punya nilai terpisah dan tidak mengurangi Hadir.
     my $query = qq|SELECT e.id, e.name, e.employeenumber,
-                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND NOT a.absen THEN 1 ELSE 0 END), 0) AS hadir,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.piket THEN 1 ELSE 0 END), 0) AS piket,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.lembur THEN 1 ELSE 0 END), 0) AS lembur,
-                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.absen THEN 1 ELSE 0 END), 0) AS absen
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.absen THEN 1 ELSE 0 END), 0) AS absen,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.attdate <= CAST(? AS date)
+                                             AND extract(dow FROM a.attdate) <> 0
+                                             AND (a.absen OR a.piket OR NOT a.hadir) THEN 1 ELSE 0 END), 0) AS tidak_hadir
                    FROM employee e
                    LEFT JOIN employee_attendance a
                           ON a.employee_id = e.id
-                         AND a.attdate BETWEEN ? AND ?
+                         AND a.attdate BETWEEN CAST(? AS date) AND CAST(? AS date)
                    WHERE e.karyawan = true
                    $where
                    GROUP BY e.id, e.name, e.employeenumber
@@ -1145,6 +1189,8 @@ sub attendance_summary {
     $sth->execute(@args) || $form->dberror($query);
 
     while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+      $ref->{hadir} = $elapsed_days - $ref->{tidak_hadir};
+      $ref->{hadir} = 0 if $ref->{hadir} < 0;
       push @{ $form->{attendance_summary} }, $ref;
     }
     $sth->finish;

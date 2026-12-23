@@ -1,32 +1,33 @@
 <%include preamble.tex%>
+\usepackage{lmodern}
 \geometry{a4paper,top=1.0cm,bottom=1.0cm,left=1.0cm,right=1.0cm}
 
 \begin{document}
 
 \pagestyle{empty}
 
-\begin{verbatim}
-<%company align=center width=80%>
-<%address align=center width=80%>
+\fontsize{7.7pt}{8.8pt}\selectfont
 
-                              REKAP PAY SLIP
+\begin{verbatim}
+<%company align=center width=132%>
+<%address align=center width=132%>
+
+                                                           REKAP PAY SLIP
 <%if transdatefrom_display%>
-                         Periode <%transdatefrom_display%> s/d <%transdateto_display%>
+                                                 Periode <%transdatefrom_display%> s/d <%transdateto_display%>
 <%end transdatefrom_display%>
 <%if currency%>
-                            Semua nominal dalam <%currency%>
+                                                    Semua nominal dalam <%currency%>
 <%end currency%>
 
-Nama Karyawan       <%h_hadir align=center width=15%><%h_lembur align=center width=15%><%h_piket align=center width=15%><%h_absen align=center width=15%>
-<%h_gap align=left width=20%><%qty_currency align=center width=15%><%qty_currency align=center width=15%><%qty_currency align=center width=15%><%qty_currency align=center width=15%>
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
 <%foreach recap%>
-<%recap_employee align=left width=20%><%recap_hadir_qty align=right width=4%>/<%recap_hadir_amount align=right width=10%><%recap_lembur_qty align=right width=4%>/<%recap_lembur_amount align=right width=10%><%recap_piket_qty align=right width=4%>/<%recap_piket_amount align=right width=10%><%recap_absen_qty align=right width=4%>/<%recap_absen_amount align=right width=10%>
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------------------------------------
+<%recap_period%> | <%recap_employee%> | <%h_hadir%> <%recap_hadir_qty%> | <%recap_hadir_amount%> | <%h_lembur%> <%recap_lembur_qty%> | <%recap_lembur_amount%> | <%h_piket%> <%recap_piket_qty%> | <%recap_piket_amount%> | <%h_absen%> <%recap_absen_qty%> | <%recap_absen_amount%>
 <%end recap%>
-Total               <%total_hadir_qty align=right width=4%>/<%total_hadir_amount align=right width=10%><%total_lembur_qty align=right width=4%>/<%total_lembur_amount align=right width=10%><%total_piket_qty align=right width=4%>/<%total_piket_amount align=right width=10%><%total_absen_qty align=right width=4%>/<%total_absen_amount align=right width=10%>
+------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------------------------------------
+Total <%label_hadir%> <%total_hadir_qty%> | <%total_hadir_amount%> | <%label_lembur%> <%total_lembur_qty%> | <%total_lembur_amount%> | <%label_piket%> <%total_piket_qty%> | <%total_piket_amount%> | <%label_absen%> <%total_absen_qty%> | <%total_absen_amount%>
 \end{verbatim}
 
 \end{document}

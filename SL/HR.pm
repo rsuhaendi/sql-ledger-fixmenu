@@ -1686,11 +1686,6 @@ sub payroll_recap {
   # Mata uang bawaan dataset (baris pertama tabel curr), sama dengan yang
   # dipakai saat transaksi diposting.
   ($form->{currency}) = $dbh->selectrow_array(qq|SELECT curr FROM curr ORDER BY rn|);
-  $form->{qty_currency} = ($form->{currency}) ? "qty / $form->{currency}" : "qty";
-
-  # Template engine tidak mengisi variabel kosong pada kolom ber-width,
-  # jadi pakai satu spasi agar kolom nama pada baris header tetap 20 karakter.
-  $form->{h_gap} = " ";
 
   my $where = "1 = 1";
   my $id;
@@ -1801,16 +1796,31 @@ sub payroll_recap {
     # Template engine iterates parallel arrays: satu penanda per baris di
     # @recap, nilai tiap kolom di @recap_<kolom> dengan index yang sama.
     push @{ $form->{recap} }, 1;
-    for (qw(employee hadir_qty hadir_amount lembur_qty lembur_amount piket_qty piket_amount absen_qty absen_amount)) {
+    for (qw(employee hadir_qty hadir_amount lembur_qty lembur_amount piket_qty piket_amount absen_qty absen_amount transdate)) {
       push @{ $form->{"recap_$_"} }, $row{$_};
     }
   }
   $sth->finish;
 
-  $form->{h_hadir} = $label{hadir} || 'Hadir';
-  $form->{h_lembur} = $label{lembur} || 'Lembur';
-  $form->{h_piket} = $label{piket} || 'Piket';
-  $form->{h_absen} = ($total{absen_amount}) ? 'Absensi' : 'Absen';
+  my $h_hadir = $label{hadir} || 'Hadir';
+  my $h_lembur = $label{lembur} || 'Lembur';
+  my $h_piket = $label{piket} || 'Piket';
+  my $h_absen = 'Absen';
+
+  # Label menempel pada tiap baris karyawan (satu baris per karyawan). Di
+  # dalam <%foreach%> template engine hanya membaca array sejajar dengan
+  # @recap, jadi label disimpan per index; versi skalar dipakai baris Total.
+  $form->{label_hadir} = $h_hadir;
+  $form->{label_lembur} = $h_lembur;
+  $form->{label_piket} = $h_piket;
+  $form->{label_absen} = $h_absen;
+
+  for my $i (0 .. $#{ $form->{recap} }) {
+    $form->{h_hadir}[$i] = $h_hadir;
+    $form->{h_lembur}[$i] = $h_lembur;
+    $form->{h_piket}[$i] = $h_piket;
+    $form->{h_absen}[$i] = $h_absen;
+  }
 
   for (qw(hadir_qty lembur_qty piket_qty absen_qty)) {
     $form->{"total_$_"} = $form->format_amount($myconfig, $total{$_}, '', '0');

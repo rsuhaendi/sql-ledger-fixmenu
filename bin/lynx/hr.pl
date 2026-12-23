@@ -3517,6 +3517,18 @@ sub payroll_recap_print {
     $form->{"${_}_display"} = $locale->date(\%myconfig, $form->{$_}) if $form->{$_};
   }
 
+  # Periode absensi tiap baris (26 s/d 25), supaya tiap potongan kertas
+  # mencantumkan periodenya sendiri.
+  for my $i (0 .. $#{ $form->{recap_transdate} }) {
+    my $num = $form->datetonum(\%myconfig, $form->{recap_transdate}[$i]);
+    if ($num =~ /^\d{8}$/) {
+      my ($pfrom, $pto) = &attendance_period($num);
+      $form->{recap_period}[$i] = "Periode ".$locale->date(\%myconfig, $pfrom)." s/d ".$locale->date(\%myconfig, $pto);
+    } else {
+      $form->{recap_period}[$i] = "";
+    }
+  }
+
   $form->{templates} = "$templates/$myconfig{templates}";
   $form->{title} = $locale->text('Payroll Transactions');
   $form->{format} = ($form->{recap_format} eq 'pdf') ? "pdf" : "txt";

@@ -407,3 +407,56 @@ CREATE INDEX IF NOT EXISTS cashflow_period_period_idx ON cashflow_period (period
 -- pelanggan baru di Laporan Bulanan. Data lama akan kosong.
 -- ---------------------------------------------------------------------------
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS created_by text;
+
+-- ---------------------------------------------------------------------------
+-- Hari libur nasional (kalender Indonesia) untuk jadwal piket
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS holiday (
+    id serial PRIMARY KEY,
+    holidaydate date NOT NULL,
+    description text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS holiday_date_key ON holiday (holidaydate);
+GRANT ALL ON holiday TO "sql-ledger";
+GRANT ALL ON SEQUENCE holiday_id_seq TO "sql-ledger";
+
+INSERT INTO holiday (holidaydate, description)
+SELECT h.d::date, h.description
+  FROM (VALUES
+    ('2026-01-01', 'Tahun Baru 2026'),
+    ('2026-01-16', 'Isra Mikraj'),
+    ('2026-02-17', 'Tahun Baru Imlek'),
+    ('2026-03-19', 'Hari Suci Nyepi'),
+    ('2026-03-21', 'Idul Fitri'),
+    ('2026-03-22', 'Idul Fitri'),
+    ('2026-04-03', 'Wafat Yesus Kristus'),
+    ('2026-04-05', 'Paskah'),
+    ('2026-05-01', 'Hari Buruh'),
+    ('2026-05-14', 'Kenaikan Yesus Kristus'),
+    ('2026-05-27', 'Idul Adha'),
+    ('2026-05-31', 'Waisak'),
+    ('2026-06-01', 'Hari Lahir Pancasila'),
+    ('2026-06-16', '1 Muharam'),
+    ('2026-08-17', 'Kemerdekaan'),
+    ('2026-08-25', 'Maulid Nabi'),
+    ('2026-12-25', 'Natal'),
+    ('2027-01-01', 'Tahun Baru 2027'),
+    ('2027-01-05', 'Isra Mikraj'),
+    ('2027-02-06', 'Tahun Baru Imlek'),
+    ('2027-03-08', 'Hari Suci Nyepi'),
+    ('2027-03-10', 'Idul Fitri'),
+    ('2027-03-11', 'Idul Fitri'),
+    ('2027-03-26', 'Wafat Yesus Kristus'),
+    ('2027-03-28', 'Paskah'),
+    ('2027-05-01', 'Hari Buruh'),
+    ('2027-05-06', 'Kenaikan Yesus Kristus'),
+    ('2027-05-17', 'Idul Adha'),
+    ('2027-05-20', 'Waisak'),
+    ('2027-06-01', 'Hari Lahir Pancasila'),
+    ('2027-06-06', '1 Muharam'),
+    ('2027-08-15', 'Maulid Nabi'),
+    ('2027-08-17', 'Kemerdekaan'),
+    ('2027-12-25', 'Natal'),
+    ('2027-12-26', 'Isra Mikraj')
+  ) AS h(d, description)
+ WHERE NOT EXISTS (SELECT 1 FROM holiday x WHERE x.holidaydate = h.d::date);

@@ -1652,6 +1652,188 @@ sub save_absensi {
 }
 
 
+sub jadwal_piket {
+
+  $form->{title} = $locale->text('Jadwal Piket');
+  $form->{db} = 'absensi';
+
+  # default: periode selanjutnya (tanggal 26 s/d 25)
+  if (!$form->{transdatefrom} && !$form->{transdateto}) {
+    my $today = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
+    my (undef, $pto) = &attendance_period($today);
+    my $cy = substr($pto, 0, 4);
+    my $cm = substr($pto, 4, 2) + 0;
+    my ($ny, $nm) = ($cm == 12) ? ($cy + 1, 1) : ($cy, $cm + 1);
+    $form->{transdatefrom} = $locale->date(\%myconfig, sprintf("%04d%02d26", $cy, $cm));
+    $form->{transdateto}   = $locale->date(\%myconfig, sprintf("%04d%02d25", $ny, $nm));
+  }
+
+  $form->{slots} ||= 1;
+  $form->{nextsub} = "jadwal_piket_generate";
+  $form->helpref("jadwal_piket", $myconfig{countrycode});
+
+  $form->header;
+  &calendar;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script} autocomplete="off">
+|;
+
+  $form->hide_form(qw(db path login nextsub));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+  <tr>
+    <td>
+      <table>
+        <tr>
+          <th align=right nowrap>|.$locale->text('From').qq|</th>
+          <td><input name=transdatefrom size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdatefrom}).qq|">|.&js_calendar("main", "transdatefrom").qq|</td>
+          <th align=right nowrap>|.$locale->text('To').qq|</th>
+          <td><input name=transdateto size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdateto}).qq|">|.&js_calendar("main", "transdateto").qq|</td>
+        </tr>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Piket per Hari').qq|</th>
+          <td><input name=slots size=4 value="|.$form->quote($form->{slots}).qq|"></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+<input type=hidden name=action value="jadwal_piket_generate">
+<input class=submit type=submit name=jadwal_piket_generate value="|.$locale->text('Acak Jadwal').qq|">
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub jadwal_piket_generate {
+
+  HR->piket_schedule(\%myconfig, \%$form);
+
+  $form->{title} = $locale->text('Jadwal Piket');
+  $form->{db} = 'absensi';
+
+  $form->helpref("jadwal_piket", $myconfig{countrycode});
+
+  $form->header;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script}>
+|;
+
+  $form->hide_form(qw(db path login transdatefrom transdateto slots piket_rows));
+  for my $i (1 .. $form->{piket_rows}) {
+    $form->hide_form("piket_date_$i", "piket_employee_id_$i", "piket_name_$i");
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  <tr>
+    <td>|.$locale->text('Period').qq| : |.$form->quote($form->{transdatefrom}).qq| &ndash; |.$form->quote($form->{transdateto}).qq|</td>
+  </tr>
+  <tr>
+    <td>
+      <table width=100%>
+        <tr class=listheading>
+          <th>|.$locale->text('Date').qq|</th>
+          <th>|.$locale->text('Hari').qq|</th>
+          <th align=left>|.$locale->text('Karyawan').qq|</th>
+        </tr>
+|;
+
+  my $i = 0;
+  for my $ref (@{ $form->{piket_schedule} }) {
+    $i++;
+    my $j = $i % 2;
+    my $displaydate = $locale->date(\%myconfig, $ref->{date});
+    my $dayname = &att_dayname($ref->{date});
+    print qq|
+        <tr class=listrow$j>
+          <td nowrap>$displaydate</td>
+          <td>$dayname</td>
+          <td align=left>$ref->{name}</td>
+        </tr>
+|;
+  }
+
+  print qq|
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+<input type=hidden name=action value="jadwal_piket_save">
+<input class=submit type=submit name=jadwal_piket_save value="|.$locale->text('Simpan Jadwal').qq|">
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub jadwal_piket_save {
+
+  my $count = HR->save_piket_schedule(\%myconfig, \%$form);
+
+  $form->{message} = "$count ".$locale->text('baris jadwal piket disimpan');
+
+  &jadwal_piket;
+
+}
+
+
 sub delete_rekap {
 
   # Konfirmasi dulu, sama seperti hapus transaksi payslip

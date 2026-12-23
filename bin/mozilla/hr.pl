@@ -2099,7 +2099,7 @@ sub hari_libur {
   </tr>
   <tr>
     <th align=right nowrap>|.$locale->text('Update dari Internet').qq|</th>
-    <td><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"></td>
+    <td><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"> <input name=holiday_url size=45 value="|.$form->quote($form->{holiday_url}).qq|"></td>
     <td><input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></td>
   </tr>
 </table>

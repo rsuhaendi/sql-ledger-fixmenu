@@ -1284,6 +1284,10 @@ sub holidays {
   }
   $sth->finish;
 
+  # URL sumber update hari libur, ditampilkan di halaman supaya bisa diubah.
+  my %defaults = $form->get_defaults($dbh, \@{['holiday_url']});
+  $form->{holiday_url} = $defaults{holiday_url} || 'https://dayoffapi.vercel.app/api';
+
   $dbh->disconnect;
 }
 
@@ -1339,13 +1343,33 @@ sub update_holidays {
 
   my $dbh = $form->dbconnect($myconfig);
   my %defaults = $form->get_defaults($dbh, \@{['holiday_url']});
+
+  my $url = $form->{holiday_url} || $defaults{holiday_url} || 'https://dayoffapi.vercel.app/api';
+  $url =~ s/^\s+//;
+  $url =~ s/\s+$//;
+
+  # Simpan URL yang diubah dari halaman untuk update berikutnya.
+  if ($url ne ($defaults{holiday_url} || '')) {
+    my $sth = $dbh->prepare(qq|UPDATE defaults SET fldvalue = ? WHERE fldname = 'holiday_url'|);
+    $sth->execute($url) || $form->dberror;
+    if (!$sth->rows) {
+      $sth = $dbh->prepare(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('holiday_url', ?)|);
+      $sth->execute($url) || $form->dberror;
+    }
+  }
   $dbh->disconnect;
 
-  my $url = $defaults{holiday_url} || 'https://dayoffapi.vercel.app/api';
   $url .= ($url =~ /\?/) ? "&year=$year" : "?year=$year";
 
-  my $res = HTTP::Tiny->new(timeout => 15)->get($url);
-  my $data = eval { JSON::PP->new->decode($res->{content}) };
+  # Pemuatan IO::Socket::SSL/Net::SSLeay di dalam HTTP::Tiny melakukan probe
+  # yang memang dibungkus eval. Handler $SIG{__DIE__} global di hr.pl akan
+  # mengubah probe itu menjadi halaman error, jadi matikan sementara.
+  my ($res, $data);
+  {
+    local $SIG{__DIE__} = 'DEFAULT';
+    $res = HTTP::Tiny->new(timeout => 15)->get($url);
+    $data = eval { JSON::PP->new->decode($res->{content}) };
+  }
   if (!$res->{success}) {
     my $msg = (ref $data eq 'HASH' && $data->{message}) ? $data->{message} : $res->{status};
     $form->error("Tidak ada data hari libur $year di internet ($msg)");

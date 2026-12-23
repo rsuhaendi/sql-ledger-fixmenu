@@ -1187,6 +1187,61 @@ sub delete_holidays {
 }
 
 
+# Ambil hari libur dari API kalender di internet lalu simpan (upsert).
+sub update_holidays {
+  my ($self, $myconfig, $form) = @_;
+
+  use HTTP::Tiny;
+  use JSON::PP;
+
+  my $year = ($form->{holiday_year} =~ /^\d{4}$/) ? $form->{holiday_year} : (localtime)[5] + 1900;
+
+  my $dbh = $form->dbconnect($myconfig);
+  my %defaults = $form->get_defaults($dbh, \@{['holiday_url']});
+  $dbh->disconnect;
+
+  my $url = $defaults{holiday_url} || 'https://dayoffapi.vercel.app/api';
+  $url .= ($url =~ /\?/) ? "&year=$year" : "?year=$year";
+
+  my $res = HTTP::Tiny->new(timeout => 15)->get($url);
+  my $data = eval { JSON::PP->new->decode($res->{content}) };
+  if (!$res->{success}) {
+    my $msg = (ref $data eq 'HASH' && $data->{message}) ? $data->{message} : $res->{status};
+    $form->error("Tidak ada data hari libur $year di internet ($msg)");
+  }
+  $form->error("Format data hari libur tidak dikenal") unless ref $data eq 'ARRAY';
+
+  $dbh = $form->dbconnect($myconfig);
+  my $sth = $dbh->prepare(qq|INSERT INTO holiday (holidaydate, description)
+                              VALUES (?, ?)
+                              ON CONFLICT (holidaydate) DO UPDATE
+                              SET description = EXCLUDED.description|) || $form->dberror;
+
+  my $count = 0;
+  for my $h (@$data) {
+    my $date = $h->{tanggal} || $h->{holiday_date};
+    next unless defined $date;
+    next if (exists $h->{is_national_holiday} && !$h->{is_national_holiday});
+
+    my ($y, $m, $d) = $date =~ /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+    next unless ($y && $m && $d && $y == $year);
+
+    my $iso = sprintf("%04d-%02d-%02d", $y, $m, $d);
+    my $desc = $h->{keterangan} || $h->{holiday_name} || '';
+    $desc .= " (cuti bersama)" if $h->{is_cuti};
+
+    $sth->execute($iso, $desc) || $form->dberror;
+    $count++;
+  }
+  $sth->finish;
+  $dbh->disconnect;
+
+  $form->error("Tidak ada data hari libur $year di internet") unless $count;
+
+  return $count;
+}
+
+
 sub update_attendance_detail {
   my ($self, $myconfig, $form) = @_;
 

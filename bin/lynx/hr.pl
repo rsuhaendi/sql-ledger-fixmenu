@@ -1915,6 +1915,11 @@ sub hari_libur {
     <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
     <td><input name=holiday_description size=30></td>
   </tr>
+  <tr>
+    <th align=right nowrap>|.$locale->text('Update dari Internet').qq|</th>
+    <td><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"></td>
+    <td><input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></td>
+  </tr>
 </table>
 
 <input type=hidden name=holiday_rows value="$i">
@@ -1939,6 +1944,13 @@ sub hari_libur {
 
 
 sub hari_libur_add {
+
+  if ($form->{hari_libur_update}) {
+    my $count = HR->update_holidays(\%myconfig, \%$form);
+    $form->{message} = "$count ".$locale->text('hari libur diperbarui dari internet');
+    &hari_libur;
+    return;
+  }
 
   if ($form->{hari_libur_save}) {
     &hari_libur_save;

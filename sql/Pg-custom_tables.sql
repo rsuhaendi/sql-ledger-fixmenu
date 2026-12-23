@@ -414,3 +414,8 @@ SELECT h.d::date, h.description
     ('2027-12-26', 'Isra Mikraj')
   ) AS h(d, description)
  WHERE NOT EXISTS (SELECT 1 FROM holiday x WHERE x.holidaydate = h.d::date);
+
+-- URL sumber update hari libur otomatis (halaman HR > Absensi > Hari Libur)
+INSERT INTO defaults (fldname, fldvalue)
+SELECT 'holiday_url', 'https://dayoffapi.vercel.app/api'
+WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'holiday_url');

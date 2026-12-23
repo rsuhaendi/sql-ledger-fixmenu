@@ -1208,6 +1208,22 @@ sub piket_schedule_details {
 }
 
 
+# Hapus jadwal piket tersimpan (rinciannya ikut terhapus).
+sub delete_piket_schedule {
+  my ($self, $myconfig, $form) = @_;
+
+  my $id = $form->{id} * 1;
+  $form->error("Jadwal piket tidak dikenal") unless $id;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $sth = $dbh->prepare(qq|DELETE FROM piket_schedule WHERE id = ?|) || $form->dberror;
+  $sth->execute($id) || $form->dberror;
+
+  $dbh->disconnect;
+}
+
+
 # Daftar hari libur nasional untuk jadwal piket.
 sub holidays {
   my ($self, $myconfig, $form) = @_;

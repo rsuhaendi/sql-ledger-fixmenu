@@ -1762,7 +1762,7 @@ sub jadwal_piket {
     <td nowrap>$pfrom - $pto</td>
     <td align=right>$ref->{rows}</td>
     <td nowrap>$ref->{created_at}</td>
-    <td><a href="$form->{script}?action=jadwal_piket_print&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}" target=_blank>|.$locale->text('Print').qq|</a></td>
+    <td><a href="$form->{script}?action=jadwal_piket_print&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}" target=_blank>|.$locale->text('Print').qq|</a> &nbsp; <a href="$form->{script}?action=jadwal_piket_delete&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}">|.$locale->text("Delete").qq|</a></td>
   </tr>
 |;
     }
@@ -1952,6 +1952,37 @@ sub piket_tex {
   $str =~ s/([&%#\$_{}])/\\$1/g;
 
   $str;
+}
+
+
+sub jadwal_piket_delete {
+
+  $form->{title} = $locale->text('Confirm!');
+
+  $form->header;
+
+  print qq|
+<body>
+
+<form method=post action=$form->{script}>
+|;
+
+  $form->{action} = "yes";
+  $form->{confirm_piket} = 1;
+  $form->hide_form;
+
+  print qq|
+<h2 class=confirm>$form->{title}</h2>
+
+<h4>|.$locale->text('Are you sure you want to delete this schedule').qq|?</h4>
+
+<input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
+</form>
+
+</body>
+</html>
+|;
+
 }
 
 
@@ -2726,6 +2757,14 @@ sub yes {
   # Tombol Yes pada konfirmasi hapus transaksi payroll terpilih
   if ($form->{confirm_payroll}) {
     &delete_payroll_selected;
+    return;
+  }
+
+  # Tombol Yes pada konfirmasi hapus jadwal piket
+  if ($form->{confirm_piket}) {
+    HR->delete_piket_schedule(\%myconfig, \%$form);
+    $form->{message} = $locale->text("Jadwal piket sudah dihapus");
+    &jadwal_piket;
     return;
   }
 

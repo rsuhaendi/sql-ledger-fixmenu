@@ -1,7 +1,7 @@
-<%company align=center width=50%>
-<%address align=center width=50%>
---------------------------------------------------
-                     PAY SLIP
+<%company align=center width=37%>
+<%address align=center width=37%>
+-------------------------------------
+              PAY SLIP
 <%name%>
 <%address1%>
 <%if address2%>
@@ -14,17 +14,17 @@
 Date: <%datepaid%>     Pay Period: <%dateto%>
 Source: <%source%>
 <%text_amount%> <%decimal%>/100
-Wage                 Qty       Amount        Total
---------------------------------------------------
+Wage                 Qty        Total
+-------------------------------------
 <%foreach wage%>
-<%wage align=left width=20%><%qty align=right width=4%><%amount align=right width=13%><%pay align=right width=13%>
+<%wage align=left width=20%><%qty align=right width=4%><%pay align=right width=13%>
 <%end wage%>
-                              Gross: <%gross align=right width=13%>
-Deduction                                   Amount
---------------------------------------------------
+                 Gross: <%gross align=right width=13%>
+Deduction                      Amount
+-------------------------------------
 <%foreach deduction%>
-<%deduction align=left width=37%><%deduct align=right width=13%>
+<%deduction align=left width=24%><%deduct align=right width=13%>
 <%end deduction%>
-                           Withheld: <%withheld align=right width=13%>
---------------------------------------------------
-                                Net: <%net align=right width=13%>
+              Withheld: <%withheld align=right width=13%>
+-------------------------------------
+                   Net: <%net align=right width=13%>

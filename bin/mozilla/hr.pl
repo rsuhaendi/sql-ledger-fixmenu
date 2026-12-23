@@ -1694,7 +1694,8 @@ sub jadwal_piket {
   # karyawan yang dikecualikan dari giliran piket
   my $exclude_list = "";
   for my $ref (@{ $form->{piket_employee} }) {
-    my $checked = ($form->{"exclude_$ref->{id}"}) ? "checked" : "";
+    # Tia Nuraeni dikecualikan secara bawaan
+    my $checked = ($form->{"exclude_$ref->{id}"} || $ref->{name} eq "Tia Nuraeni") ? "checked" : "";
     $exclude_list .= qq|<input name="exclude_$ref->{id}" class=checkbox type=checkbox value=1 $checked>&nbsp;$ref->{name}<br>\n|;
   }
 
@@ -1932,7 +1933,8 @@ sub jadwal_piket_print {
   }
 
   for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }
-  $form->{dateprinted} = $form->current_date(\%myconfig);
+  my @now = localtime;
+  $form->{dateprinted} = $form->current_date(\%myconfig)." ".sprintf("%02d:%02d", $now[2], $now[1]);
 
   # Logo untuk PDF (LaTeX berjalan di folder users/, pakai path absolut).
   require Cwd;

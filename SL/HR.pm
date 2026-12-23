@@ -1068,27 +1068,32 @@ sub piket_schedule {
   while (my ($d, $desc) = $sth->fetchrow_array) { push @holiday, { date => $d, description => $desc } }
   $sth->finish;
 
+  # jumlah piket yang sudah didapat tiap karyawan dari jadwal tersimpan,
+  # supaya pembagian antar periode tetap adil
+  my %total;
+  $query = qq|SELECT employee_id, count(*)
+              FROM piket_schedule_detail
+              GROUP BY employee_id|;
+  $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+  while (my ($id, $cnt) = $sth->fetchrow_array) { $total{$id} = $cnt }
+  $sth->finish;
+
   $dbh->disconnect;
 
-  # acak bergiliran supaya semua kebagian sebelum diulang
-  my @queue;
+  # pilih yang paling sedikit dapat giliran (termasuk periode lampau),
+  # acak di antara yang jumlahnya sama, dan hindari dua kali berturut-turut
   my $last_id = 0;
   my $i = 0;
   for my $ref (@holiday) {
     for my $slot (1 .. $slots) {
-      if (!@queue) {
-        @queue = @employee;
-        for my $j (reverse 1 .. $#queue) {
-          my $k = int(rand($j + 1));
-          @queue[$j, $k] = @queue[$k, $j];
-        }
-        # jangan sampai orang yang sama dapat dua kali berturut-turut
-        if (@queue > 1 && $queue[0]{id} == $last_id) {
-          my $k = 1 + int(rand($#queue));
-          @queue[0, $k] = @queue[$k, 0];
-        }
-      }
-      my $e = shift @queue;
+      my $min;
+      for (@employee) { $min = $total{$_->{id}} if !defined $min || $total{$_->{id}} < $min }
+      my @cand = grep { $total{$_->{id}} == $min } @employee;
+      my @other = grep { $_->{id} != $last_id } @cand;
+      @cand = @other if @other;
+      my $e = $cand[int(rand(@cand))];
+      $total{$e->{id}}++;
       $last_id = $e->{id};
       $i++;
       $form->{"piket_date_$i"} = $ref->{date};

@@ -3666,10 +3666,10 @@ sub payroll_print_selected {
 
     my $orientation = 'Portrait';
     my ($pgw, $pgh) = (195, 287);   # mm, A4 portrait dengan margin kiri/kanan 7.5mm
-    my $fs  = (($slipw - 4) * 2.845) / ($maxlen * 0.62);
+    my $fs  = (($slipw - 4) * 2.845) / ($maxlen * 0.65);
     my $fsh = (($sliph - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;
-    $fs = 6.5 if $fs > 6.5;
+    $fs = 8 if $fs > 8;
     $fs = 2 if $fs < 2;
 
     # tinggi baris seragam: isi slip terbesar + padding; CSS dikompensasi

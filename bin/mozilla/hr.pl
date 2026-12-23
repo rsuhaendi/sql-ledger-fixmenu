@@ -3242,7 +3242,7 @@ sub payroll_transactions {
     @column_index = qw(checked employee transdate payslip invnumber reference paid);
   }
   
-  $column_data{checked} = qq|<th><input name=allbox_checked class=checkbox type=checkbox value=1 onClick="CheckAllPayroll(this)"></th>|;
+  $column_data{checked} = qq|<th align=center><input name=allbox_checked class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle" onClick="CheckAllPayroll(this)"></th>|;
   $column_data{employee} = "<th class=listheading>".$locale->text('Employee')."</th>";
   $column_data{transdate} = "<th class=listheading>".$locale->text('Date')."</th>";
   $column_data{invnumber} = "<th class=listheading>".$locale->text('AP')."</th>";
@@ -3353,7 +3353,7 @@ function CheckAllPayroll(cb) {
     $column_data{payslip} = "<td><a href=$form->{script}?action=edit&id=$ref->{id}&db=payroll&path=$form->{path}&login=$form->{login}&callback=$callback>$ref->{invnumber}&nbsp;</a></td>";
     $column_data{transdate} = "<td nowrap>$ref->{transdate}</td>";
     $column_data{employee} = "<td>$ref->{employee}</td>";
-    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1><input type=hidden name="id_$n" value="$ref->{id}"></td>|;
+    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle"><input type=hidden name="id_$n" value="$ref->{id}"></td>|;
 
 
     if ($form->{summary}) {
@@ -3518,6 +3518,8 @@ function CheckAllPayroll(cb) {
     delete $button{'Save Report'} unless $form->{savereport};
   }
   
+  print qq|<input type=hidden name=action value="payroll_print_selected">|;
+
   $form->print_button(\%button);
 
   $formatoption = qq|<option value="txt">TXT</option>|;
@@ -3528,8 +3530,8 @@ function CheckAllPayroll(cb) {
 
   print qq|<select name=payroll_format>$formatoption</select>
 <select name=payroll_media>$mediaoption</select>
-<button class=submit type=submit name=action value="payroll_preview_selected">|.$locale->text('Preview').qq|</button>
-<button class=submit type=submit name=action value="payroll_print_selected">|.$locale->text('Print').qq|</button>|;
+<input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
+<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
@@ -3591,7 +3593,7 @@ sub payroll_print_selected {
   $form->error($locale->text('Pilih dulu transaksi yang akan dicetak')) unless @ids;
 
   my $format = ($form->{payroll_format} eq 'pdf' && $latex) ? 'pdf' : 'txt';
-  my $media  = $form->{payroll_media} || 'screen';
+  my $media  = ($form->{payroll_preview_selected}) ? 'screen' : ($form->{payroll_media} || 'screen');
 
   $form->{formname} = 'payslip';
   $form->{skiplock} = 1;
@@ -3686,15 +3688,6 @@ sub payroll_print_selected {
   }
 
   unlink $combined;
-
-}
-
-
-sub payroll_preview_selected {
-
-  # Pratinjau di layar dengan format yang dipilih
-  $form->{payroll_media} = 'screen';
-  &payroll_print_selected;
 
 }
 

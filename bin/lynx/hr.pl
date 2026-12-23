@@ -1244,22 +1244,48 @@ sub save_employee {
 
 
 # Periode absensi karyawan: tanggal 26 s/d 25 bulan berikutnya.
+# Jika tanggal 25 jatuh hari Minggu, periode ditutup tanggal 24 dan
+# periode berikutnya dihitung 25 s/d 25, lalu kembali 26 s/d 25.
 sub attendance_period {
   my ($num) = @_;
 
-  my ($yy, $mm, $dd) = (substr($num, 0, 4), substr($num, 4, 2), substr($num, 6, 2));
+  my ($yy, $mm, $dd) = (substr($num, 0, 4) + 0, substr($num, 4, 2) + 0, substr($num, 6, 2) + 0);
 
-  if ($dd <= 25) {
-    $mm--;
-    if ($mm < 1) { $mm = 12; $yy-- }
+  # 25 jatuh hari Minggu? (0 = Minggu)
+  my $sunday = sub {
+    my ($y, $m, $d) = @_;
+    my @t = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4);
+    $y-- if $m < 3;
+    return ((($y + int($y / 4) - int($y / 100) + int($y / 400) + $t[$m - 1] + $d) % 7) == 0);
+  };
+
+  # bulan tutup periode normal
+  my ($cy, $cm) = ($yy, $mm);
+  if ($dd > 25) {
+    $cm++;
+    if ($cm > 12) { $cm = 1; $cy++ }
   }
 
-  my $from = sprintf("%04d%02d26", $yy, $mm);
-  my ($ey, $em) = ($yy, $mm + 1);
-  if ($em > 12) { $em = 1; $ey++ }
-  my $to = sprintf("%04d%02d25", $ey, $em);
+  # bulan awal periode = bulan sebelum bulan tutup
+  my ($py, $pm) = ($cy, $cm - 1);
+  if ($pm < 1) { $pm = 12; $py-- }
 
-  ($from, $to);
+  # periode lanjutan 25 s/d 25 (karena 25 bulan sebelumnya hari Minggu)
+  if ($sunday->($py, $pm, 25)) {
+    return (sprintf("%04d%02d25", $py, $pm), sprintf("%04d%02d25", $cy, $cm));
+  }
+
+  if ($sunday->($cy, $cm, 25)) {
+    if ($dd == 25) {
+      # tanggal 25 masuk periode berikutnya 25 s/d 25
+      my ($ny, $nm) = ($cy, $cm + 1);
+      if ($nm > 12) { $nm = 1; $ny++ }
+      return (sprintf("%04d%02d25", $cy, $cm), sprintf("%04d%02d25", $ny, $nm));
+    }
+    return (sprintf("%04d%02d26", $py, $pm), sprintf("%04d%02d24", $cy, $cm));
+  }
+
+  (sprintf("%04d%02d26", $py, $pm), sprintf("%04d%02d25", $cy, $cm));
 }
 
 

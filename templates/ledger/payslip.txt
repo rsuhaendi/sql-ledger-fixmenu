@@ -19,7 +19,7 @@ Pay Period: <%period%>
 ID: <%employeenumber%>
 <%end employeenumber%>
 <%if acsrole%>
-Jabatan: <%acsrole%>
+Role: <%acsrole%>
 <%end acsrole%>
 <%if address1%>
 <%address1%>
@@ -46,13 +46,13 @@ Deduction
 -------------------------------------
                    Net: <%net align=right width=13%>
 <%if account%>
-Bayar dari: <%account%>
+Paid From: <%account%>
 <%end account%>
 <%if memo%>
-Catatan: <%memo%>
+Notes: <%memo%>
 <%end memo%>
 
-Tanda tangan,
+Recipient Signature,
 
 
 ( <%name%> )

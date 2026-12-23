@@ -1185,7 +1185,7 @@ sub piket_schedules {
 
   my $query = qq|SELECT s.id, to_char(s.period_from, 'YYYYMMDD') AS period_from,
                         to_char(s.period_to, 'YYYYMMDD') AS period_to,
-                        s.slots, to_char(s.created_at, 'DD-MM-YYYY HH24:MI') AS created_at, s.created_by,
+                        s.slots, to_char(s.created_at, 'DD-MM-YYYY HH24:MI:SS') AS created_at, s.created_by,
                         (SELECT count(*) FROM piket_schedule_detail d WHERE d.schedule_id = s.id) AS rows
                  FROM piket_schedule s
                  ORDER BY s.id DESC|;
@@ -1215,7 +1215,7 @@ sub piket_schedule_details {
 
   my $query = qq|SELECT to_char(period_from, 'YYYYMMDD') AS period_from,
                         to_char(period_to, 'YYYYMMDD') AS period_to,
-                        slots, to_char(created_at, 'DD-MM-YYYY HH24:MI') AS created, created_by
+                        slots, to_char(created_at, 'DD-MM-YYYY HH24:MI:SS') AS created, created_by
                  FROM piket_schedule
                  WHERE id = ?|;
   my $sth = $dbh->prepare($query);

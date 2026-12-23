@@ -1622,6 +1622,15 @@ sub payroll_transactions {
 	      WHERE trans_id = ?|;
   my $wth = $dbh->prepare($query);
 
+  # Potongan absensi tidak disimpan di pay_trans, hanya baris AP-nya di
+  # acc_trans dengan memo 'Absensi' (lihat post_transaction). Tanda amount
+  # bisa debit (+) atau kredit (-) tergantung posting, jadi pakai nilai
+  # absolut lalu tampilkan minus seperti kolom potongan lainnya.
+  $query = qq|SELECT SUM(ABS(amount))
+              FROM acc_trans
+              WHERE trans_id = ? AND memo = 'Absensi'|;
+  my $ath = $dbh->prepare($query) || $form->dberror($query);
+
   my $ok;
   my $ref;
 
@@ -1637,6 +1646,14 @@ sub payroll_transactions {
       }
     }
     $wth->finish;
+
+    $ath->execute($ref->{id});
+    my ($absensi) = $ath->fetchrow_array;
+    if ($absensi) {
+      $ref->{absensi} = $form->round_amount($absensi * -1, $form->{precision});
+      $form->{absensi} = 1;
+    }
+    $ath->finish;
     
     if ($ref->{glid}) {
       $gth->execute($ref->{glid});
@@ -1667,6 +1684,10 @@ sub payroll_transactions {
     }
     $sth->finish;
   }
+
+  # Absensi bukan baris tabel deduction, jadi kolomnya ditambahkan manual
+  # bila ada transaksi yang memiliki potongan absensi.
+  push @{ $form->{all_deduction} }, { id => 'absensi', description => 'Absen' } if $form->{absensi};
 
   $dbh->disconnect;
 

@@ -1834,6 +1834,139 @@ sub jadwal_piket_save {
 }
 
 
+sub hari_libur {
+
+  $form->{title} = $locale->text('Hari Libur');
+  $form->{db} = 'absensi';
+
+  HR->holidays(\%myconfig, \%$form);
+
+  $form->helpref("hari_libur", $myconfig{countrycode});
+
+  $form->header;
+  &calendar;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script} autocomplete="off">
+|;
+
+  $form->hide_form(qw(db path login));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+  <tr>
+    <td>
+      <table width=100%>
+        <tr class=listheading>
+          <th width=1%>&nbsp;</th>
+          <th>|.$locale->text('Date').qq|</th>
+          <th align=left>|.$locale->text('Description').qq|</th>
+        </tr>
+|;
+
+  my $i = 0;
+  for my $ref (@{ $form->{all_holiday} }) {
+    $i++;
+    my $j = $i % 2;
+    my $displaydate = $locale->date(\%myconfig, $ref->{holidaydate});
+    print qq|
+        <tr class=listrow$j>
+          <td width=1% align=center nowrap><input name="holiday_delete_$i" class=checkbox type=checkbox value=1><input type=hidden name="holiday_id_$i" value="$ref->{id}"></td>
+          <td nowrap>$displaydate</td>
+          <td align=left>$ref->{description}&nbsp;</td>
+        </tr>
+|;
+  }
+
+  if (!$i) {
+    print qq|
+        <tr class=listrow0>
+          <td colspan=3>|.$locale->text('Belum ada data hari libur').qq|</td>
+        </tr>
+|;
+  }
+
+  print qq|
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+<table>
+  <tr>
+    <th align=right nowrap>|.$locale->text('Tambah Hari Libur').qq|</th>
+    <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
+    <td><input name=holiday_description size=30></td>
+  </tr>
+</table>
+
+<input type=hidden name=holiday_rows value="$i">
+<input type=hidden name=action value="hari_libur_add">
+<input class=submit type=submit name=hari_libur_add value="|.$locale->text('Tambah').qq|">
+<input class=submit type=submit name=hari_libur_save value="|.$locale->text('Hapus Terpilih').qq|">
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub hari_libur_add {
+
+  if ($form->{hari_libur_save}) {
+    &hari_libur_save;
+    return;
+  }
+
+  HR->add_holiday(\%myconfig, \%$form);
+
+  $form->{message} = $locale->text('Hari libur sudah disimpan');
+
+  &hari_libur;
+
+}
+
+
+sub hari_libur_save {
+
+  my $deleted = HR->delete_holidays(\%myconfig, \%$form);
+
+  $form->{message} = ($deleted)
+    ? $locale->text('Hari libur terpilih sudah dihapus')
+    : $locale->text('Tidak ada data yang dihapus');
+
+  &hari_libur;
+
+}
+
+
 sub delete_rekap {
 
   # Konfirmasi dulu, sama seperti hapus transaksi payslip

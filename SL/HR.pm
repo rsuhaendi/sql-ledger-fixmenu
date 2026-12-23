@@ -1126,6 +1126,67 @@ sub save_piket_schedule {
 }
 
 
+# Daftar hari libur nasional untuk jadwal piket.
+sub holidays {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $query = qq|SELECT id, to_char(holidaydate, 'YYYYMMDD') AS holidaydate, description
+                 FROM holiday
+                 ORDER BY holidaydate|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{all_holiday} }, $ref;
+  }
+  $sth->finish;
+
+  $dbh->disconnect;
+}
+
+
+sub add_holiday {
+  my ($self, $myconfig, $form) = @_;
+
+  my $date = $form->datetonum($myconfig, $form->{holidaydate});
+  $form->error("Tanggal hari libur belum diisi") unless $date =~ /^\d{8}$/;
+
+  my $iso = substr($date, 0, 4)."-".substr($date, 4, 2)."-".substr($date, 6, 2);
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $query = qq|INSERT INTO holiday (holidaydate, description)
+                 VALUES (?, ?)
+                 ON CONFLICT (holidaydate) DO UPDATE
+                 SET description = EXCLUDED.description|;
+  my $sth = $dbh->prepare($query) || $form->dberror($query);
+  $sth->execute($iso, $form->{holiday_description}) || $form->dberror($query);
+
+  $dbh->disconnect;
+}
+
+
+sub delete_holidays {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $sth = $dbh->prepare(qq|DELETE FROM holiday WHERE id = ?|) || $form->dberror;
+  my $deleted = 0;
+  for my $i (1 .. $form->{holiday_rows}) {
+    next unless $form->{"holiday_delete_$i"};
+    $sth->execute($form->{"holiday_id_$i"}) || $form->dberror;
+    $deleted++;
+  }
+
+  $dbh->disconnect;
+
+  return $deleted;
+}
+
+
 sub update_attendance_detail {
   my ($self, $myconfig, $form) = @_;
 

@@ -28,4 +28,3 @@ Deduction                                   Amount
                            Withheld: <%withheld align=right width=13%>
 --------------------------------------------------
                                 Net: <%net align=right width=13%>
-<%company align=center width=50%>

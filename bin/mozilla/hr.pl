@@ -3525,17 +3525,7 @@ function CheckAllPayroll(cb) {
 
   $form->print_button(\%button);
 
-  $formatoption = qq|<option value="txt">TXT</option>|;
-  $formatoption .= qq|<option value="pdf">PDF</option>| if $latex;
-  $formatoption .= qq|<option value="txtpdf">TXT (PDF)</option>|;
-
-  $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
-  for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
-
-  print qq|<select name=payroll_format>$formatoption</select>
-<select name=payroll_media>$mediaoption</select>
-<input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
-<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
+  print qq|<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
@@ -3597,7 +3587,8 @@ sub payroll_print_selected {
   $form->error($locale->text('Pilih dulu transaksi yang akan dicetak')) unless @ids;
 
   # txtpdf: susun hasil TXT jadi PDF, 8 payslip per halaman A4
-  my $nup       = ($form->{payroll_format} eq 'txtpdf') ? 1 : 0;
+  # tanpa pilihan format, bawaan TXT (PDF)
+  my $nup       = (($form->{payroll_format} || "txtpdf") eq "txtpdf") ? 1 : 0;
   my $format    = ($form->{payroll_format} eq 'pdf' && $latex) ? 'pdf' : 'txt';
   my $outformat = ($format eq 'pdf' || $nup) ? 'pdf' : 'txt';
   my $media     = ($form->{payroll_preview_selected}) ? 'screen' : ($form->{payroll_media} || 'screen');

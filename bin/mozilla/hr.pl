@@ -3476,7 +3476,7 @@ sub payroll_transactions {
   if ($form->{year} && $form->{month}) {
     for (qw(transdatefrom transdateto)) { delete $form->{$_} }
   }
-  $form->hide_form(qw(employee paymentmethod transdatefrom transdateto month year interval summary l_subtotal));
+  $form->hide_form(qw(employee department paymentmethod transdatefrom transdateto month year interval summary l_subtotal));
 
   $form->hide_form(qw(callback path login report reportcode reportlogin db sort direction));
 
@@ -3494,6 +3494,9 @@ sub payroll_transactions {
   
   $form->print_button(\%button);
 
+  $pdfoption = ($latex) ? qq|<option value="pdf">PDF</option>| : "";
+  print qq|<select name=recap_format><option value="screen">|.$locale->text('Screen').qq| (TXT)</option>$pdfoption</select> <button class=submit type=submit name=action value="payroll_recap_print">|.$locale->text('Print').qq| |.$locale->text('Summary').qq|</button>|;
+
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
     &menubar;
@@ -3507,6 +3510,27 @@ sub payroll_transactions {
 </html>
 |;
   
+}
+
+
+sub payroll_recap_print {
+
+  HR->payroll_recap(\%myconfig, \%$form);
+
+  for (qw(transdatefrom transdateto)) {
+    $form->{"${_}_display"} = $locale->date(\%myconfig, $form->{$_}) if $form->{$_};
+  }
+
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{title} = $locale->text('Payroll Transactions');
+  $form->{format} = ($form->{recap_format} eq 'pdf') ? "pdf" : "txt";
+  $form->{media} = "screen";
+  $form->{IN} = "payslip_recap.txt";
+  $form->{IN} =~ s/txt$/tex/ if $form->{format} eq "pdf";
+  $form->{pre} = "<body bgcolor=#ffffff>\n<pre>" if $form->{format} eq "txt";
+
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+
 }
 
 

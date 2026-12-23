@@ -1673,6 +1673,158 @@ sub payroll_transactions {
 }
 
 
+# Rekap payslip: satu baris per transaksi payroll dengan qty dan nominal
+# Hadir/Lembur/Piket dari baris upah, serta Absen dari potongan absensi.
+sub payroll_recap {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my %defaults = $form->get_defaults($dbh, \@{['company', 'address', 'precision']});
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+
+  # Mata uang bawaan dataset (baris pertama tabel curr), sama dengan yang
+  # dipakai saat transaksi diposting.
+  ($form->{currency}) = $dbh->selectrow_array(qq|SELECT curr FROM curr ORDER BY rn|);
+  $form->{qty_currency} = ($form->{currency}) ? "qty / $form->{currency}" : "qty";
+
+  # Template engine tidak mengisi variabel kosong pada kolom ber-width,
+  # jadi pakai satu spasi agar kolom nama pada baris header tetap 20 karakter.
+  $form->{h_gap} = " ";
+
+  my $where = "1 = 1";
+  my $id;
+
+  if ($form->{employee}) {
+    (undef, $id) = split /--/, $form->{employee};
+    $where .= qq| AND v.id = $id|;
+  }
+  if ($form->{department}) {
+    (undef, $id) = split /--/, $form->{department};
+    $where .= qq| AND a.department_id = $id|;
+  }
+  if ($form->{paymentmethod}) {
+    (undef, $id) = split /--/, $form->{paymentmethod};
+    $where .= qq| AND a.paymentmethod_id = $id|;
+  }
+
+  unless ($form->{transdatefrom} || $form->{transdateto}) {
+    ($form->{transdatefrom}, $form->{transdateto}) = $form->from_to($form->{year}, $form->{month}, $form->{interval}) if $form->{year} && $form->{month};
+  }
+
+  $where .= " AND a.transdate >= '$form->{transdatefrom}'" if $form->{transdatefrom};
+  $where .= " AND a.transdate <= '$form->{transdateto}'" if $form->{transdateto};
+
+  my $query = qq|SELECT a.id, a.transdate, a.invnumber, v.name AS employee
+                 FROM ap a
+                 JOIN vendor v ON (v.id = a.vendor_id)
+                 WHERE $where
+                   AND EXISTS (SELECT 1 FROM pay_trans pt WHERE pt.trans_id = a.id)
+                 ORDER BY v.name, a.transdate, a.id|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+
+  $query = qq|SELECT pt.qty, pt.amount,
+                     w.description AS wage, d.description AS deduction
+              FROM pay_trans pt
+              LEFT JOIN wage w ON (w.id = pt.id)
+              LEFT JOIN deduction d ON (d.id = pt.id)
+              WHERE pt.trans_id = ?|;
+  my $pth = $dbh->prepare($query) || $form->dberror($query);
+
+  # Potongan absensi tidak disimpan di pay_trans, hanya baris AP-nya di
+  # acc_trans dengan memo 'Absensi'. Tanda amount bisa debit (+) atau
+  # kredit (-) tergantung posting, jadi pakai nilai absolut.
+  $query = qq|SELECT SUM(ABS(amount))
+              FROM acc_trans
+              WHERE trans_id = ? AND memo = 'Absensi'|;
+  my $ath = $dbh->prepare($query) || $form->dberror($query);
+
+  my %total;
+  my %label;
+  my $ref;
+
+  while ($ref = $sth->fetchrow_hashref(NAME_lc)) {
+    my %row = (employee => $ref->{employee},
+               transdate => $ref->{transdate},
+               invnumber => $ref->{invnumber});
+    my $rate = 0;
+
+    $pth->execute($ref->{id});
+    while (my $dref = $pth->fetchrow_hashref(NAME_lc)) {
+      my $description = $dref->{wage} || $dref->{deduction} || '';
+      my $qty = $dref->{qty} || 0;
+      my $amount = $dref->{amount} || 0;
+      my $nominal = $form->round_amount($qty * $amount, $form->{precision});
+
+      if ($description =~ /gaj(i|ih)\s*pokok/i) {
+        $row{hadir_qty} += $qty;
+        $row{hadir_amount} += $nominal;
+        $rate = $amount if $amount;
+        # Label kolom mengikuti nama wage, tanpa akhiran tarif (" - 100").
+        my $name = $dref->{wage} || $description;
+        $name =~ s/\s*-\s*[\d.,]+$//;
+        $label{hadir} ||= $name;
+      } elsif ($description =~ /lembur/i) {
+        $row{lembur_qty} += $qty;
+        $row{lembur_amount} += $nominal;
+        $label{lembur} ||= $dref->{wage} || $description;
+      } elsif ($description =~ /piket/i) {
+        $row{piket_qty} += $qty;
+        $row{piket_amount} += $nominal;
+        $label{piket} ||= $dref->{wage} || $description;
+      }
+    }
+    $pth->finish;
+
+    $ath->execute($ref->{id});
+    ($row{absen_amount}) = $ath->fetchrow_array;
+    $ath->finish;
+    $row{absen_amount} ||= 0;
+    $rate ||= ($row{hadir_qty}) ? $row{hadir_amount} / $row{hadir_qty} : 0;
+    $row{absen_qty} = $form->round_amount($row{absen_amount} / $rate, 0) if $rate;
+
+    for (qw(hadir_qty lembur_qty piket_qty absen_qty hadir_amount lembur_amount piket_amount absen_amount)) {
+      $row{$_} ||= 0;
+      $total{$_} += $row{$_};
+    }
+
+    for (qw(hadir_qty lembur_qty piket_qty absen_qty)) {
+      $row{$_} = $form->format_amount($myconfig, $row{$_}, '', '0');
+    }
+    for (qw(hadir_amount lembur_amount piket_amount)) {
+      $row{$_} = $form->format_amount($myconfig, $row{$_}, 0, '0');
+    }
+    # Potongan absensi ditampilkan minus (mengurangi gaji), qty tetap positif.
+    $row{absen_amount} = $form->format_amount($myconfig, $row{absen_amount} * -1, 0, '0');
+
+    # Template engine iterates parallel arrays: satu penanda per baris di
+    # @recap, nilai tiap kolom di @recap_<kolom> dengan index yang sama.
+    push @{ $form->{recap} }, 1;
+    for (qw(employee hadir_qty hadir_amount lembur_qty lembur_amount piket_qty piket_amount absen_qty absen_amount)) {
+      push @{ $form->{"recap_$_"} }, $row{$_};
+    }
+  }
+  $sth->finish;
+
+  $form->{h_hadir} = $label{hadir} || 'Hadir';
+  $form->{h_lembur} = $label{lembur} || 'Lembur';
+  $form->{h_piket} = $label{piket} || 'Piket';
+  $form->{h_absen} = ($total{absen_amount}) ? 'Absensi' : 'Absen';
+
+  for (qw(hadir_qty lembur_qty piket_qty absen_qty)) {
+    $form->{"total_$_"} = $form->format_amount($myconfig, $total{$_}, '', '0');
+  }
+  for (qw(hadir_amount lembur_amount piket_amount)) {
+    $form->{"total_$_"} = $form->format_amount($myconfig, $total{$_}, 0, '0');
+  }
+  $form->{total_absen_amount} = $form->format_amount($myconfig, $total{absen_amount} * -1, 0, '0');
+
+  $dbh->disconnect;
+
+}
+
+
 sub payslip_details {
   my ($self, $myconfig, $form) = @_;
 

@@ -1,0 +1,21 @@
+<%company align=center width=80%>
+<%address align=center width=80%>
+
+                              REKAP PAY SLIP
+<%if transdatefrom_display%>
+                         Periode <%transdatefrom_display%> s/d <%transdateto_display%>
+<%end transdatefrom_display%>
+<%if currency%>
+                            Semua nominal dalam <%currency%>
+<%end currency%>
+
+Nama Karyawan       <%h_hadir align=center width=15%><%h_lembur align=center width=15%><%h_piket align=center width=15%><%h_absen align=center width=15%>
+<%h_gap align=left width=20%><%qty_currency align=center width=15%><%qty_currency align=center width=15%><%qty_currency align=center width=15%><%qty_currency align=center width=15%>
+--------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
+<%foreach recap%>
+<%recap_employee align=left width=20%><%recap_hadir_qty align=right width=4%>/<%recap_hadir_amount align=right width=10%><%recap_lembur_qty align=right width=4%>/<%recap_lembur_amount align=right width=10%><%recap_piket_qty align=right width=4%>/<%recap_piket_amount align=right width=10%><%recap_absen_qty align=right width=4%>/<%recap_absen_amount align=right width=10%>
+--------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
+<%end recap%>
+Total               <%total_hadir_qty align=right width=4%>/<%total_hadir_amount align=right width=10%><%total_lembur_qty align=right width=4%>/<%total_lembur_amount align=right width=10%><%total_piket_qty align=right width=4%>/<%total_piket_amount align=right width=10%><%total_absen_qty align=right width=4%>/<%total_absen_amount align=right width=10%>

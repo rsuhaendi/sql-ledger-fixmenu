@@ -11,7 +11,7 @@
 <%if country%>
 <%country%>
 <%end country%>
-Date: <%datepaid%>
+Date: <%datepaid align=right width=31%>
 Pay Period: <%datefrom%> s/d <%dateto%>
 Source: <%source%>
 <%text_amount%> <%decimal%>/100

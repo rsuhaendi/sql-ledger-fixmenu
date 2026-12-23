@@ -2698,6 +2698,16 @@ sub update_payroll {
 	$form->{"amount_$i"} = $ref->{amount};
 	$form->{"qty_$i"} = 1;
       }
+
+      # Pengali default dari absensi:
+      # Gajih Pokok = hadir, Lembur = lembur, Piket = piket.
+      if ($ref->{description} =~ /gaj(i|ih)\s*pokok/i) {
+	$form->{"qty_$i"} = $form->{att_hadir} if defined $form->{att_hadir};
+      } elsif ($ref->{description} =~ /lembur/i) {
+	$form->{"qty_$i"} = $form->{att_lembur} if defined $form->{att_lembur};
+      } elsif ($ref->{description} =~ /piket/i) {
+	$form->{"qty_$i"} = $form->{att_piket} if defined $form->{att_piket};
+      }
     }
 
     $amount = $form->round_amount($form->{"qty_$i"} * $form->{"amount_$i"}, $form->{precision});

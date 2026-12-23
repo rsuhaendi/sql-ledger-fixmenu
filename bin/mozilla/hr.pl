@@ -1657,6 +1657,8 @@ sub jadwal_piket {
   $form->{title} = $locale->text('Jadwal Piket');
   $form->{db} = 'absensi';
 
+  HR->piket_schedules(\%myconfig, \%$form);
+
   # default: periode selanjutnya (tanggal 26 s/d 25)
   if (!$form->{transdatefrom} && !$form->{transdateto}) {
     my $today = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
@@ -1729,6 +1731,42 @@ sub jadwal_piket {
 
   print qq|
 </form>
+|;
+
+  if (@{ $form->{all_piket_schedule} }) {
+    print qq|
+<br>
+<table width=100%>
+  <tr><th class=listheading colspan=5>|.$locale->text('Jadwal Tersimpan').qq|</th></tr>
+  <tr class=listheading>
+    <th width=5%>No</th>
+    <th>|.$locale->text('Period').qq|</th>
+    <th>|.$locale->text('Jumlah').qq|</th>
+    <th>|.$locale->text('Dibuat').qq|</th>
+    <th>&nbsp;</th>
+  </tr>
+|;
+
+    my $k = 0;
+    for my $ref (@{ $form->{all_piket_schedule} }) {
+      $k++;
+      my $m = $k % 2;
+      my $pfrom = $locale->date(\%myconfig, $ref->{period_from});
+      my $pto = $locale->date(\%myconfig, $ref->{period_to});
+      print qq|
+  <tr class=listrow$m>
+    <td>$ref->{id}</td>
+    <td nowrap>$pfrom - $pto</td>
+    <td align=right>$ref->{rows}</td>
+    <td nowrap>$ref->{created_at}</td>
+    <td><a href="$form->{script}?action=jadwal_piket_print&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}" target=_blank>|.$locale->text('Print').qq|</a></td>
+  </tr>
+|;
+    }
+    print qq|</table>|;
+  }
+
+  print qq|
 
 </body>
 </html>
@@ -1756,7 +1794,7 @@ sub jadwal_piket_generate {
 
   $form->hide_form(qw(db path login transdatefrom transdateto slots piket_rows));
   for my $i (1 .. $form->{piket_rows}) {
-    $form->hide_form("piket_date_$i", "piket_employee_id_$i", "piket_name_$i");
+    $form->hide_form("piket_date_$i", "piket_employee_id_$i", "piket_name_$i", "piket_description_$i");
   }
 
   print qq|
@@ -1774,6 +1812,7 @@ sub jadwal_piket_generate {
         <tr class=listheading>
           <th>|.$locale->text('Date').qq|</th>
           <th>|.$locale->text('Hari').qq|</th>
+          <th>|.$locale->text('Keterangan').qq|</th>
           <th align=left>|.$locale->text('Karyawan').qq|</th>
         </tr>
 |;
@@ -1788,6 +1827,7 @@ sub jadwal_piket_generate {
         <tr class=listrow$j>
           <td nowrap>$displaydate</td>
           <td>$dayname</td>
+          <td>$ref->{description}&nbsp;</td>
           <td align=left>$ref->{name}</td>
         </tr>
 |;
@@ -1806,6 +1846,7 @@ sub jadwal_piket_generate {
 
 <input type=hidden name=action value="jadwal_piket_save">
 <input class=submit type=submit name=jadwal_piket_save value="|.$locale->text('Simpan Jadwal').qq|">
+<input class=submit type=submit name=jadwal_piket_print value="|.$locale->text('Print').qq|">
 |;
 
   if ($form->{menubar}) {
@@ -1825,11 +1866,91 @@ sub jadwal_piket_generate {
 
 sub jadwal_piket_save {
 
-  my $count = HR->save_piket_schedule(\%myconfig, \%$form);
+  if ($form->{jadwal_piket_print}) {
+    &jadwal_piket_print;
+    return;
+  }
+
+  my ($id, $count) = HR->save_piket_schedule(\%myconfig, \%$form);
 
   $form->{message} = "$count ".$locale->text('baris jadwal piket disimpan');
 
   &jadwal_piket;
+
+}
+
+
+sub jadwal_piket_print {
+
+  # dari jadwal tersimpan?
+  if (($form->{id} || '') =~ /^\d+$/) {
+    HR->piket_schedule_details(\%myconfig, \%$form);
+  } else {
+    for my $i (1 .. $form->{piket_rows}) {
+      my $d = $form->{"piket_date_$i"};
+      next unless $d =~ /^\d{8}$/;
+      push @{ $form->{piket_schedule} }, { date => $d, name => $form->{"piket_name_$i"}, description => $form->{"piket_description_$i"} };
+    }
+  }
+
+  my @period;
+  for (qw(transdatefrom transdateto)) {
+    my $num = $form->datetonum(\%myconfig, $form->{$_});
+    push @period, ($num =~ /^\d{8}$/) ? $locale->date(\%myconfig, $num) : $form->{$_};
+  }
+
+  $form->{title} = $locale->text('Jadwal Piket');
+  $form->header;
+
+  print qq|
+<body>
+
+<div class=noprint>
+<input class=submit type=submit value="|.$locale->text('Print').qq|" onClick="window.print()">
+</div>
+
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{title}</th>
+  </tr>
+  <tr>
+    <td align=center>|.$locale->text('Period').qq| : $period[0] &ndash; $period[1]</td>
+  </tr>
+</table>
+
+<table width=100%>
+  <tr class=listheading>
+    <th width=5%>No</th>
+    <th width=20%>|.$locale->text('Date').qq|</th>
+    <th width=20%>|.$locale->text('Hari').qq|</th>
+    <th>|.$locale->text('Keterangan').qq|</th>
+    <th align=left>|.$locale->text('Karyawan').qq|</th>
+  </tr>
+|;
+
+  my $i = 0;
+  for my $ref (@{ $form->{piket_schedule} }) {
+    $i++;
+    my $j = $i % 2;
+    my $displaydate = $locale->date(\%myconfig, $ref->{date});
+    my $dayname = &att_dayname($ref->{date});
+    print qq|
+  <tr class=listrow$j>
+    <td>$i</td>
+    <td>$displaydate</td>
+    <td>$dayname</td>
+    <td>$ref->{description}&nbsp;</td>
+    <td align=left>$ref->{name}&nbsp;</td>
+  </tr>
+|;
+  }
+
+  print qq|
+</table>
+
+</body>
+</html>
+|;
 
 }
 

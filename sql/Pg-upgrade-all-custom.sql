@@ -465,3 +465,30 @@ SELECT h.d::date, h.description
 INSERT INTO defaults (fldname, fldvalue)
 SELECT 'holiday_url', 'https://dayoffapi.vercel.app/api'
 WHERE NOT EXISTS (SELECT 1 FROM defaults WHERE fldname = 'holiday_url');
+
+-- ---------------------------------------------------------------------------
+-- Jadwal piket tersimpan sendiri (tidak mengubah absensi karyawan)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS piket_schedule (
+    id serial PRIMARY KEY,
+    period_from date NOT NULL,
+    period_to date NOT NULL,
+    slots integer NOT NULL DEFAULT 1,
+    created_at timestamp NOT NULL DEFAULT now(),
+    created_by text
+);
+
+CREATE TABLE IF NOT EXISTS piket_schedule_detail (
+    id serial PRIMARY KEY,
+    schedule_id integer NOT NULL REFERENCES piket_schedule(id) ON DELETE CASCADE,
+    piket_date date NOT NULL,
+    employee_id integer NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS piket_schedule_detail_schedule_idx
+    ON piket_schedule_detail (schedule_id);
+
+GRANT ALL ON piket_schedule TO "sql-ledger";
+GRANT ALL ON SEQUENCE piket_schedule_id_seq TO "sql-ledger";
+GRANT ALL ON piket_schedule_detail TO "sql-ledger";
+GRANT ALL ON SEQUENCE piket_schedule_detail_id_seq TO "sql-ledger";

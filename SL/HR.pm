@@ -1053,18 +1053,16 @@ sub piket_schedule {
   $form->error("Tidak ada karyawan aktif") unless @employee;
 
   # hari libur: Minggu + daftar hari libur nasional dalam periode
-  $query = qq|SELECT to_char(d, 'YYYYMMDD')
+  $query = qq|SELECT to_char(d, 'YYYYMMDD'), COALESCE(h.description, '')
               FROM generate_series(CAST(? AS date), CAST(? AS date), interval '1 day') d
+              LEFT JOIN holiday h ON (h.holidaydate = d::date)
               WHERE extract(dow FROM d) = 0
-              UNION
-              SELECT to_char(holidaydate, 'YYYYMMDD')
-              FROM holiday
-              WHERE holidaydate BETWEEN CAST(? AS date) AND CAST(? AS date)
-              ORDER BY 1|;
+                 OR h.holidaydate IS NOT NULL
+              ORDER BY d|;
   $sth = $dbh->prepare($query);
-  $sth->execute($isofrom, $isoto, $isofrom, $isoto) || $form->dberror($query);
+  $sth->execute($isofrom, $isoto) || $form->dberror($query);
   my @holiday;
-  while (my ($d) = $sth->fetchrow_array) { push @holiday, $d }
+  while (my ($d, $desc) = $sth->fetchrow_array) { push @holiday, { date => $d, description => $desc } }
   $sth->finish;
 
   $dbh->disconnect;
@@ -1072,7 +1070,7 @@ sub piket_schedule {
   # acak bergiliran supaya semua kebagian sebelum diulang
   my @queue;
   my $i = 0;
-  for my $date (@holiday) {
+  for my $ref (@holiday) {
     for my $slot (1 .. $slots) {
       if (!@queue) {
         @queue = @employee;
@@ -1083,46 +1081,122 @@ sub piket_schedule {
       }
       my $e = shift @queue;
       $i++;
-      $form->{"piket_date_$i"} = $date;
+      $form->{"piket_date_$i"} = $ref->{date};
+      $form->{"piket_description_$i"} = $ref->{description};
       $form->{"piket_employee_id_$i"} = $e->{id};
       $form->{"piket_name_$i"} = $e->{name};
-      push @{ $form->{piket_schedule} }, { date => $date, employee_id => $e->{id}, name => $e->{name} };
+      push @{ $form->{piket_schedule} }, { date => $ref->{date}, description => $ref->{description}, employee_id => $e->{id}, name => $e->{name} };
     }
   }
   $form->{piket_rows} = $i;
 }
 
 
-# Simpan jadwal piket sebagai baris absensi (piket = true).
+# Simpan jadwal piket sebagai dokumen tersendiri (bukan mengubah absensi).
 sub save_piket_schedule {
   my ($self, $myconfig, $form) = @_;
 
+  my $from = $form->datetonum($myconfig, $form->{transdatefrom});
+  my $to   = $form->datetonum($myconfig, $form->{transdateto});
+  $form->error("Tanggal periode belum diisi") unless ($from =~ /^\d{8}$/ && $to =~ /^\d{8}$/);
+  $form->error("Jadwal piket belum dibuat") unless (($form->{piket_rows} || '') =~ /^\d+$/ && $form->{piket_rows} > 0);
+
+  my $isofrom = substr($from, 0, 4)."-".substr($from, 4, 2)."-".substr($from, 6, 2);
+  my $isoto   = substr($to, 0, 4)."-".substr($to, 4, 2)."-".substr($to, 6, 2);
+
   my $dbh = $form->dbconnect_noauto($myconfig);
 
-  my $upsert = $dbh->prepare(qq|INSERT INTO employee_attendance
-                                (employee_id, attdate, hadir, absen, piket, lembur, entered_by)
-                                VALUES (?, ?, false, false, true, false, ?)
-                                ON CONFLICT (employee_id, attdate) DO UPDATE
-                                SET piket = true,
-                                    hadir = false,
-                                    updated_at = now()|)
-    || $form->dberror;
+  my $sth = $dbh->prepare(qq|INSERT INTO piket_schedule (period_from, period_to, slots, created_by)
+                             VALUES (?, ?, ?, ?) RETURNING id|) || $form->dberror;
+  $sth->execute($isofrom, $isoto, ($form->{slots} || 1), $form->{login}) || $form->dberror;
+  my ($schedule_id) = $sth->fetchrow_array;
+  $sth->finish;
+
+  my $dsth = $dbh->prepare(qq|INSERT INTO piket_schedule_detail (schedule_id, piket_date, employee_id)
+                              VALUES (?, ?, ?)|) || $form->dberror;
 
   my $count = 0;
   for my $i (1 .. $form->{piket_rows}) {
-    my $id = $form->{"piket_employee_id_$i"};
     my $date = $form->{"piket_date_$i"};
+    my $id = $form->{"piket_employee_id_$i"};
     next unless ($id =~ /^\d+$/ && $date =~ /^\d{8}$/);
 
     my $iso = substr($date, 0, 4)."-".substr($date, 4, 2)."-".substr($date, 6, 2);
-    $upsert->execute($id, $iso, $form->{login}) || $form->dberror;
+    $dsth->execute($schedule_id, $iso, $id) || $form->dberror;
     $count++;
   }
+
+  $form->error("Jadwal piket kosong") unless $count;
 
   $dbh->commit;
   $dbh->disconnect;
 
-  return $count;
+  return ($schedule_id, $count);
+}
+
+
+# Daftar jadwal piket yang pernah disimpan.
+sub piket_schedules {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $query = qq|SELECT s.id, to_char(s.period_from, 'YYYYMMDD') AS period_from,
+                        to_char(s.period_to, 'YYYYMMDD') AS period_to,
+                        s.slots, s.created_at, s.created_by,
+                        (SELECT count(*) FROM piket_schedule_detail d WHERE d.schedule_id = s.id) AS rows
+                 FROM piket_schedule s
+                 ORDER BY s.id DESC|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{all_piket_schedule} }, $ref;
+  }
+  $sth->finish;
+
+  $dbh->disconnect;
+}
+
+
+# Isi satu jadwal piket tersimpan (untuk dicetak ulang).
+sub piket_schedule_details {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $id = $form->{id} * 1;
+  $form->error("Jadwal piket tidak dikenal") unless $id;
+
+  my $query = qq|SELECT to_char(period_from, 'YYYYMMDD') AS period_from,
+                        to_char(period_to, 'YYYYMMDD') AS period_to,
+                        slots, created_at, created_by
+                 FROM piket_schedule
+                 WHERE id = ?|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute($id) || $form->dberror($query);
+  my $ref = $sth->fetchrow_hashref(NAME_lc);
+  $sth->finish;
+
+  $form->error("Jadwal piket tidak dikenal") unless $ref;
+  $form->{transdatefrom} = $ref->{period_from};
+  $form->{transdateto} = $ref->{period_to};
+  $form->{slots} = $ref->{slots};
+
+  $query = qq|SELECT to_char(d.piket_date, 'YYYYMMDD') AS piket_date, e.name,
+                     COALESCE(h.description, '') AS description
+              FROM piket_schedule_detail d
+              JOIN employee e ON e.id = d.employee_id
+              LEFT JOIN holiday h ON (h.holidaydate = d.piket_date)
+              WHERE d.schedule_id = ?
+              ORDER BY d.piket_date, e.name|;
+  $sth = $dbh->prepare($query);
+  $sth->execute($id) || $form->dberror($query);
+  while (my $d = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{piket_schedule} }, { date => $d->{piket_date}, name => $d->{name}, description => $d->{description} };
+  }
+  $sth->finish;
+
+  $dbh->disconnect;
 }
 
 

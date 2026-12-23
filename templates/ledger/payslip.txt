@@ -1,8 +1,8 @@
 <%company align=center width=37%>
 <%address align=center width=37%>
-<%if tel%>
-<%tel align=center width=37%>
-<%end tel%>
+<%if tel_display%>
+<%tel_display align=center width=37%>
+<%end tel_display%>
 -------------------------------------
               PAY SLIP
 -------------------------------------

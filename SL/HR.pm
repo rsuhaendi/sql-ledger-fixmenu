@@ -1154,6 +1154,10 @@ sub piket_schedules {
   }
   $sth->finish;
 
+  # kop untuk cetakan
+  my %defaults = $form->get_defaults($dbh, \@{['company', 'address', 'tel']});
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+
   $dbh->disconnect;
 }
 
@@ -1195,6 +1199,10 @@ sub piket_schedule_details {
     push @{ $form->{piket_schedule} }, { date => $d->{piket_date}, name => $d->{name}, description => $d->{description} };
   }
   $sth->finish;
+
+  # kop untuk cetakan
+  my %defaults = $form->get_defaults($dbh, \@{['company', 'address', 'tel']});
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
 
   $dbh->disconnect;
 }

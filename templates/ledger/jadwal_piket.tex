@@ -1,0 +1,56 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=18mm, bottom=15mm, left=15mm, right=15mm]{geometry}
+\usepackage{longtable}
+\usepackage{graphicx}
+\pagestyle{empty}
+\setlength{\tabcolsep}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{document}
+
+% Gaya sama dengan cetakan PDF bawaan SQL-Ledger.
+\fontfamily{cmss}\fontsize{10pt}{12pt}\selectfont
+
+\parbox{\textwidth}{%
+  \parbox[b]{.42\textwidth}{%
+    <%company%>
+    \\<%address%>
+  }
+  \parbox[b]{.2\textwidth}{
+    <%if logopath%>
+    \includegraphics[scale=0.3]{<%logopath%>}
+    <%end logopath%>
+  }\hfill
+  \begin{tabular}[b]{rl@{}}
+  <%if tel%>Tel: & <%tel%> \\<%end tel%>
+  \end{tabular}
+}
+
+\vspace{1mm}
+\noindent\rule{\textwidth}{0.5pt}
+
+\begin{center}
+{\large\bfseries JADWAL PIKET}\\[1mm]
+{\small Periode <%period%>}
+\end{center}
+
+\vspace{3mm}
+
+\begin{longtable}{|r|p{26mm}|p{22mm}|p{62mm}|p{40mm}|}
+\hline
+\textbf{No} & \textbf{Tanggal} & \textbf{Hari} & \textbf{Keterangan} & \textbf{Karyawan} \\
+\hline
+\endhead
+<%foreach piket%>
+<%piket_no%> & <%piket_date%> & <%piket_hari%> & <%piket_keterangan%> & <%piket_karyawan%> \\
+\hline
+<%end piket%>
+\end{longtable}
+
+\vspace{5mm}
+\noindent\rule{\textwidth}{0.5pt}
+\begin{center}
+{\small Dicetak: <%dateprinted%>}
+\end{center}
+
+\end{document}

@@ -1683,7 +1683,7 @@ sub jadwal_piket {
 <form method=post name=main action=$form->{script} autocomplete="off">
 |;
 
-  $form->hide_form(qw(db path login nextsub));
+  $form->hide_form(qw(db path login nextsub company address tel));
 
   $message_row = "";
   if ($form->{message}) {
@@ -1733,11 +1733,14 @@ sub jadwal_piket {
 </form>
 |;
 
-  if (@{ $form->{all_piket_schedule} }) {
-    print qq|
+  print qq|
 <br>
 <table width=100%>
   <tr><th class=listheading colspan=5>|.$locale->text('Jadwal Tersimpan').qq|</th></tr>
+|;
+
+  if (@{ $form->{all_piket_schedule} }) {
+    print qq|
   <tr class=listheading>
     <th width=5%>No</th>
     <th>|.$locale->text('Period').qq|</th>
@@ -1763,8 +1766,12 @@ sub jadwal_piket {
   </tr>
 |;
     }
-    print qq|</table>|;
+  } else {
+    print qq|
+  <tr class=listrow0><td colspan=5>|.$locale->text('Belum ada jadwal piket tersimpan').qq|</td></tr>
+|;
   }
+  print qq|</table>|;
 
   print qq|
 
@@ -1792,7 +1799,7 @@ sub jadwal_piket_generate {
 <form method=post name=main action=$form->{script}>
 |;
 
-  $form->hide_form(qw(db path login transdatefrom transdateto slots piket_rows));
+  $form->hide_form(qw(db path login transdatefrom transdateto slots piket_rows company address tel));
   for my $i (1 .. $form->{piket_rows}) {
     $form->hide_form("piket_date_$i", "piket_employee_id_$i", "piket_name_$i", "piket_description_$i");
   }
@@ -1898,60 +1905,53 @@ sub jadwal_piket_print {
     my $num = $form->datetonum(\%myconfig, $form->{$_});
     push @period, ($num =~ /^\d{8}$/) ? $locale->date(\%myconfig, $num) : $form->{$_};
   }
+  $form->{period} = "$period[0] - $period[1]";
 
-  $form->{title} = $locale->text('Jadwal Piket');
-  $form->header;
-
-  print qq|
-<body>
-
-<div class=noprint>
-<input class=submit type=submit value="|.$locale->text('Print').qq|" onClick="window.print()">
-</div>
-
-<table width=100%>
-  <tr>
-    <th class=listtop>$form->{title}</th>
-  </tr>
-  <tr>
-    <td align=center>|.$locale->text('Period').qq| : $period[0] &ndash; $period[1]</td>
-  </tr>
-</table>
-
-<table width=100%>
-  <tr class=listheading>
-    <th width=5%>No</th>
-    <th width=20%>|.$locale->text('Date').qq|</th>
-    <th width=20%>|.$locale->text('Hari').qq|</th>
-    <th>|.$locale->text('Keterangan').qq|</th>
-    <th align=left>|.$locale->text('Karyawan').qq|</th>
-  </tr>
-|;
-
+  # isi tabel; karakter khusus LaTeX di-escape
   my $i = 0;
   for my $ref (@{ $form->{piket_schedule} }) {
     $i++;
-    my $j = $i % 2;
-    my $displaydate = $locale->date(\%myconfig, $ref->{date});
-    my $dayname = &att_dayname($ref->{date});
-    print qq|
-  <tr class=listrow$j>
-    <td>$i</td>
-    <td>$displaydate</td>
-    <td>$dayname</td>
-    <td>$ref->{description}&nbsp;</td>
-    <td align=left>$ref->{name}&nbsp;</td>
-  </tr>
-|;
+    push @{ $form->{piket} }, 1;
+    push @{ $form->{piket_no} }, $i;
+    push @{ $form->{piket_date} }, $locale->date(\%myconfig, $ref->{date});
+    push @{ $form->{piket_hari} }, &att_dayname($ref->{date});
+    push @{ $form->{piket_keterangan} }, &piket_tex($ref->{description});
+    push @{ $form->{piket_karyawan} }, &piket_tex($ref->{name});
   }
 
-  print qq|
-</table>
+  for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }
+  $form->{dateprinted} = $form->current_date(\%myconfig);
 
-</body>
-</html>
-|;
+  # Logo untuk PDF (LaTeX berjalan di folder users/, pakai path absolut).
+  require Cwd;
+  my $logo = "";
+  # dvipdf (latex+dvips) hanya mendukung EPS; pdflatex/xelatex pakai PNG
+  for my $ext ($dvipdf ? qw(eps png) : qw(png eps)) {
+    my $f = "templates/$myconfig{templates}/logo.$ext";
+    if (-f $f) { $logo = Cwd::getcwd()."/$f"; last }
+  }
+  $form->{logopath} = $logo;
 
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{IN} = "jadwal_piket.tex";
+  $form->{format} = "pdf";
+  $form->{media} = "screen";
+  $form->{title} = $locale->text('Jadwal Piket');
+
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+
+}
+
+
+# escape karakter khusus LaTeX
+sub piket_tex {
+  my ($str) = @_;
+
+  $str = "" unless defined $str;
+  $str =~ s/\\/\\\\/g;
+  $str =~ s/([&%#\$_{}])/\\$1/g;
+
+  $str;
 }
 
 

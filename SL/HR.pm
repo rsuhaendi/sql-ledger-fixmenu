@@ -13,6 +13,8 @@
 
 package HR;
 
+use Encode ();
+
 
 sub get_employee {
   my ($self, $myconfig, $form, $nolock) = @_;
@@ -1065,7 +1067,7 @@ sub piket_schedule {
   $sth = $dbh->prepare($query);
   $sth->execute($isofrom, $isoto) || $form->dberror($query);
   my @holiday;
-  while (my ($d, $desc) = $sth->fetchrow_array) { push @holiday, { date => $d, description => $desc } }
+  while (my ($d, $desc) = $sth->fetchrow_array) { push @holiday, { date => $d, description => _utf8_out($desc) } }
   $sth->finish;
 
   # jumlah piket yang sudah didapat tiap karyawan dari jadwal tersimpan,
@@ -1267,6 +1269,13 @@ sub delete_piket_schedule {
 }
 
 
+# Teks dari DB bisa berupa karakter wide; encode ke UTF-8 untuk output HTML.
+sub _utf8_out {
+  my ($str) = @_;
+  return (defined $str && utf8::is_utf8($str)) ? Encode::encode('UTF-8', $str) : $str;
+}
+
+
 # Daftar hari libur nasional untuk jadwal piket.
 sub holidays {
   my ($self, $myconfig, $form) = @_;
@@ -1275,11 +1284,12 @@ sub holidays {
 
   my $query = qq|SELECT id, to_char(holidaydate, 'YYYYMMDD') AS holidaydate, description
                  FROM holiday
-                 ORDER BY holidaydate|;
+                 ORDER BY holidaydate DESC|;
   my $sth = $dbh->prepare($query);
   $sth->execute || $form->dberror($query);
 
   while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    $ref->{description} = _utf8_out($ref->{description});
     push @{ $form->{all_holiday} }, $ref;
   }
   $sth->finish;
@@ -1338,6 +1348,7 @@ sub update_holidays {
 
   use HTTP::Tiny;
   use JSON::PP;
+  use Encode ();
 
   my $year = ($form->{holiday_year} =~ /^\d{4}$/) ? $form->{holiday_year} : (localtime)[5] + 1900;
 
@@ -1359,7 +1370,12 @@ sub update_holidays {
   }
   $dbh->disconnect;
 
-  $url .= ($url =~ /\?/) ? "&year=$year" : "?year=$year";
+  # Ganti tahun di URL kalau sudah ada, supaya parameter tidak dobel.
+  if ($url =~ /([?&])year=\d{4}/) {
+    $url =~ s/([?&])year=\d{4}/$1year=$year/;
+  } else {
+    $url .= ($url =~ /\?/) ? "&year=$year" : "?year=$year";
+  }
 
   # Pemuatan IO::Socket::SSL/Net::SSLeay di dalam HTTP::Tiny melakukan probe
   # yang memang dibungkus eval. Handler $SIG{__DIE__} global di hr.pl akan
@@ -1368,13 +1384,20 @@ sub update_holidays {
   {
     local $SIG{__DIE__} = 'DEFAULT';
     $res = HTTP::Tiny->new(timeout => 15)->get($url);
-    $data = eval { JSON::PP->new->decode($res->{content}) };
+    # JSON::PP menganggap input sudah karakter; dekode UTF-8 dulu.
+    my $content = $res->{content};
+    $content = Encode::decode('UTF-8', $content) unless utf8::is_utf8($content);
+    $data = eval { JSON::PP->new->decode($content) };
   }
   if (!$res->{success}) {
     my $msg = (ref $data eq 'HASH' && $data->{message}) ? $data->{message} : $res->{status};
     $form->error("Tidak ada data hari libur $year di internet ($msg)");
   }
-  $form->error("Format data hari libur tidak dikenal") unless ref $data eq 'ARRAY';
+  # API bisa mengembalikan array langsung atau { data: [...] }.
+  my $list = (ref $data eq 'ARRAY') ? $data
+           : (ref $data eq 'HASH' && ref $data->{data} eq 'ARRAY') ? $data->{data}
+           : undef;
+  $form->error("Format data hari libur tidak dikenal") unless $list;
 
   $dbh = $form->dbconnect($myconfig);
   my $sth = $dbh->prepare(qq|INSERT INTO holiday (holidaydate, description)
@@ -1383,8 +1406,8 @@ sub update_holidays {
                               SET description = EXCLUDED.description|) || $form->dberror;
 
   my $count = 0;
-  for my $h (@$data) {
-    my $date = $h->{tanggal} || $h->{holiday_date};
+  for my $h (@$list) {
+    my $date = $h->{tanggal} || $h->{date} || $h->{holiday_date};
     next unless defined $date;
     next if (exists $h->{is_national_holiday} && !$h->{is_national_holiday});
 
@@ -1392,8 +1415,10 @@ sub update_holidays {
     next unless ($y && $m && $d && $y == $year);
 
     my $iso = sprintf("%04d-%02d-%02d", $y, $m, $d);
-    my $desc = $h->{keterangan} || $h->{holiday_name} || '';
+    my $desc = $h->{keterangan} || $h->{description} || $h->{holiday_name} || '';
     $desc .= " (cuti bersama)" if $h->{is_cuti};
+    # DBD::Pg menyimpan string byte sebagai Latin-1; dekode dulu agar UTF-8 benar.
+    $desc = Encode::decode('UTF-8', $desc) unless utf8::is_utf8($desc);
 
     $sth->execute($iso, $desc) || $form->dberror;
     $count++;

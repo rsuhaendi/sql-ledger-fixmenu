@@ -36,17 +36,16 @@ Wage                Qty         Total
 <%foreach wage%>
 <%wage align=left width=19%><%qty align=right width=4%> <%pay align=right width=13%>
 <%end wage%>
-                  Gross <%gross align=right width=13%>
 Deduction
 -------------------------------------
 <%foreach deduction%>
 <%deduction align=left width=19%><%deduct align=right width=4%>
 <%end deduction%>
-               Withheld <%withheld align=right width=13%>
 -------------------------------------
-                    Net <%net align=right width=13%>
-
-<%text_amount%> <%decimal%>/100
+              Gross Pay <%gross align=right width=13%>
+             Deductions <%withheld align=right width=13%>
+                Net Pay <%net align=right width=13%>
+-------------------------------------
 <%if account%>
 Paid From: <%account%>
 <%end account%>

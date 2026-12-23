@@ -9,9 +9,10 @@
 <%if reference%>
 No: <%reference%>
 <%end reference%>
-Date: <%datepaid align=right width=31%>
+<%date_display align=right width=37%>
 <%if period%>
-Pay Period: <%period%>
+Pay Period:
+<%period%>
 <%end period%>
 
 <%name%>

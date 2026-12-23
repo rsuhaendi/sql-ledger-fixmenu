@@ -503,6 +503,7 @@ sub print_payslip {
 
   # data tambahan untuk slip yang lebih lengkap
   $form->{tel_display} = "Tel $form->{tel}" if $form->{tel};
+  $form->{date_display} = "Date: $form->{datepaid}" if $form->{datepaid};
   $form->{reference} = $form->{invnumber};
   $form->{period} = ($form->{datefrom} && $form->{dateto}) ? "$form->{datefrom} s/d $form->{dateto}" : "";
   $form->{account} = $form->{payment};

@@ -1493,7 +1493,7 @@ sub absensi {
         </tr>
         <tr>
           <th align=right nowrap>|.$locale->text('Tanggal').qq|</th>
-          <td nowrap><input name=attdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdate}).qq|" onChange="javascript:document.main.submit()">|.&js_calendar("main", "attdate").qq| <i>|.$locale->text('Hadir otomatis untuk tanggal hari ini atau sebelumnya. Piket dan Lembur tidak dihitung Hadir.').qq|</i></td>
+          <td nowrap><input name=attdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdate}).qq|" onChange="javascript:document.main.submit()">|.&js_calendar("main", "attdate").qq| |.$locale->text('Hadir otomatis untuk tanggal hari ini atau sebelumnya. Piket dan Lembur tidak dihitung Hadir.').qq|</td>
         </tr>
       </table>
     </td>
@@ -1571,12 +1571,14 @@ sub absensi {
     <td><hr size=3 noshade></td>
   </tr>
 </table>
-
-<br>
-
 |;
 
-  print qq|<p><i>|.$locale->text('Baris yang sudah tersimpan pada tanggal lampau tidak bisa diubah. Koreksi data melalui Rekap Absensi.').qq|</i></p>\n| if ($past && grep { $row_has_data{$_->{id}} } @{ $form->{all_employee} });
+  # Rapat di bawah garis tabel, teks biasa (bukan miring).
+  if ($past && grep { $row_has_data{$_->{id}} } @{ $form->{all_employee} }) {
+    print qq|<div>|.$locale->text('Baris yang sudah tersimpan pada tanggal lampau tidak bisa diubah. Koreksi data melalui Rekap Absensi.').qq|</div>\n|;
+  }
+
+  print qq|<br>\n|;
 
   if ($editable_rows) {
     %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
@@ -1607,7 +1609,7 @@ sub absensi {
 sub update_absensi {
 
   $form->{absensi_update} = 1;
-  $form->{message} = $locale->text('Belum disimpan, tekan Simpan untuk menyimpan');
+  $form->{message} = $locale->text('Belum disimpan, tekan tombol Save untuk menyimpan');
 
 }
 

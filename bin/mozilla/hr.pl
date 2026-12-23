@@ -1919,7 +1919,7 @@ sub rekap_absensi_report {
   # Kolom hapus selalu di paling awal, tidak ikut urutan sort.
   unshift @detail_columns, 'hapus';
 
-  $column_header{hapus} = qq|<th>|.$locale->text('Hapus').qq|</th>|;
+  $column_header{hapus} = qq|<th width=1%>|.$locale->text('Hapus').qq|</th>|;
   $column_header{date} = qq|<th align=left><a class=listheading href=$href&sort=date>|.$locale->text('Date').qq|</a></th>|;
   $column_header{hari} = qq|<th align=left><a class=listheading href=$href&sort=hari>|.$locale->text('Hari').qq|</a></th>|;
   $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;
@@ -1965,7 +1965,7 @@ sub rekap_absensi_report {
       if ((!defined $ref->{keterangan} || $ref->{keterangan} eq '') && $ref->{keterangan_lembur});
     $entered_by = $form->quote($ref->{entered_by});
     $employeenumber = $form->quote($ref->{employeenumber});
-    $column_data{hapus} = qq|<td align=center><input name="rekap_delete_$i" class=checkbox type=checkbox value=1></td>|;
+    $column_data{hapus} = qq|<td width=1% align=center nowrap><input name="rekap_delete_$i" class=checkbox type=checkbox value=1></td>|;
     $column_data{date} = qq|<td nowrap>$displaydate</td>|;
     $dayname = &att_dayname($attnum);
     $ref->{hari} = $dayname;

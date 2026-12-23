@@ -5,7 +5,6 @@
 <%end tel_display%>
 -------------------------------------
               PAY SLIP
--------------------------------------
 <%if reference%>
 No: <%reference%>
 <%end reference%>

@@ -1736,12 +1736,12 @@ sub jadwal_piket {
   print qq|
 <br>
 <table width=100%>
-  <tr><th class=listheading colspan=5>|.$locale->text('Jadwal Tersimpan').qq|</th></tr>
+  <tr><th colspan=5>|.$locale->text('Jadwal Tersimpan').qq|</th></tr>
 |;
 
   if (@{ $form->{all_piket_schedule} }) {
     print qq|
-  <tr class=listheading>
+  <tr>
     <th width=5%>No</th>
     <th>|.$locale->text('Period').qq|</th>
     <th>|.$locale->text('Jumlah').qq|</th>

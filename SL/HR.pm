@@ -891,6 +891,248 @@ sub employees {
 }
 
 
+sub attendance {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $attdate = $form->datetonum($myconfig, $form->{attdate});
+  my $iso = ($attdate =~ /^\d{8}$/) ? substr($attdate, 0, 4)."-".substr($attdate, 4, 2)."-".substr($attdate, 6, 2) : undef;
+
+  my $query = qq|SELECT e.id, e.name, e.employeenumber,
+                        a.absen, a.keterangan
+                 FROM employee e
+                 LEFT JOIN employee_attendance a
+                        ON (a.employee_id = e.id AND a.attdate = ?)
+                 WHERE e.karyawan = true
+                 ORDER BY e.name, e.id|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute($iso) || $form->dberror($query);
+
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{all_employee} }, $ref;
+  }
+  $sth->finish;
+
+  $dbh->disconnect;
+}
+
+
+sub save_attendance {
+  my ($self, $myconfig, $form) = @_;
+
+  my $attdate = $form->datetonum($myconfig, $form->{attdate});
+  $form->error("Date missing!") unless $attdate =~ /^\d{8}$/;
+
+  my $iso = substr($attdate, 0, 4)."-".substr($attdate, 4, 2)."-".substr($attdate, 6, 2);
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
+
+  # Pengaman input ganda: tanggal yang sudah terisi tidak boleh ditimpa
+  # dari halaman Input. Koreksi data tersimpan lewat Rekap Absensi.
+  my $check = $dbh->prepare(qq|SELECT count(*) FROM employee_attendance
+                               WHERE attdate = ?|)
+    || $form->dberror;
+  $check->execute($iso) || $form->dberror;
+  my ($existing) = $check->fetchrow_array;
+  $check->finish;
+  if ($existing) {
+    $form->error("Absensi untuk tanggal ini sudah pernah diisi. Edit data melalui Rekap Absensi.");
+  }
+
+  my $query = qq|SELECT id FROM employee WHERE karyawan = true|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+
+  my @id;
+  while (my ($id) = $sth->fetchrow_array) { push @id, $id }
+  $sth->finish;
+
+  my $delete = $dbh->prepare(qq|DELETE FROM employee_attendance
+                                WHERE employee_id = ? AND attdate = ?|)
+    || $form->dberror;
+  my $insert = $dbh->prepare(qq|INSERT INTO employee_attendance
+                                (employee_id, attdate, absen, keterangan, entered_by)
+                                VALUES (?, ?, ?, ?, ?)|)
+    || $form->dberror;
+
+  my $entered_by = $form->{login};
+
+  for my $id (@id) {
+    my $absen = ($form->{"absen_$id"}) ? 1 : 0;
+    my $keterangan = $form->{"keterangan_$id"};
+    $keterangan = "" unless defined $keterangan;
+
+    $delete->execute($id, $iso) || $form->dberror;
+
+    # Simpan selalu (hadir maupun absen) supaya rekap bisa menghitung hari hadir.
+    $insert->execute($id, $iso, $absen, $keterangan, $entered_by) || $form->dberror;
+  }
+
+  $dbh->commit;
+  $dbh->disconnect;
+}
+
+
+sub update_attendance_detail {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
+
+  my $update = $dbh->prepare(qq|UPDATE employee_attendance
+                                SET absen = ?, keterangan = ?,
+                                    entered_by = ?, updated_at = now()
+                                WHERE employee_id = ? AND attdate = ?|)
+    || $form->dberror;
+
+  my $entered_by = $form->{login};
+
+  my $i = 0;
+  while (defined $form->{"rekap_emp_" . ($i + 1)}) {
+    $i++;
+    my $emp_id = $form->{"rekap_emp_$i"};
+    my $attdate = $form->{"rekap_date_$i"};
+    next unless $emp_id =~ /^\d+$/;
+    if ($attdate !~ /^\d{4}-\d{2}-\d{2}$/) {
+      my $num = $form->datetonum($myconfig, $attdate);
+      next unless $num =~ /^\d{8}$/;
+      $attdate = substr($num, 0, 4) . "-" . substr($num, 4, 2) . "-" . substr($num, 6, 2);
+    }
+
+    my $absen = ($form->{"rekap_absen_$i"}) ? 1 : 0;
+    my $keterangan = $form->{"rekap_keterangan_$i"};
+    $keterangan = "" unless defined $keterangan;
+
+    $update->execute($absen, $keterangan, $entered_by, $emp_id, $attdate)
+      || $form->dberror;
+  }
+
+  $dbh->commit;
+  $dbh->disconnect;
+}
+
+
+sub attendance_report {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  # daftar karyawan untuk filter
+  my $query = qq|SELECT id, name, employeenumber
+                 FROM employee
+                 WHERE karyawan = true
+                 ORDER BY name, id|;
+  my $sth = $dbh->prepare($query);
+  $sth->execute || $form->dberror($query);
+
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    push @{ $form->{all_employee} }, $ref;
+  }
+  $sth->finish;
+
+  # isi rekap hanya saat laporan diminta
+  if ($form->{report}) {
+
+    my $datefrom = $form->datetonum($myconfig, $form->{transdatefrom});
+    my $dateto   = $form->datetonum($myconfig, $form->{transdateto});
+
+    my $isofrom = ($datefrom =~ /^\d{8}$/) ? substr($datefrom, 0, 4)."-".substr($datefrom, 4, 2)."-".substr($datefrom, 6, 2) : undef;
+    my $isoteto = ($dateto =~ /^\d{8}$/) ? substr($dateto, 0, 4)."-".substr($dateto, 4, 2)."-".substr($dateto, 6, 2) : undef;
+
+    if ($isofrom && $isoteto) {
+
+      my @args = ($isofrom, $isoteto);
+      my $where = "";
+      my $empfilter;
+
+      if ($form->{employee} && $form->{employee} =~ /--(\d+)$/) {
+        $empfilter = $1;
+        $where = "AND a.employee_id = ?";
+        push @args, $empfilter;
+      }
+
+      my $order_by = "a.attdate, e.name, e.id";
+      my $dir = (($form->{direction} || 'ASC') eq 'DESC') ? 'DESC' : 'ASC';
+      if (($form->{sort} || '') eq 'name') {
+        $order_by = "e.name $dir, a.attdate, e.id";
+      } elsif (($form->{sort} || '') eq 'date') {
+        $order_by = "a.attdate $dir, e.name, e.id";
+      }
+
+      $query = qq|SELECT a.attdate,
+                          CASE WHEN a.absen THEN 1 ELSE 0 END AS absen,
+                          a.keterangan, a.entered_by,
+                          e.id AS employee_id, e.name, e.employeenumber
+                   FROM employee_attendance a
+                   JOIN employee e ON e.id = a.employee_id
+                   WHERE a.attdate BETWEEN ? AND ?
+                   AND e.karyawan = true
+                   $where
+                   ORDER BY $order_by|;
+      $sth = $dbh->prepare($query);
+      $sth->execute(@args) || $form->dberror($query);
+
+      while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+        push @{ $form->{attendance} }, $ref;
+        $form->{total_records}++;
+        $form->{total_absen}++ if $ref->{absen};
+      }
+      $sth->finish;
+    }
+
+    $self->attendance_summary($myconfig, $form);
+  }
+
+  $dbh->disconnect;
+}
+
+
+sub attendance_summary {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my $datefrom = $form->datetonum($myconfig, $form->{transdatefrom});
+  my $dateto   = $form->datetonum($myconfig, $form->{transdateto});
+
+  my $isofrom = ($datefrom =~ /^\d{8}$/) ? substr($datefrom, 0, 4)."-".substr($datefrom, 4, 2)."-".substr($datefrom, 6, 2) : undef;
+  my $isoteto = ($dateto =~ /^\d{8}$/) ? substr($dateto, 0, 4)."-".substr($dateto, 4, 2)."-".substr($dateto, 6, 2) : undef;
+
+  if ($isofrom && $isoteto) {
+
+    my @args = ($isofrom, $isoteto);
+    my $where = "";
+
+    if ($form->{employee} && $form->{employee} =~ /--(\d+)$/) {
+      $where = "AND e.id = ?";
+      push @args, $1;
+    }
+
+    # Hitung hari hadir/absen per karyawan, semua karyawan tetap tampil.
+    my $query = qq|SELECT e.id, e.name, e.employeenumber,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND NOT a.absen THEN 1 ELSE 0 END), 0) AS hadir,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.absen THEN 1 ELSE 0 END), 0) AS absen
+                   FROM employee e
+                   LEFT JOIN employee_attendance a
+                          ON a.employee_id = e.id
+                         AND a.attdate BETWEEN ? AND ?
+                   WHERE e.karyawan = true
+                   $where
+                   GROUP BY e.id, e.name, e.employeenumber
+                   ORDER BY e.name, e.id|;
+    my $sth = $dbh->prepare($query);
+    $sth->execute(@args) || $form->dberror($query);
+
+    while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+      push @{ $form->{attendance_summary} }, $ref;
+    }
+    $sth->finish;
+  }
+
+  $dbh->disconnect;
+}
+
+
 sub payroll_links {
   my ($self, $myconfig, $form) = @_;
 

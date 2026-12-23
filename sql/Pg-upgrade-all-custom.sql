@@ -135,6 +135,27 @@ ALTER TABLE employee ADD COLUMN IF NOT EXISTS commission_deduction numeric(5,2) 
 -- Penanda karyawan (dicentang di Add/Edit Employee, di samping Sales).
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS karyawan boolean NOT NULL DEFAULT false;
 
+-- Absensi karyawan: satu baris per karyawan per tanggal.
+CREATE TABLE IF NOT EXISTS employee_attendance (
+    id serial PRIMARY KEY,
+    employee_id integer NOT NULL REFERENCES employee(id) ON DELETE CASCADE,
+    attdate date NOT NULL,
+    absen boolean NOT NULL DEFAULT false,
+    keterangan text,
+    entered_by text,
+    updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS employee_attendance_emp_date_key
+    ON employee_attendance (employee_id, attdate);
+CREATE INDEX IF NOT EXISTS employee_attendance_date_idx
+    ON employee_attendance (attdate);
+
+-- Tabel lama (modul absensi sebelumnya) mungkin sudah ada tanpa kolom ini.
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS absen boolean NOT NULL DEFAULT false;
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS keterangan text;
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS entered_by text;
+ALTER TABLE employee_attendance ADD COLUMN IF NOT EXISTS updated_at timestamp NOT NULL DEFAULT now();
+
 -- Salespersons imported from a name only had no employeenumber. Give every
 -- existing employee a stable, unique number before exporting them again.
 WITH empties AS (

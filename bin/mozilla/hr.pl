@@ -1239,7 +1239,575 @@ sub save_employee {
   }
   
   $form->redirect($locale->text('Employee saved!'));
-  
+
+}
+
+
+sub absensi {
+
+  $form->{title} = $locale->text('Absensi');
+  $form->{attdate} ||= $form->current_date(\%myconfig);
+  $form->{db} = 'absensi';
+
+  HR->attendance(\%myconfig, \%$form);
+
+  # Tombol Update: tampilkan isian yang baru diketik (belum disimpan),
+  # sama seperti Update di form bawaan. Save tetap yang menulis ke database.
+  # Default selalu kosong: data yang sudah tersimpan diedit lewat Rekap Absensi,
+  # dan Save di halaman ini ditolak bila tanggalnya sudah pernah diisi.
+  if ($form->{absensi_update}) {
+    for $ref (@{ $form->{all_employee} }) {
+      $ref->{absen} = ($form->{"absen_$ref->{id}"}) ? 1 : 0;
+      $ref->{keterangan} = $form->{"keterangan_$ref->{id}"}
+        if defined $form->{"keterangan_$ref->{id}"};
+    }
+  } else {
+    for $ref (@{ $form->{all_employee} }) {
+      $ref->{absen} = 0;
+      $ref->{keterangan} = '';
+    }
+  }
+
+  # Ringkasan hadir/absen untuk bulan dari tanggal yang dipilih.
+  my $rekap_period = "";
+  my $attnum = $form->datetonum(\%myconfig, $form->{attdate});
+  if ($attnum =~ /^\d{8}$/) {
+    my ($yy, $mm) = (substr($attnum, 0, 4), substr($attnum, 4, 2));
+    my @mdays = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
+    my $last = $mdays[$mm - 1];
+    $last++ if ($mm == 2 && (($yy % 4 == 0 && $yy % 100 != 0) || $yy % 400 == 0));
+    $form->{transdatefrom} = $locale->date(\%myconfig, "$yy$mm"."01");
+    $form->{transdateto} = $locale->date(\%myconfig, "$yy$mm$last");
+    HR->attendance_summary(\%myconfig, \%$form);
+    $rekap_period = "$form->{transdatefrom} &ndash; $form->{transdateto}";
+    delete $form->{transdatefrom};
+    delete $form->{transdateto};
+  }
+
+  $form->{callback} = "$form->{script}?action=absensi&db=absensi&path=$form->{path}&login=$form->{login}&attdate=".$form->escape($form->{attdate}, 1);
+
+  $form->helpref("absensi", $myconfig{countrycode});
+
+  $form->header;
+
+  &calendar;
+  &check_all(qw(allbox absen_));
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script} autocomplete="off">
+
+<input type=hidden name=action value=absensi>
+|;
+
+  $form->hide_form(qw(db path login callback));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+|;
+
+  if ($rekap_period) {
+    print qq|<tr height=5></tr><tr><td>|;
+    &rekap_absensi_summary($locale->text('Rekap per Karyawan')." : $rekap_period");
+    print qq|</td></tr>|;
+  }
+
+  print qq|
+  <tr height=5></tr>
+  <tr>
+    <td>
+      <table>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Tanggal').qq|</th>
+          <td nowrap><input name=attdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdate}).qq|" onChange="javascript:document.main.submit()">|.&js_calendar("main", "attdate").qq| <i>|.$locale->text('Centang kolom Absen untuk karyawan yang tidak hadir').qq|</i></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+|;
+
+  $employee_count = $form->{all_employee} ? scalar @{ $form->{all_employee} } : 0;
+  $attdate_disp = $form->quote($form->{attdate});
+
+  print qq|
+  <tr height=5></tr>
+  <tr>
+    <td>
+      <table width=100%>
+        <tr>
+          <td colspan=3 align=left><b>$employee_count</b></td>
+        </tr>
+        <tr>
+          <th class=listheading colspan=3>Absensi : $attdate_disp</th>
+        </tr>
+        <tr>
+          <th align=left>|.$locale->text('Nama Karyawan').qq|</th>
+          <th><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
+          <th align=left>|.$locale->text('Keterangan').qq|</th>
+        </tr>
+|;
+
+  $i = 0;
+  $count_absen = 0;
+  for $ref (@{ $form->{all_employee} }) {
+    $i++;
+    $j = $i % 2;
+    $checked = ($ref->{absen}) ? "checked" : "";
+    $count_absen++ if $checked;
+    $name = $form->quote($ref->{name});
+    $keterangan = $form->quote($ref->{keterangan});
+    print qq|
+        <tr class=listrow$j>
+          <td>$name&nbsp;</td>
+          <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked></td>
+          <td align=center><input name="keterangan_$ref->{id}" style="width:100%" value="$keterangan"></td>
+        </tr>
+|;
+  }
+
+  if (!$i) {
+    print qq|
+        <tr class=listrow0>
+          <td colspan=3>|.$locale->text('Tidak ada karyawan').qq|</td>
+        </tr>
+|;
+  } else {
+    print qq|
+        <tr class=listtotal>
+          <td>&nbsp;</td>
+          <th class=listtotal align=right>$count_absen</th>
+          <td>&nbsp;</td>
+        </tr>
+|;
+  }
+
+  print qq|
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+|;
+
+  %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
+             'Save' => { ndx => 2, key => 'S', value => $locale->text('Save') },
+            );
+
+  $form->print_button(\%button);
+
+  print qq|
+</form>
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+
+</body>
+</html>
+|;
+
+}
+
+
+sub update_absensi {
+
+  $form->{absensi_update} = 1;
+  $form->{message} = $locale->text('Belum disimpan, tekan Simpan untuk menyimpan');
+
+}
+
+
+sub save_absensi {
+
+  HR->save_attendance(\%myconfig, \%$form);
+
+  $form->{message} = $locale->text('Absensi sudah disimpan');
+  $form->{db} = 'absensi';
+
+  &absensi;
+
+}
+
+
+sub save_rekap {
+
+  HR->update_attendance_detail(\%myconfig, \%$form);
+
+  $form->{message} = $locale->text('Absensi sudah disimpan');
+
+  &rekap_absensi_report;
+
+}
+
+
+sub rekap_absensi {
+
+  $form->{title} = $locale->text('Rekap Absensi');
+  $form->{db} = 'absensi';
+
+  HR->attendance_report(\%myconfig, \%$form);
+
+  # default periode: awal bulan ini s/d hari ini
+  if (!$form->{transdatefrom} && !$form->{transdateto}) {
+    my $today = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
+    $form->{transdatefrom} = $locale->date(\%myconfig, substr($today, 0, 6)."01");
+    $form->{transdateto} = $locale->date(\%myconfig, $today);
+  }
+
+  $form->helpref("absensi", $myconfig{countrycode});
+
+  $form->{nextsub} = "rekap_absensi_report";
+
+  $form->header;
+  &calendar;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script}>
+|;
+
+  $form->hide_form(qw(db path login nextsub));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+  <tr>
+    <td>
+|;
+
+  &rekap_absensi_filter;
+
+  print qq|
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+<input type=submit class=submit name=action value="|.$locale->text('Continue').qq|">
+
+</form>
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+
+</body>
+</html>
+|;
+
+}
+
+
+sub rekap_absensi_filter {
+
+  $employee = "";
+
+  if (@{ $form->{all_employee} }) {
+    $form->{selectemployee} = "\n";
+    for (@{ $form->{all_employee} }) { $form->{selectemployee} .= qq|$_->{name}--$_->{id}\n| }
+
+    $employee = qq|
+        <tr>
+          <th align=right nowrap>|.$locale->text('Employee').qq|</th>
+          <td><select name=employee>|.$form->select_option($form->{selectemployee}, $form->{employee}, 1).qq|</select></td>
+        </tr>
+|;
+  }
+
+  print qq|
+      <table>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Date').qq| |.$locale->text('From').qq|</th>
+          <td nowrap><input name=transdatefrom size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdatefrom}).qq|">|.&js_calendar("main", "transdatefrom").qq|</td>
+        </tr>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Date').qq| |.$locale->text('To').qq|</th>
+          <td nowrap><input name=transdateto size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdateto}).qq|">|.&js_calendar("main", "transdateto").qq|</td>
+        </tr>
+        $employee
+      </table>
+|;
+
+}
+
+
+sub rekap_absensi_report {
+
+  $form->{title} = $locale->text('Rekap Absensi');
+  # db=rekap agar tombol Save di halaman hasil dispatch ke save_rekap
+  # (simpan editan detail), bukan ke save_absensi.
+  $form->{db} = 'rekap';
+  $form->{report} = 1;
+
+  $form->sort_order();
+
+  $href = "$form->{script}?action=rekap_absensi_report&db=rekap&path=$form->{path}&login=$form->{login}";
+  $href .= "&transdatefrom=" . $form->escape($form->{transdatefrom}, 1);
+  $href .= "&transdateto=" . $form->escape($form->{transdateto}, 1);
+  $href .= "&employee=" . $form->escape($form->{employee}, 1);
+  $href .= "&direction=$form->{direction}&oldsort=$form->{sort}";
+
+  HR->attendance_report(\%myconfig, \%$form);
+
+  $form->{total_absen} ||= 0;
+  $form->{total_records} ||= 0;
+  $total_hadir = $form->{total_records} - $form->{total_absen};
+
+  $option = $locale->text('Period').qq| : |.$form->quote($form->{transdatefrom}).qq| &ndash; |.$form->quote($form->{transdateto});
+  if ($form->{employee}) {
+    ($empname) = split /--/, $form->{employee};
+    $option .= qq|\n<br>|.$locale->text('Employee').qq| : |.$form->quote($empname);
+  } else {
+    $option .= qq|\n<br>|.$locale->text('Employee').qq| : |.$locale->text('All');
+  }
+  $option .= qq|\n<br>|.$locale->text('Total').qq| : $form->{total_records} |.$locale->text('baris data');
+  $option .= qq|\n<br>|.$locale->text('Hadir').qq| : $total_hadir|;
+  $option .= qq|\n<br>|.$locale->text('Absen').qq| : $form->{total_absen}|;
+
+  $form->helpref("list_absensi", $myconfig{countrycode});
+
+  $form->{nextsub} = "rekap_absensi_report";
+
+  $form->header;
+  &calendar;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script}>
+|;
+
+  $form->hide_form(qw(db path login nextsub transdatefrom transdateto employee sort direction));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td>$form->{message}</td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+  <tr>
+    <td>$option</td>
+  </tr>
+  <tr>
+    <td>
+|;
+
+  @detail_columns = qw(date name employeenumber status keterangan entered_by);
+  @detail_columns = $form->sort_columns(@detail_columns)
+    if (($form->{sort} || '') eq 'name' || ($form->{sort} || '') eq 'date');
+
+  $column_header{date} = qq|<th align=left><a class=listheading href=$href&sort=date>|.$locale->text('Date').qq|</a></th>|;
+  $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;
+  $column_header{employeenumber} = qq|<th align=left>|.$locale->text('Employee Number').qq|</th>|;
+  $column_header{status} = qq|<th>|.$locale->text('Status').qq|</th>|;
+  $column_header{keterangan} = qq|<th align=left>|.$locale->text('Keterangan').qq|</th>|;
+  $column_header{entered_by} = qq|<th align=left>|.$locale->text('Diisi oleh').qq|</th>|;
+
+  print qq|
+      <table width=100%>
+        <tr class=listheading>
+          <th class=listheading width=1%>&nbsp;</th>
+|;
+
+  for (@detail_columns) { print "$column_header{$_}\n" }
+
+  print qq|
+        </tr>
+|;
+
+  $i = 0;
+  $sameitem = "";
+  my $sortfield = ($form->{sort} || '') eq 'date' ? 'attdate' : ($form->{sort} || '');
+  for $ref (@{ $form->{attendance} }) {
+    $i++;
+    $j = $i % 2;
+    my $attnum = $form->datetonum(\%myconfig, $ref->{attdate});
+    my $iso_date = ($attnum =~ /^\d{8}$/)
+      ? substr($attnum, 0, 4) . "-" . substr($attnum, 4, 2) . "-" . substr($attnum, 6, 2)
+      : $ref->{attdate};
+    $displaydate = ($attnum =~ /^\d{8}$/)
+      ? $locale->date(\%myconfig, $attnum)
+      : $ref->{attdate};
+    $rekap_absen_selected = ($ref->{absen}) ? " selected" : "";
+    $rekap_hadir_selected = ($ref->{absen}) ? "" : " selected";
+    $name = $form->quote($ref->{name});
+    $keterangan = $form->quote($ref->{keterangan});
+    $entered_by = $form->quote($ref->{entered_by});
+    $employeenumber = $form->quote($ref->{employeenumber});
+    $column_data{date} = qq|<td nowrap>$displaydate</td>|;
+    $column_data{name} = qq|<td>$name</td>|;
+    $column_data{employeenumber} = qq|<td>$employeenumber&nbsp;</td>|;
+    $column_data{status} = qq|<td align=center><select name="rekap_absen_$i"><option value=0$rekap_hadir_selected>|.$locale->text('Hadir').qq|</option><option value=1$rekap_absen_selected>|.$locale->text('Absen').qq|</option></select></td>|;
+    $column_data{keterangan} = qq|<td align=center><input type=hidden name="rekap_emp_$i" value="$ref->{employee_id}"><input type=hidden name="rekap_date_$i" value="$iso_date"><input name="rekap_keterangan_$i" style="width:100%" value="$keterangan"></td>|;
+    $column_data{entered_by} = qq|<td>$entered_by&nbsp;</td>|;
+
+    # seperti daftar customer: nilai kolom yang di-sort tidak diulang
+    # pada baris berikutnya yang masih satu grup.
+    if ($sortfield && ($ref->{$sortfield} || '') eq $sameitem) {
+      $column_data{$form->{sort}} = "<td>&nbsp;</td>";
+    }
+
+    print qq|
+        <tr class=listrow$j>
+          <td align=right>$i</td>
+|;
+
+    for (@detail_columns) { print "$column_data{$_}\n" }
+
+    print qq|
+        </tr>
+|;
+
+    $sameitem = $ref->{$sortfield} || '' if $sortfield;
+  }
+
+  if (!$i) {
+    print qq|
+        <tr class=listrow0>
+          <td colspan=7>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+        </tr>
+|;
+  } else {
+    print qq|
+        <tr class=listtotal>
+          <th colspan=4 align=left>|.$locale->text('Total').qq|</th>
+          <th>$form->{total_absen}</th>
+          <th colspan=2 align=left>$form->{total_records} |.$locale->text('baris data').qq|</th>
+        </tr>
+|;
+  }
+
+  print qq|
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<br>
+
+|;
+
+  %button = ('Save' => { ndx => 1, key => 'S', value => $locale->text('Save') },
+            );
+
+  $form->print_button(\%button);
+
+  print qq|
+</form>
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+
+</body>
+</html>
+|;
+
+}
+
+
+sub rekap_absensi_summary {
+  my ($title) = @_;
+
+  my $escape = sub {
+    my ($value) = @_;
+    $value = '' unless defined $value;
+    $value =~ s/&/&amp;/g;
+    $value =~ s/</&lt;/g;
+    $value =~ s/>/&gt;/g;
+    $value =~ s/"/&quot;/g;
+    return $value;
+  };
+
+  $i = 0;
+  $rows = "";
+
+  for $ref (@{ $form->{attendance_summary} }) {
+    $i++;
+    $total = $ref->{hadir} + $ref->{absen};
+    $name = $escape->($ref->{name});
+    $rows .= '<tr>'
+      . '<td align=right>'.$name.'</td>'
+      . '<td align=right>'.$ref->{hadir}.'</td>'
+      . '<td align=right>'.$ref->{absen}.'</td>'
+      . '<td align=right>'.$total.'</td>'
+      . '</tr>';
+  }
+
+  if (!$i) {
+    $rows = '<tr><td colspan=4 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
+  }
+
+  print qq|
+<table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse">
+  <colgroup>
+    <col style="width:20%">
+    <col style="width:0.5%">
+    <col style="width:0.5%">
+    <col style="width:0.5%">
+  </colgroup>
+  <tr><th colspan=4 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
+  <tr>
+    <th align=right>|.$locale->text('Nama Karyawan').qq|</th>
+    <th align=right>|.$locale->text('Hadir').qq|</th>
+    <th align=right>|.$locale->text('Absen').qq|</th>
+    <th align=right>|.$locale->text('Total').qq|</th>
+  </tr>
+  $rows
+</table>
+|;
+
 }
 
 
@@ -3212,6 +3780,12 @@ sub wage_footer {
 
 
 sub update {
+
+  if ($form->{db} eq 'absensi') {
+    &update_absensi;
+    &absensi;
+    return;
+  }
 
   &{ "update_$form->{db}" };
   &display_form;

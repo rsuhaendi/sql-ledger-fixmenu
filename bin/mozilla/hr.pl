@@ -2418,6 +2418,19 @@ sub payroll_header {
     }
   }
 
+  if (defined $form->{att_hadir}) {
+    print qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Absensi').qq|</th>
+		<td nowrap>$form->{att_period}</td>
+	      </tr>
+	      <tr>
+		<td></td>
+		<td nowrap>|.$locale->text('Hadir').qq| $form->{att_hadir}, |.$locale->text('Lembur').qq| $form->{att_lembur}, |.$locale->text('Piket').qq| $form->{att_piket}, |.$locale->text('Absen').qq| $form->{att_absen}</td>
+	      </tr>
+|;
+  }
+
   print qq|
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Pay Period Ending').qq|
@@ -2534,7 +2547,7 @@ sub payroll_header {
 |;
   }
 
-  $form->hide_form(qw(gross net withheld deduction_rows wage_rows));
+  $form->hide_form(qw(gross net withheld deduction_rows wage_rows absensi_accno));
   
   print qq|
 	    </table>
@@ -2629,6 +2642,25 @@ sub update_payroll {
 
   &rebuild_departments if $form->{department} ne $form->{olddepartment};
 
+  # Ringkasan absensi karyawan terpilih untuk periode 26 s/d 25,
+  # sama dengan periode halaman Absensi/Rekap Absensi.
+  if ($form->{employee} && $form->{employee} =~ /--\d+$/ && $form->{transdate}) {
+    my $attnum = $form->datetonum(\%myconfig, $form->{transdate});
+    if ($attnum =~ /^\d{8}$/) {
+      my ($pfrom, $pto) = &attendance_period($attnum);
+      $form->{transdatefrom} = $locale->date(\%myconfig, $pfrom);
+      $form->{transdateto} = $locale->date(\%myconfig, $pto);
+      HR->attendance_summary(\%myconfig, \%$form);
+      $form->{att_period} = "$form->{transdatefrom} &ndash; $form->{transdateto}";
+      delete $form->{transdatefrom};
+      delete $form->{transdateto};
+      if (@{ $form->{attendance_summary} }) {
+        my $att = $form->{attendance_summary}[0];
+        for (qw(hadir piket lembur absen)) { $form->{"att_$_"} = $att->{$_} }
+      }
+    }
+  }
+
   if ($upd) {
     for (qw(ap payment)) { $form->{$_} = qq|$form->{$_}--$form->{"${_}_description"}| }
     $form->{paymentmethod} = qq|$form->{paymentmethod}--$form->{paymentmethod_id}|;
@@ -2666,6 +2698,12 @@ sub update_payroll {
     $amount = $form->round_amount($form->{"qty_$i"} * $form->{"amount_$i"}, $form->{precision});
     $temp{gross} += $amount unless $ref->{exempt};
     $temp{net} += $amount unless $ref->{defer};
+
+    # Upah harian dari wage "Gajih Pokok" dipakai untuk potongan absensi
+    if ($ref->{description} =~ /gaj(i|ih)\s*pokok/i) {
+      $daily_rate = $form->{"amount_$i"};
+      $daily_accno = $ref->{wage_accno};
+    }
 
     $form->{"pay_$i"} = $form->format_amount(\%myconfig, $amount, $form->{precision});
 
@@ -2776,6 +2814,18 @@ sub update_payroll {
       }
     }
   }
+
+  # Potongan absensi = jumlah absen x upah harian (wage "Harian")
+  if ($daily_rate && $form->{att_absen} && $temp{gross}) {
+    $i++;
+    $absence = $form->round_amount($form->{att_absen} * $daily_rate, $form->{precision});
+    $form->{"deduction_$i"} = $locale->text('Absensi');
+    $form->{"deduction_id_$i"} = 'absensi';
+    $form->{"deduct_$i"} = $absence;
+    $form->{absensi_accno} = $daily_accno;
+    $temp{net} -= $absence;
+  }
+
   $form->{deduction_rows} = $i;
 
   $form->{net} = $form->format_amount(\%myconfig, $temp{net}, $form->{precision});

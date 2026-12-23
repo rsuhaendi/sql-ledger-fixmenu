@@ -111,9 +111,10 @@ sub get_employee {
     $sth->finish;
     
     # get wage links
-    $query = qq|SELECT w.*
+    $query = qq|SELECT w.*, c.accno AS wage_accno
 		FROM employeewage ew
 		JOIN wage w ON (ew.wage_id = w.id)
+		LEFT JOIN chart c ON (c.id = w.chart_id)
 		WHERE ew.employee_id = $form->{id}
 		ORDER BY ew.id|;
     $sth = $dbh->prepare($query);
@@ -1943,6 +1944,18 @@ sub post_transaction {
   }
   
   for $j (1 .. $form->{deduction_rows}) {
+    # potongan absensi (bukan deduction tersimpan)
+    if (($form->{"deduction_id_$j"} || '') eq 'absensi') {
+      if ($form->{"deduct_$j"}) {
+	$i++;
+	$ap->{"amount_$i"} = $form->{"deduct_$j"};
+	$ap->{"AP_amount_$i"} = $form->{absensi_accno} || $expense_accno;
+	$ap->{"description_$i"} = $form->{"deduction_$j"};
+	$ap->{"projectnumber_$i"} = $form->{project};
+      }
+      next;
+    }
+
     $dth->execute($form->{"deduction_id_$j"});
     $ref = $dth->fetchrow_hashref(NAME_lc);
 
@@ -2014,6 +2027,7 @@ sub post_transaction {
   }
 
   for $j (1 .. $form->{deduction_rows}) {
+    next if (($form->{"deduction_id_$j"} || '') eq 'absensi');
     if ($form->{"deduct_$j"} = $form->parse_amount($myconfig, $form->{"deduct_$j"})) {
       $pth->execute($ap->{id}, $form->{"deduction_id_$j"}, 1, $form->{"deduct_$j"});
       $pth->finish;

@@ -45,6 +45,8 @@ Deduction
               Withheld: <%withheld align=right width=13%>
 -------------------------------------
                    Net: <%net align=right width=13%>
+
+<%text_amount%> <%decimal%>/100
 <%if account%>
 Paid From: <%account%>
 <%end account%>

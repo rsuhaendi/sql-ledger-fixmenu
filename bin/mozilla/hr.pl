@@ -1933,8 +1933,15 @@ sub jadwal_piket_print {
   }
 
   for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }
-  my @now = localtime;
-  $form->{dateprinted} = $form->current_date(\%myconfig)." ".sprintf("%02d:%02d", $now[2], $now[1]);
+  if ($form->{schedule_created}) {
+    # jadwal tersimpan: pakai waktu dibuat sebagai patokan
+    $form->{printlabel} = "Dibuat";
+    $form->{dateprinted} = $form->{schedule_created};
+  } else {
+    my @now = localtime;
+    $form->{printlabel} = "Dicetak";
+    $form->{dateprinted} = $form->current_date(\%myconfig)." ".sprintf("%02d:%02d", $now[2], $now[1]);
+  }
 
   # Logo untuk PDF (LaTeX berjalan di folder users/, pakai path absolut).
   require Cwd;

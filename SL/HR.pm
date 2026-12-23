@@ -1215,7 +1215,7 @@ sub piket_schedule_details {
 
   my $query = qq|SELECT to_char(period_from, 'YYYYMMDD') AS period_from,
                         to_char(period_to, 'YYYYMMDD') AS period_to,
-                        slots, created_at, created_by
+                        slots, to_char(created_at, 'DD-MM-YYYY HH24:MI') AS created, created_by
                  FROM piket_schedule
                  WHERE id = ?|;
   my $sth = $dbh->prepare($query);
@@ -1227,6 +1227,7 @@ sub piket_schedule_details {
   $form->{transdatefrom} = $ref->{period_from};
   $form->{transdateto} = $ref->{period_to};
   $form->{slots} = $ref->{slots};
+  $form->{schedule_created} = $ref->{created};
 
   $query = qq|SELECT to_char(d.piket_date, 'YYYYMMDD') AS piket_date, e.name,
                      COALESCE(h.description, '') AS description

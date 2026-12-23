@@ -3238,7 +3238,7 @@ sub payroll_transactions {
     @column_index = qw(checked employee transdate payslip invnumber reference paid);
   }
   
-  $column_data{checked} = "<th>&nbsp;</th>";
+  $column_data{checked} = qq|<th><input name=allbox_checked class=checkbox type=checkbox value=1 onClick="CheckAllPayroll(this)"></th>|;
   $column_data{employee} = "<th class=listheading>".$locale->text('Employee')."</th>";
   $column_data{transdate} = "<th class=listheading>".$locale->text('Date')."</th>";
   $column_data{invnumber} = "<th class=listheading>".$locale->text('AP')."</th>";
@@ -3269,6 +3269,21 @@ sub payroll_transactions {
 <body>
 
 <form method=post action=$form->{script}>
+
+<script language="javascript">
+<!--
+function CheckAllPayroll(cb) {
+  var frm = document.forms[0];
+  if (!frm) return;
+  var el = frm.elements;
+  for (var i = 0; i < el.length; i++) {
+    if (el[i].type == 'checkbox' && el[i].name && /^checked_/.test(el[i].name)) {
+      el[i].checked = cb.checked;
+    }
+  }
+}
+// -->
+</script>
 
 <table width=100%>
   <tr>
@@ -3501,7 +3516,16 @@ sub payroll_transactions {
   
   $form->print_button(\%button);
 
-  print qq|<button class=submit type=submit name=action value="payroll_print_selected">|.$locale->text('Print').qq|</button>|;
+  $formatoption = qq|<option value="txt">TXT</option>|;
+  $formatoption .= qq|<option value="pdf">PDF</option>| if $latex;
+
+  $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
+  for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
+
+  print qq|<select name=payroll_format>$formatoption</select>
+<select name=payroll_media>$mediaoption</select>
+<button class=submit type=submit name=action value="payroll_preview_selected">|.$locale->text('Preview').qq|</button>
+<button class=submit type=submit name=action value="payroll_print_selected">|.$locale->text('Print').qq|</button>|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
@@ -3554,18 +3578,23 @@ sub payroll_recap_print {
 sub payroll_print_selected {
 
   # Cetak payslip bersama untuk baris yang dicentang di daftar Payroll
-  # Transactions, memakai template TXT payslip yang sama dengan Print di
-  # Add Transaction.
+  # Transactions, memakai template payslip yang sama dengan Print di
+  # Add Transaction. Format (TXT/PDF) dan media (Screen/Printer) dari dropdown.
   my @ids;
   for my $i (1 .. $form->{rows}) {
     push @ids, $form->{"id_$i"} if $form->{"checked_$i"} && ($form->{"id_$i"} || '') =~ /^\d+$/;
   }
   $form->error($locale->text('Pilih dulu transaksi yang akan dicetak')) unless @ids;
 
+  my $format = ($form->{payroll_format} eq 'pdf' && $latex) ? 'pdf' : 'txt';
+  my $media  = $form->{payroll_media} || 'screen';
+
   $form->{formname} = 'payslip';
-  $form->{format} = 'txt';
-  $form->{media} = 'screen';
   $form->{skiplock} = 1;
+
+  my $fileid = time . $$;
+  my @files;
+  my $n = 0;
 
   for my $id (@ids) {
     # bersihkan data transaksi sebelumnya
@@ -3581,10 +3610,87 @@ sub payroll_print_selected {
     $form->{oldemployee} = $form->{employee};
     $form->{olddepartment} = $form->{department};
     &update_payroll;
+
+    $n++;
+    my $file = "$userspath/${fileid}_payslip_$n.$format";
+    $form->{format} = $format;
+    $form->{media} = 'screen';   # agar print_payslip tidak menimpa OUT
+    $form->{OUT} = ">$file";
     &print_payslip;
+    delete $form->{OUT};
+
+    push @files, $file;
   }
 
   delete $form->{skiplock};
+
+  # gabungkan semua payslip jadi satu keluaran
+  my $dashes = "-" x 78;
+  my $combined = "$userspath/${fileid}_payslip.$format";
+
+  if ($format eq 'txt') {
+    open(my $out, '>', $combined) or $form->error("$combined : $!");
+    my $idx = 0;
+    for my $file (@files) {
+      open(my $in, '<', $file) or next;
+      my $slip = do { local $/; <$in> };
+      close($in);
+      print $out "$dashes\n" if !$idx;
+      print $out $slip;
+      print $out "\n$dashes\n";
+      print $out "$dashes\n" if $idx < $#files;
+      $idx++;
+      unlink $file;
+    }
+    close($out);
+  } else {
+    @files = grep { -s $_ } @files;
+    if (@files > 1 && $pdftk) {
+      system("pdftk", @files, "cat", "output", $combined);
+    } elsif (@files) {
+      rename $files[0], $combined;
+    }
+    unlink grep { $_ ne $combined } @files;
+  }
+
+  if ($media eq 'screen') {
+    if ($format eq 'txt') {
+      $form->{pre} = "<body bgcolor=#ffffff>\n<pre>";
+      $form->header;
+      open(my $in, '<', $combined) or $form->error("$combined : $!");
+      while (<$in>) { print }
+      close($in);
+      print qq|</pre>\n</body>\n</html>\n|;
+    } else {
+      print qq|Content-Type: application/pdf\nContent-Disposition: inline; filename=$combined\n\n|;
+      open(my $in, '<', $combined) or $form->error("$combined : $!");
+      binmode($in);
+      binmode(STDOUT);
+      while (<$in>) { print }
+      close($in);
+    }
+  } else {
+    my $printer = $form->{"${media}_printer"};
+    $form->error($locale->text('Printer tidak dikenal').": $media") unless $printer;
+    open(my $pr, "| $printer") or $form->error("$printer : $!");
+    open(my $in, '<', $combined) or $form->error("$combined : $!");
+    binmode($in);
+    binmode($pr);
+    while (<$in>) { print $pr }
+    close($in);
+    close($pr);
+  }
+
+  unlink $combined;
+
+}
+
+
+sub payroll_preview_selected {
+
+  # Pratinjau di layar dengan format yang dipilih
+  $form->{payroll_media} = 'screen';
+  &payroll_print_selected;
 
 }
 

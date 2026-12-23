@@ -1689,6 +1689,9 @@ sub payroll_transactions {
   # bila ada transaksi yang memiliki potongan absensi.
   push @{ $form->{all_deduction} }, { id => 'absensi', description => 'Absen' } if $form->{absensi};
 
+  # daftar printer untuk pilihan media cetak
+  $form->get_peripherals($dbh);
+
   $dbh->disconnect;
 
 }

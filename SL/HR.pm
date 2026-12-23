@@ -900,7 +900,7 @@ sub attendance {
   my $iso = ($attdate =~ /^\d{8}$/) ? substr($attdate, 0, 4)."-".substr($attdate, 4, 2)."-".substr($attdate, 6, 2) : undef;
 
   my $query = qq|SELECT e.id, e.name, e.employeenumber,
-                        a.absen, a.keterangan
+                        a.absen, a.keterangan, a.lembur, a.keterangan_lembur
                  FROM employee e
                  LEFT JOIN employee_attendance a
                         ON (a.employee_id = e.id AND a.attdate = ?)
@@ -952,8 +952,8 @@ sub save_attendance {
                                 WHERE employee_id = ? AND attdate = ?|)
     || $form->dberror;
   my $insert = $dbh->prepare(qq|INSERT INTO employee_attendance
-                                (employee_id, attdate, absen, keterangan, entered_by)
-                                VALUES (?, ?, ?, ?, ?)|)
+                                (employee_id, attdate, absen, keterangan, lembur, keterangan_lembur, entered_by)
+                                VALUES (?, ?, ?, ?, ?, ?, ?)|)
     || $form->dberror;
 
   my $entered_by = $form->{login};
@@ -965,10 +965,17 @@ sub save_attendance {
     # Hadir tidak menyimpan keterangan; hanya absen yang perlu alasan.
     $keterangan = "" unless $absen;
 
+    my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
+    # Lembur hanya masuk akal kalau karyawan hadir.
+    $lembur = 0 if $absen;
+    my $keterangan_lembur = $form->{"keterangan_lembur_$id"};
+    $keterangan_lembur = "" unless defined $keterangan_lembur;
+    $keterangan_lembur = "" unless $lembur;
+
     $delete->execute($id, $iso) || $form->dberror;
 
     # Simpan selalu (hadir maupun absen) supaya rekap bisa menghitung hari hadir.
-    $insert->execute($id, $iso, $absen, $keterangan, $entered_by) || $form->dberror;
+    $insert->execute($id, $iso, $absen, $keterangan, $lembur, $keterangan_lembur, $entered_by) || $form->dberror;
   }
 
   $dbh->commit;
@@ -983,6 +990,7 @@ sub update_attendance_detail {
 
   my $update = $dbh->prepare(qq|UPDATE employee_attendance
                                 SET absen = ?, keterangan = ?,
+                                    lembur = ?, keterangan_lembur = ?,
                                     entered_by = ?, updated_at = now()
                                 WHERE employee_id = ? AND attdate = ?|)
     || $form->dberror;
@@ -1008,7 +1016,13 @@ sub update_attendance_detail {
     # otomatis dikosongkan saat status diubah menjadi hadir.
     $keterangan = "" unless $absen;
 
-    $update->execute($absen, $keterangan, $entered_by, $emp_id, $attdate)
+    my $lembur = ($form->{"rekap_lembur_$i"}) ? 1 : 0;
+    $lembur = 0 if $absen;
+    my $keterangan_lembur = $form->{"rekap_keterangan_lembur_$i"};
+    $keterangan_lembur = "" unless defined $keterangan_lembur;
+    $keterangan_lembur = "" unless $lembur;
+
+    $update->execute($absen, $keterangan, $lembur, $keterangan_lembur, $entered_by, $emp_id, $attdate)
       || $form->dberror;
   }
 
@@ -1066,7 +1080,8 @@ sub attendance_report {
 
       $query = qq|SELECT a.attdate,
                           CASE WHEN a.absen THEN 1 ELSE 0 END AS absen,
-                          a.keterangan, a.entered_by,
+                          CASE WHEN a.lembur THEN 1 ELSE 0 END AS lembur,
+                          a.keterangan, a.keterangan_lembur, a.entered_by,
                           e.id AS employee_id, e.name, e.employeenumber
                    FROM employee_attendance a
                    JOIN employee e ON e.id = a.employee_id
@@ -1116,6 +1131,7 @@ sub attendance_summary {
     # Hitung hari hadir/absen per karyawan, semua karyawan tetap tampil.
     my $query = qq|SELECT e.id, e.name, e.employeenumber,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND NOT a.absen THEN 1 ELSE 0 END), 0) AS hadir,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.lembur THEN 1 ELSE 0 END), 0) AS lembur,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.absen THEN 1 ELSE 0 END), 0) AS absen
                    FROM employee e
                    LEFT JOIN employee_attendance a

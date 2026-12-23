@@ -1260,11 +1260,16 @@ sub absensi {
       $ref->{absen} = ($form->{"absen_$ref->{id}"}) ? 1 : 0;
       $ref->{keterangan} = $form->{"keterangan_$ref->{id}"}
         if defined $form->{"keterangan_$ref->{id}"};
+      $ref->{lembur} = ($form->{"lembur_$ref->{id}"}) ? 1 : 0;
+      $ref->{keterangan_lembur} = $form->{"keterangan_lembur_$ref->{id}"}
+        if defined $form->{"keterangan_lembur_$ref->{id}"};
     }
   } else {
     for $ref (@{ $form->{all_employee} }) {
       $ref->{absen} = 0;
       $ref->{keterangan} = '';
+      $ref->{lembur} = 0;
+      $ref->{keterangan_lembur} = '';
     }
   }
 
@@ -1292,6 +1297,29 @@ sub absensi {
 
   &calendar;
   &check_all(qw(allbox absen_));
+
+  print qq|
+<script language="javascript">
+<!--
+
+function CheckAllLembur() {
+
+  var frm = document.forms[0];
+  if (!frm) return;
+  var el = frm.elements;
+  var allbox = el['allbox_lembur'];
+  var checked = (allbox && allbox.checked) ? true : false;
+
+  for (var i = 0; i < el.length; i++) {
+    if (el[i].type == 'checkbox' && el[i].name && /^lembur_/.test(el[i].name)) {
+      el[i].checked = checked;
+    }
+  }
+}
+
+// -->
+</script>
+|;
 
   print qq|
 <body>
@@ -1346,15 +1374,17 @@ sub absensi {
     <td>
       <table width=100%>
         <tr>
-          <td colspan=3 align=left><b>$employee_count</b></td>
+          <td colspan=5 align=left><b>$employee_count</b></td>
         </tr>
         <tr>
-          <th class=listheading colspan=3>Absensi : $attdate_disp</th>
+          <th class=listheading colspan=5>Absensi : $attdate_disp</th>
         </tr>
-        <tr>
+        <tr height=24>
           <th align=center>|.$locale->text('Nama Karyawan').qq|</th>
-          <th align=center><input name="allbox" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" onChange="CheckAll();"></th>
+          <th align=center><input name="allbox" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Absen').qq|" onChange="CheckAll();"></th>
           <th align=center>|.$locale->text('Keterangan').qq|</th>
+          <th align=center><input name="allbox_lembur" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Lembur').qq|" onChange="CheckAllLembur();"></th>
+          <th align=center>|.$locale->text('Keterangan Lembur').qq|</th>
         </tr>
 |;
 
@@ -1364,14 +1394,18 @@ sub absensi {
     $i++;
     $j = $i % 2;
     $checked = ($ref->{absen}) ? "checked" : "";
+    $checked_lembur = ($ref->{lembur}) ? "checked" : "";
     $count_absen++ if $checked;
     $name = $form->quote($ref->{name});
     $keterangan = $form->quote($ref->{keterangan});
+    $keterangan_lembur = $form->quote($ref->{keterangan_lembur});
     print qq|
         <tr class=listrow$j>
           <td>$name&nbsp;</td>
           <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked></td>
           <td align=center><input name="keterangan_$ref->{id}" style="width:100%" value="$keterangan"></td>
+          <td align=center><input name="lembur_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lembur></td>
+          <td align=center><input name="keterangan_lembur_$ref->{id}" style="width:100%" value="$keterangan_lembur"></td>
         </tr>
 |;
   }
@@ -1379,13 +1413,13 @@ sub absensi {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=3>|.$locale->text('Tidak ada karyawan').qq|</td>
+          <td colspan=5>|.$locale->text('Tidak ada karyawan').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <td colspan=3>&nbsp;</td>
+          <td colspan=5>&nbsp;</td>
         </tr>
 |;
   }
@@ -1634,7 +1668,7 @@ sub rekap_absensi_report {
     <td>
 |;
 
-  @detail_columns = qw(date name employeenumber status keterangan entered_by);
+  @detail_columns = qw(date name employeenumber status keterangan lembur keterangan_lembur entered_by);
   @detail_columns = $form->sort_columns(@detail_columns)
     if (($form->{sort} || '') eq 'name');
 
@@ -1643,6 +1677,8 @@ sub rekap_absensi_report {
   $column_header{employeenumber} = qq|<th align=left>|.$locale->text('Employee Number').qq|</th>|;
   $column_header{status} = qq|<th>|.$locale->text('Status').qq|</th>|;
   $column_header{keterangan} = qq|<th align=left>|.$locale->text('Keterangan').qq|</th>|;
+  $column_header{lembur} = qq|<th>|.$locale->text('Lembur').qq|</th>|;
+  $column_header{keterangan_lembur} = qq|<th align=left>|.$locale->text('Keterangan Lembur').qq|</th>|;
   $column_header{entered_by} = qq|<th align=left>|.$locale->text('Diisi oleh').qq|</th>|;
 
   print qq|
@@ -1666,8 +1702,10 @@ sub rekap_absensi_report {
     $displaydate = $locale->date(\%myconfig, "$yy$mm$dd");
     $rekap_absen_selected = ($ref->{absen}) ? " selected" : "";
     $rekap_hadir_selected = ($ref->{absen}) ? "" : " selected";
+    $rekap_lembur_checked = ($ref->{lembur}) ? "checked" : "";
     $name = $form->quote($ref->{name});
     $keterangan = $form->quote($ref->{keterangan});
+    $keterangan_lembur = $form->quote($ref->{keterangan_lembur});
     $entered_by = $form->quote($ref->{entered_by});
     $employeenumber = $form->quote($ref->{employeenumber});
     $column_data{date} = qq|<td nowrap>$displaydate</td>|;
@@ -1675,6 +1713,8 @@ sub rekap_absensi_report {
     $column_data{employeenumber} = qq|<td>$employeenumber&nbsp;</td>|;
     $column_data{status} = qq|<td align=center><select name="rekap_absen_$i"><option value=0$rekap_hadir_selected>|.$locale->text('Hadir').qq|</option><option value=1$rekap_absen_selected>|.$locale->text('Absen').qq|</option></select></td>|;
     $column_data{keterangan} = qq|<td align=center><input type=hidden name="rekap_emp_$i" value="$ref->{employee_id}"><input type=hidden name="rekap_date_$i" value="$ref->{attdate}"><input name="rekap_keterangan_$i" style="width:100%" value="$keterangan"></td>|;
+    $column_data{lembur} = qq|<td align=center><input name="rekap_lembur_$i" class=checkbox type=checkbox value=1 $rekap_lembur_checked></td>|;
+    $column_data{keterangan_lembur} = qq|<td align=center><input name="rekap_keterangan_lembur_$i" style="width:100%" value="$keterangan_lembur"></td>|;
     $column_data{entered_by} = qq|<td>$entered_by&nbsp;</td>|;
 
     # seperti daftar customer: nilai kolom yang di-sort tidak diulang
@@ -1699,13 +1739,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=6>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=8>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=6>&nbsp;</th>
+          <th colspan=8>&nbsp;</th>
         </tr>
 |;
   }
@@ -1768,12 +1808,13 @@ sub rekap_absensi_summary {
     $rows .= '<tr>'
       . '<td align=right>'.$name.'</td>'
       . '<td align=right>'.$ref->{hadir}.'</td>'
+      . '<td align=right>'.$ref->{lembur}.'</td>'
       . '<td align=right>'.$ref->{absen}.'</td>'
       . '</tr>';
   }
 
   if (!$i) {
-    $rows = '<tr><td colspan=3 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
+    $rows = '<tr><td colspan=4 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
   }
 
   print qq|
@@ -1782,11 +1823,13 @@ sub rekap_absensi_summary {
     <col style="width:20%">
     <col style="width:0.5%">
     <col style="width:0.5%">
+    <col style="width:0.5%">
   </colgroup>
-  <tr><th colspan=3 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
+  <tr><th colspan=4 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
   <tr>
     <th align=right>|.$locale->text('Nama Karyawan').qq|</th>
     <th align=right>|.$locale->text('Hadir').qq|</th>
+    <th align=right>|.$locale->text('Lembur').qq|</th>
     <th align=right>|.$locale->text('Absen').qq|</th>
   </tr>
   $rows

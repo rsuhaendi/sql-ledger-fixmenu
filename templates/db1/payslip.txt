@@ -45,6 +45,7 @@ Deduction
               Gross Pay <%gross align=right width=13%>
              Deductions <%withheld align=right width=13%>
                 Net Pay <%net align=right width=13%>
+<%text_amount%> <%decimal%>/100
 -------------------------------------
 <%if account%>
 Paid From: <%account%>

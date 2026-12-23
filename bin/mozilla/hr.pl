@@ -1281,7 +1281,7 @@ function CheckAllAtt(prefix) {
   var re = new RegExp('^' + prefix + '_');
 
   for (var i = 0; i < el.length; i++) {
-    if (el[i].type == 'checkbox' && el[i].name && re.test(el[i].name)) {
+    if (el[i].type == 'checkbox' && el[i].name && re.test(el[i].name) && !el[i].disabled) {
       el[i].checked = checked;
 
       var id = el[i].name.replace(/^[a-z]+_/, '');
@@ -1389,6 +1389,15 @@ sub absensi {
   my $attnum = $form->datetonum(\%myconfig, $form->{attdate});
   my $todaynum = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
 
+  # Tanggal sudah lewat: hanya baris yang datanya sudah tersimpan yang
+  # dikunci; karyawan tanpa data tetap bisa diinput. Koreksi lewat Rekap.
+  my $past = ($attnum =~ /^\d{8}$/ && $attnum < $todaynum) ? 1 : 0;
+  my %row_has_data;
+  for $ref (@{ $form->{all_employee} }) {
+    $row_has_data{$ref->{id}} = defined $ref->{hadir} ? 1 : 0;
+  }
+  my $editable_rows = grep { !($past && $row_has_data{$_->{id}}) } @{ $form->{all_employee} };
+
   # Hadir otomatis mengikuti hari berjalan: untuk tanggal hari ini atau
   # sebelumnya, karyawan tanpa data dicentang Hadir. Hari Minggu bukan hari
   # kerja, jadi tidak otomatis Hadir (Piket/Lembur tetap bisa diisi).
@@ -1410,6 +1419,8 @@ sub absensi {
   # Tombol Update: tampilkan isian yang baru diketik (belum disimpan).
   if ($form->{absensi_update}) {
     for $ref (@{ $form->{all_employee} }) {
+      # Baris terkunci tidak ikut terkirim; jangan timpa tampilannya.
+      next if ($past && $row_has_data{$ref->{id}});
       $ref->{absen} = ($form->{"absen_$ref->{id}"}) ? 1 : 0;
       $ref->{piket} = ($form->{"piket_$ref->{id}"}) ? 1 : 0;
       $ref->{lembur} = ($form->{"lembur_$ref->{id}"}) ? 1 : 0;
@@ -1525,13 +1536,14 @@ sub absensi {
     $ket = $ref->{keterangan};
     $ket = $ref->{keterangan_lembur} if (!defined $ket || $ket eq '');
     $keterangan = $form->quote($ket);
-    $ket_disabled = ($ref->{absen} || $ref->{piket} || $ref->{lembur}) ? "" : " disabled";
+    my $row_disabled = ($past && $row_has_data{$ref->{id}}) ? " disabled" : "";
+    $ket_disabled = $row_disabled || (($ref->{absen} || $ref->{piket} || $ref->{lembur}) ? "" : " disabled");
     print qq|
         <tr class=listrow$j>
           <td>$name&nbsp;</td>
-          <td align=center><input name="lembur_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lembur onClick="AttToggle(this)"></td>
-          <td align=center><input name="piket_$ref->{id}" class=checkbox type=checkbox value=1 $checked_piket onClick="AttToggle(this)"></td>
-          <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked_absen onClick="AttToggle(this)"></td>
+          <td align=center><input name="lembur_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lembur onClick="AttToggle(this)"$row_disabled></td>
+          <td align=center><input name="piket_$ref->{id}" class=checkbox type=checkbox value=1 $checked_piket onClick="AttToggle(this)"$row_disabled></td>
+          <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked_absen onClick="AttToggle(this)"$row_disabled></td>
           <td align=center><input name="keterangan_$ref->{id}" style="width:100%" value="$keterangan"$ket_disabled></td>
         </tr>
 |;
@@ -1564,11 +1576,15 @@ sub absensi {
 
 |;
 
-  %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
-             'Save' => { ndx => 2, key => 'S', value => $locale->text('Save') },
-            );
+  print qq|<p><i>|.$locale->text('Baris yang sudah tersimpan pada tanggal lampau tidak bisa diubah. Koreksi data melalui Rekap Absensi.').qq|</i></p>\n| if ($past && grep { $row_has_data{$_->{id}} } @{ $form->{all_employee} });
 
-  $form->print_button(\%button);
+  if ($editable_rows) {
+    %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
+               'Save' => { ndx => 2, key => 'S', value => $locale->text('Save') },
+              );
+
+    $form->print_button(\%button);
+  }
 
   print qq|
 </form>

@@ -3688,9 +3688,9 @@ sub payroll_print_selected {
     print $out qq|<html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-td { width: ${cellpct}%; height: ${rowh_css}mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td { width: ${cellpct}%; height: ${rowh_css}mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; text-align: center; }
 td + td { border-left: 1px dashed #000; }
-pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
+pre { display: inline-block; margin: 0; text-align: left; font-size: ${fs}pt; line-height: 1.25; }
 </style></head><body>
 |;
 

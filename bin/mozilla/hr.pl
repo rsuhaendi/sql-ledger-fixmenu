@@ -1737,6 +1737,10 @@ sub rekap_absensi_report {
   $form->{db} = 'rekap';
   $form->{report} = 1;
 
+  # default: urutkan tanggal terbaru di baris paling atas
+  $form->{sort} ||= 'date';
+  $form->{direction} ||= 'DESC';
+
   $form->sort_order();
 
   $href = "$form->{script}?action=rekap_absensi_report&db=rekap&path=$form->{path}&login=$form->{login}";

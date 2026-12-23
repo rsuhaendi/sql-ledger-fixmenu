@@ -1081,18 +1081,23 @@ sub piket_schedule {
 
   $dbh->disconnect;
 
-  # pilih yang paling sedikit dapat giliran (termasuk periode lampau),
-  # acak di antara yang jumlahnya sama, dan hindari dua kali berturut-turut
+  # siklus penuh: tiap karyawan kebagian sekali dulu sebelum diulang.
+  # Urutan tiap siklus diacak, yang total piketnya lebih sedikit didahulukan,
+  # dan orang terakhir tidak boleh langsung jadi yang pertama.
+  my @cycle;
   my $last_id = 0;
   my $i = 0;
   for my $ref (@holiday) {
     for my $slot (1 .. $slots) {
-      my $min;
-      for (@employee) { $min = $total{$_->{id}} if !defined $min || $total{$_->{id}} < $min }
-      my @cand = grep { $total{$_->{id}} == $min } @employee;
-      my @other = grep { $_->{id} != $last_id } @cand;
-      @cand = @other if @other;
-      my $e = $cand[int(rand(@cand))];
+      if (!@cycle) {
+        my %rnd = map { $_->{id} => rand } @employee;
+        @cycle = sort { $total{$a->{id}} <=> $total{$b->{id}} || $rnd{$a->{id}} <=> $rnd{$b->{id}} } @employee;
+        if (@cycle > 1 && $cycle[0]{id} == $last_id) {
+          my $k = 1 + int(rand($#cycle));
+          @cycle[0, $k] = @cycle[$k, 0];
+        }
+      }
+      my $e = shift @cycle;
       $total{$e->{id}}++;
       $last_id = $e->{id};
       $i++;

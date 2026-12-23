@@ -2089,7 +2089,10 @@ sub hari_libur {
   </tr>
 </table>
 
-<br>
+<input type=hidden name=holiday_rows value="$i">
+<input type=hidden name=action value="hari_libur_add">
+<input class=submit type=submit name=hari_libur_save value="|.$locale->text('Hapus Terpilih').qq|">
+<div style="height:10px"></div>
 
 <table>
   <tr>
@@ -2097,20 +2100,14 @@ sub hari_libur {
     <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
   </tr>
   <tr>
-    <th align=right nowrap><b>Description</b></th>
-    <td><input name=holiday_description size=30></td>
+    <th align=right valign=top nowrap><b>Description</b></th>
+    <td><input name=holiday_description size=45><div style="margin-top:4px"><input class=submit type=submit name=hari_libur_add value="|.$locale->text('Tambah').qq|"></div></td>
   </tr>
   <tr>
-    <th align=right nowrap>|.$locale->text('Update dari Internet').qq|</th>
-    <td><input name=holiday_url size=45 value="|.$form->quote($form->{holiday_url}).qq|"></td>
-    <td><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"> <input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></td>
+    <th align=right valign=top nowrap>|.$locale->text('Update dari Internet').qq|</th>
+    <td><input name=holiday_url size=45 value="|.$form->quote($form->{holiday_url}).qq|"><div style="margin-top:4px"><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"> <input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></div></td>
   </tr>
 </table>
-
-<input type=hidden name=holiday_rows value="$i">
-<input type=hidden name=action value="hari_libur_add">
-<input class=submit type=submit name=hari_libur_add value="|.$locale->text('Tambah').qq|">
-<input class=submit type=submit name=hari_libur_save value="|.$locale->text('Hapus Terpilih').qq|">
 |;
 
   if ($form->{menubar}) {

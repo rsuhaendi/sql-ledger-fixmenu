@@ -1650,7 +1650,6 @@ sub rekap_absensi_report {
   print qq|
       <table width=100%>
         <tr class=listheading>
-          <th class=listheading width=1%>&nbsp;</th>
 |;
 
   for (@detail_columns) { print "$column_header{$_}\n" }
@@ -1693,7 +1692,6 @@ sub rekap_absensi_report {
 
     print qq|
         <tr class=listrow$j>
-          <td align=right>$i</td>
 |;
 
     for (@detail_columns) { print "$column_data{$_}\n" }
@@ -1708,15 +1706,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=7>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=6>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=4 align=left>|.$locale->text('Total').qq|</th>
-          <th>$form->{total_absen}</th>
-          <th colspan=2 align=left>$form->{total_records} |.$locale->text('baris data').qq|</th>
+          <th colspan=6>&nbsp;</th>
         </tr>
 |;
   }

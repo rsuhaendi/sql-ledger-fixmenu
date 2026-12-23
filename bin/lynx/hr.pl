@@ -1980,6 +1980,12 @@ sub jadwal_piket_delete {
 
   $form->{title} = $locale->text('Confirm!');
 
+  # info jadwal yang akan dihapus
+  HR->piket_schedule_details(\%myconfig, \%$form);
+
+  my $pfrom = $locale->date(\%myconfig, $form->{transdatefrom});
+  my $pto = $locale->date(\%myconfig, $form->{transdateto});
+
   $form->header;
 
   print qq|
@@ -1996,6 +2002,9 @@ sub jadwal_piket_delete {
 <h2 class=confirm>$form->{title}</h2>
 
 <h4>|.$locale->text('Are you sure you want to delete this schedule').qq|?</h4>
+
+<p>|.$locale->text('Period').qq| : $pfrom - $pto<br>
+|.$locale->text('Dibuat').qq| : $form->{schedule_created}</p>
 
 <input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
 </form>

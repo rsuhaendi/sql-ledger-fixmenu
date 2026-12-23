@@ -3659,7 +3659,7 @@ sub payroll_print_selected {
       my $slip = do { local $/; <$in> };
       close($in);
       unlink $file;
-      for ($slip) { s/&/&amp;/g; s/</&lt;/g; s/>/&gt;/g }
+      for ($slip) { s/[ \t]+$//mg; s/&/&amp;/g; s/</&lt;/g; s/>/&gt;/g }
       push @slips, $slip;
     }
 
@@ -3690,7 +3690,8 @@ sub payroll_print_selected {
     $fs = $fsh if $fsh < $fs;
     $fs = 6.5 if $fs > 6.5;
     $fs = 2 if $fs < 2;
-    $fs = sprintf("%.1f", $fs);
+    # wkhtmltopdf merender 1pt CSS = 0.75pt PDF, jadi skala dibalik
+    $fs = sprintf("%.1f", $fs * 4 / 3);
     my $cellpct = sprintf("%.2f", 100 / $cols);
 
     my $html = "$userspath/${fileid}_payslip.html";

@@ -17,13 +17,13 @@ Source: <%source%>
 Wage                 Qty        Total
 -------------------------------------
 <%foreach wage%>
-<%wage align=left width=20%><%qty align=right width=4%><%pay align=right width=13%>
+<%wage align=left width=20%><%qty align=center width=4%><%pay align=right width=13%>
 <%end wage%>
                  Gross: <%gross align=right width=13%>
-Deduction                      Amount
+Deduction
 -------------------------------------
 <%foreach deduction%>
-<%deduction align=left width=24%><%deduct align=right width=13%>
+<%deduction align=left width=24%><%deduct align=center width=13%>
 <%end deduction%>
               Withheld: <%withheld align=right width=13%>
 -------------------------------------

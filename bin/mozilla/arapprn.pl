@@ -539,9 +539,13 @@ sub print_payslip {
       push @a, "deduction_$i";
 
       push @{ $form->{deduction} }, $form->{"deduction_$i"};
-      # potongan absensi ditampilkan minus, potongan lain tetap positif
-      $form->{"deduct_$i"} =~ s/-// unless (($form->{"deduction_id_$i"} || '') eq 'absensi');
-      push @{ $form->{deduct} }, $form->{"deduct_$i"};
+      # potongan absensi ditampilkan jumlah hari absen, potongan lain nominal
+      if (($form->{"deduction_id_$i"} || '') eq 'absensi') {
+	push @{ $form->{deduct} }, ($form->{att_absen} || 0);
+      } else {
+	$form->{"deduct_$i"} =~ s/-//;
+	push @{ $form->{deduct} }, $form->{"deduct_$i"};
+      }
     }
   }
 

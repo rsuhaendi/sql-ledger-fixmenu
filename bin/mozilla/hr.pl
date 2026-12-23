@@ -2422,13 +2422,18 @@ sub payroll_header {
     print qq|
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Absensi').qq|</th>
-		<td nowrap>$form->{att_period}</td>
-	      </tr>
-	      <tr>
-		<td></td>
-		<td nowrap>|.$locale->text('Hadir').qq| $form->{att_hadir}, |.$locale->text('Lembur').qq| $form->{att_lembur}, |.$locale->text('Piket').qq| $form->{att_piket}, |.$locale->text('Absen').qq| $form->{att_absen}</td>
+		<td>$form->{att_period}</td>
 	      </tr>
 |;
+
+    for ([ 'Hadir', 'att_hadir' ], [ 'Piket', 'att_piket' ], [ 'Lembur', 'att_lembur' ], [ 'Absen', 'att_absen' ]) {
+      print qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text($_->[0]).qq|</th>
+		<td>$form->{$_->[1]}</td>
+	      </tr>
+|;
+    }
   }
 
   print qq|

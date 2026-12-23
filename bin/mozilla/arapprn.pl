@@ -576,6 +576,9 @@ sub print_payslip {
     $form->{$_} = $form->format_amount(\%myconfig, $form->{$_}, $form->{precision}, "0") unless $form->{$_};
   }
 
+  # potongan ditampilkan minus (mengurangi gaji)
+  $form->{deductions_display} = ($form->{withheld} =~ /[1-9]/) ? "-$form->{withheld}" : $form->{withheld};
+
   $form->{templates} = "$templates/$myconfig{templates}";
   $form->{IN} = "$form->{formname}.$form->{format}";
 

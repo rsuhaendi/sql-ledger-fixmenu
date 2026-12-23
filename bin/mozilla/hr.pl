@@ -1352,9 +1352,9 @@ sub absensi {
           <th class=listheading colspan=3>Absensi : $attdate_disp</th>
         </tr>
         <tr>
-          <th align=left>|.$locale->text('Nama Karyawan').qq|</th>
-          <th><input name="allbox" type=checkbox class=checkbox value="1" onChange="CheckAll();"></th>
-          <th align=left>|.$locale->text('Keterangan').qq|</th>
+          <th align=center>|.$locale->text('Nama Karyawan').qq|</th>
+          <th align=center><input name="allbox" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" onChange="CheckAll();"></th>
+          <th align=center>|.$locale->text('Keterangan').qq|</th>
         </tr>
 |;
 
@@ -1385,9 +1385,7 @@ sub absensi {
   } else {
     print qq|
         <tr class=listtotal>
-          <td>&nbsp;</td>
-          <th class=listtotal align=right>$count_absen</th>
-          <td>&nbsp;</td>
+          <td colspan=3>&nbsp;</td>
         </tr>
 |;
   }
@@ -1771,18 +1769,16 @@ sub rekap_absensi_summary {
 
   for $ref (@{ $form->{attendance_summary} }) {
     $i++;
-    $total = $ref->{hadir} + $ref->{absen};
     $name = $escape->($ref->{name});
     $rows .= '<tr>'
       . '<td align=right>'.$name.'</td>'
       . '<td align=right>'.$ref->{hadir}.'</td>'
       . '<td align=right>'.$ref->{absen}.'</td>'
-      . '<td align=right>'.$total.'</td>'
       . '</tr>';
   }
 
   if (!$i) {
-    $rows = '<tr><td colspan=4 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
+    $rows = '<tr><td colspan=3 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
   }
 
   print qq|
@@ -1791,14 +1787,12 @@ sub rekap_absensi_summary {
     <col style="width:20%">
     <col style="width:0.5%">
     <col style="width:0.5%">
-    <col style="width:0.5%">
   </colgroup>
-  <tr><th colspan=4 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
+  <tr><th colspan=3 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
   <tr>
     <th align=right>|.$locale->text('Nama Karyawan').qq|</th>
     <th align=right>|.$locale->text('Hadir').qq|</th>
     <th align=right>|.$locale->text('Absen').qq|</th>
-    <th align=right>|.$locale->text('Total').qq|</th>
   </tr>
   $rows
 </table>

@@ -3529,14 +3529,8 @@ function CheckAllPayroll(cb) {
   $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
   for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
 
-  $cols = $form->{payroll_cols} || 3;
-  $colsoption = qq|<option value="2">2</option>
-<option value="3">3</option>|;
-  $colsoption =~ s/(<option value="$cols")/$1 selected/;
-
   print qq|<select name=payroll_format>$formatoption</select>
 <select name=payroll_media>$mediaoption</select>
-<select name=payroll_cols title="Kolom">$colsoption</select>
 <input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
 <input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
@@ -3645,13 +3639,11 @@ sub payroll_print_selected {
   my $combined = "$userspath/${fileid}_payslip.$outformat";
 
   if ($nup) {
-    # Susun payslip TXT dalam grid di halaman A4 portrait; tinggi tiap
-    # payslip 65mm sebagai panduan potong, sel kosong tidak digambar.
-    my $cols = ($form->{payroll_cols} =~ /^\d+$/ && $form->{payroll_cols} >= 1) ? $form->{payroll_cols} : 2;
-    my $sliph = 65;   # mm, tinggi satu payslip
-    # wkhtmltopdf merender satuan CSS lebih kecil dari ukuran PDF,
-    # jadi tinggi CSS dikompensasi agar hasil cetak tepat 65mm.
-    my $sliph_css = sprintf("%.1f", $sliph / 0.767);
+    # Payslip seukuran uang Rp100.000 posisi portrait: lebar 65mm,
+    # tinggi mengikuti isi sampai maksimum 151mm.
+    my $cols = 3;
+    my $slipw = 65;    # mm, lebar slip (lebar uang portrait)
+    my $sliph = 151;   # mm, tinggi maksimum (tinggi uang portrait)
 
     my @slips;
     for my $file (@files) {
@@ -3673,13 +3665,20 @@ sub payroll_print_selected {
     $maxlen = 1 unless $maxlen;
 
     my $orientation = 'Portrait';
-    my ($pgw, $pgh) = (200, 287);   # mm, area cetak A4
-    my $rows = int($pgh / $sliph) || 1;
-    my $fs  = (($pgw / $cols - 4) * 2.845) / ($maxlen * 0.62);
+    my ($pgw, $pgh) = (195, 287);   # mm, A4 portrait dengan margin kiri/kanan 7.5mm
+    my $fs  = (($slipw - 4) * 2.845) / ($maxlen * 0.62);
     my $fsh = (($sliph - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;
     $fs = 6.5 if $fs > 6.5;
     $fs = 2 if $fs < 2;
+
+    # tinggi baris seragam: isi slip terbesar + padding; CSS dikompensasi
+    # karena wkhtmltopdf merender satuan CSS lebih kecil dari ukuran PDF
+    my $rowh = $maxlines * $fs * 1.25 / 2.845 + 3;
+    $rowh = $sliph if $rowh > $sliph;
+    my $rowh_css = sprintf("%.1f", $rowh / 0.767);
+    my $rows = int($pgh / $rowh) || 1;
+
     # wkhtmltopdf merender 1pt CSS = 0.75pt PDF, jadi skala dibalik
     $fs = sprintf("%.1f", $fs * 4 / 3);
     my $cellpct = sprintf("%.2f", 100 / $cols);
@@ -3689,7 +3688,7 @@ sub payroll_print_selected {
     print $out qq|<html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-td { width: ${cellpct}%; height: ${sliph_css}mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td { width: ${cellpct}%; height: ${rowh_css}mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
 td + td { border-left: 1px dashed #000; }
 pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
 </style></head><body>
@@ -3716,7 +3715,7 @@ pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
 
     system("wkhtmltopdf", "--quiet", "--page-size", "A4", "--orientation", $orientation,
            "--margin-top", "5mm", "--margin-bottom", "5mm",
-           "--margin-left", "5mm", "--margin-right", "5mm",
+           "--margin-left", "7.5mm", "--margin-right", "7.5mm",
            $html, $combined);
     unlink $html;
     $form->error($locale->text('Gagal membuat PDF')) unless -s $combined;

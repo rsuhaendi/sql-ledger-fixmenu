@@ -539,7 +539,8 @@ sub print_payslip {
       push @a, "deduction_$i";
 
       push @{ $form->{deduction} }, $form->{"deduction_$i"};
-      $form->{"deduct_$i"} =~ s/-//;
+      # potongan absensi ditampilkan minus, potongan lain tetap positif
+      $form->{"deduct_$i"} =~ s/-// unless (($form->{"deduction_id_$i"} || '') eq 'absensi');
       push @{ $form->{deduct} }, $form->{"deduct_$i"};
     }
   }

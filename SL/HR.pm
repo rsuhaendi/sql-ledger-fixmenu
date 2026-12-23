@@ -1623,12 +1623,12 @@ sub payroll_transactions {
   my $wth = $dbh->prepare($query);
 
   # Potongan absensi tidak disimpan di pay_trans, hanya baris AP-nya di
-  # acc_trans dengan memo 'Absensi' (lihat post_transaction). Tanda amount
-  # bisa debit (+) atau kredit (-) tergantung posting, jadi pakai nilai
-  # absolut lalu tampilkan minus seperti kolom potongan lainnya.
+  # acc_trans dengan memo 'Absensi'/'Absen' (lihat post_transaction). Tanda
+  # amount bisa debit (+) atau kredit (-) tergantung posting, jadi pakai
+  # nilai absolut lalu tampilkan minus seperti kolom potongan lainnya.
   $query = qq|SELECT SUM(ABS(amount))
               FROM acc_trans
-              WHERE trans_id = ? AND memo = 'Absensi'|;
+              WHERE trans_id = ? AND memo IN ('Absensi', 'Absen')|;
   my $ath = $dbh->prepare($query) || $form->dberror($query);
 
   my $ok;
@@ -1752,11 +1752,11 @@ sub payroll_recap {
   my $pth = $dbh->prepare($query) || $form->dberror($query);
 
   # Potongan absensi tidak disimpan di pay_trans, hanya baris AP-nya di
-  # acc_trans dengan memo 'Absensi'. Tanda amount bisa debit (+) atau
-  # kredit (-) tergantung posting, jadi pakai nilai absolut.
+  # acc_trans dengan memo 'Absensi'/'Absen'. Tanda amount bisa debit (+)
+  # atau kredit (-) tergantung posting, jadi pakai nilai absolut.
   $query = qq|SELECT SUM(ABS(amount))
               FROM acc_trans
-              WHERE trans_id = ? AND memo = 'Absensi'|;
+              WHERE trans_id = ? AND memo IN ('Absensi', 'Absen')|;
   my $ath = $dbh->prepare($query) || $form->dberror($query);
 
   my %total;

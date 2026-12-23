@@ -2918,7 +2918,7 @@ sub update_payroll {
   if ($daily_rate && $form->{att_absen} && $temp{gross}) {
     $i++;
     $absence = $form->round_amount($form->{att_absen} * $daily_rate, $form->{precision});
-    $form->{"deduction_$i"} = $locale->text('Absensi');
+    $form->{"deduction_$i"} = $locale->text('Absen');
     $form->{"deduction_id_$i"} = 'absensi';
     $form->{"deduct_$i"} = $absence;
     $form->{absensi_accno} = $daily_accno;
@@ -3682,9 +3682,8 @@ sub payroll_print_selected {
     }
     $maxlen = 1 unless $maxlen;
 
-    # 3 kolom butuh kertas melebar; 2 kolom tetap portrait
-    my $orientation = ($cols > 2) ? 'Landscape' : 'Portrait';
-    my ($pgw, $pgh) = ($orientation eq 'Landscape') ? (287, 200) : (200, 287);   # mm, area cetak A4
+    my $orientation = 'Portrait';
+    my ($pgw, $pgh) = (200, 287);   # mm, area cetak A4
     my $fs  = (($pgw / $cols - 4) * 2.845) / ($maxlen * 0.62);
     my $fsh = (($pgh / $rows - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;

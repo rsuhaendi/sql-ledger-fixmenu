@@ -1,7 +1,7 @@
-<%company align=center width=60%>
-<%address align=center width=60%>
+<%company align=center width=64%>
+<%address align=center width=64%>
 
-                                  PAY SLIP
+                            PAY SLIP
 
 <%name%>
 <%address1%>
@@ -19,27 +19,27 @@
 <%country%>
 <%end country%>
 
-Date: <%datepaid%>                 Pay Period: <%dateto%>
+Date: <%datepaid%>        Pay Period: <%dateto%>
 Source: <%source%>
 
 <%text_amount%> <%decimal%>/100
 
-Wage                              Qty         Amount          Total
-------------------------------------------------------------------------------
+Wage                      Qty       Amount         Total
+----------------------------------------------------------------
 <%foreach wage%>
-<%wage align=left width=32%><%qty align=right width=5%><%amount align=right width=15%><%pay align=right width=15%>
+<%wage align=left width=26%><%qty align=right width=4%><%amount align=right width=13%><%pay align=right width=13%>
 <%end wage%>
-                                                          Gross: <%gross align=right width=15%>
+                                            Gross: <%gross align=right width=13%>
 
-Deduction                                              Amount
-------------------------------------------------------------------------------
+Deduction                                           Amount
+----------------------------------------------------------------
 <%foreach deduction%>
-<%deduction align=left width=47%><%deduct align=right width=15%>
+<%deduction align=left width=45%><%deduct align=right width=13%>
 <%end deduction%>
-                                                       Withheld: <%withheld align=right width=15%>
+                                         Withheld: <%withheld align=right width=13%>
 
-                                                            Net: <%net align=right width=15%>
+                                              Net: <%net align=right width=13%>
 
 <%memo%>
 
-<%company%>
+<%company align=center width=64%>

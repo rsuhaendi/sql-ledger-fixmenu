@@ -2710,6 +2710,11 @@ sub payroll_footer {
 
 sub update_payroll {
 
+  # Reset data akumulasi supaya aman dipanggil berulang (cetak massal).
+  %temp = ();
+  for (qw(attendance_summary att_hadir att_piket att_lembur att_absen)) { delete $form->{$_} }
+  for (qw(all_employeewage all_employeededuction all_deductionrate all_payrate deduct payrolldeduction)) { delete $form->{$_} }
+
   $upd = 1 if $form->{oldemployee} ne $form->{employee};
   $ap = $form->{ap};
   $pa = $form->{payment};
@@ -3230,9 +3235,10 @@ sub payroll_transactions {
   if ($form->{summary}) {
     @column_index = qw(employee paid);
   } else {
-    @column_index = qw(employee transdate payslip invnumber reference paid);
+    @column_index = qw(checked employee transdate payslip invnumber reference paid);
   }
   
+  $column_data{checked} = "<th>&nbsp;</th>";
   $column_data{employee} = "<th class=listheading>".$locale->text('Employee')."</th>";
   $column_data{transdate} = "<th class=listheading>".$locale->text('Date')."</th>";
   $column_data{invnumber} = "<th class=listheading>".$locale->text('AP')."</th>";
@@ -3262,6 +3268,8 @@ sub payroll_transactions {
   print qq|
 <body>
 
+<form method=post action=$form->{script}>
+
 <table width=100%>
   <tr>
     <th class=listtop>$form->{helpref}$form->{title}</a></th>
@@ -3290,8 +3298,10 @@ sub payroll_transactions {
 
   $l = $#{$form->{transactions}};
   $i = 0;
+  $n = 0;
   
   foreach $ref (@{ $form->{transactions} }) {
+    $n++;
 
     $form->{subtotalpaid} = 0 if $sameitem ne $ref->{$form->{sort}};
 
@@ -3324,6 +3334,7 @@ sub payroll_transactions {
     $column_data{payslip} = "<td><a href=$form->{script}?action=edit&id=$ref->{id}&db=payroll&path=$form->{path}&login=$form->{login}&callback=$callback>$ref->{invnumber}&nbsp;</a></td>";
     $column_data{transdate} = "<td nowrap>$ref->{transdate}</td>";
     $column_data{employee} = "<td>$ref->{employee}</td>";
+    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1><input type=hidden name="id_$n" value="$ref->{id}"></td>|;
 
 
     if ($form->{summary}) {
@@ -3429,6 +3440,8 @@ sub payroll_transactions {
   
   }
   
+  $form->{rows} = $n;
+  
   # total
   for (@column_index) { $column_data{$_} = "<th>&nbsp;</th>" }
 
@@ -3465,14 +3478,12 @@ sub payroll_transactions {
 </table>
 
 <br>
-
-<form method=post action=$form->{script}>
 |;
 
   if ($form->{year} && $form->{month}) {
     for (qw(transdatefrom transdateto)) { delete $form->{$_} }
   }
-  $form->hide_form(qw(employee department paymentmethod transdatefrom transdateto month year interval summary l_subtotal));
+  $form->hide_form(qw(employee department paymentmethod transdatefrom transdateto month year interval summary l_subtotal rows));
 
   $form->hide_form(qw(callback path login report reportcode reportlogin db sort direction));
 
@@ -3490,8 +3501,7 @@ sub payroll_transactions {
   
   $form->print_button(\%button);
 
-  $pdfoption = ($latex) ? qq|<option value="pdf">PDF</option>| : "";
-  print qq|<select name=recap_format><option value="screen">|.$locale->text('Screen').qq| (TXT)</option>$pdfoption</select> <button class=submit type=submit name=action value="payroll_recap_print">|.$locale->text('Print').qq| |.$locale->text('Summary').qq|</button>|;
+  print qq|<button class=submit type=submit name=action value="payroll_print_selected">|.$locale->text('Print').qq|</button>|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
@@ -3531,13 +3541,50 @@ sub payroll_recap_print {
 
   $form->{templates} = "$templates/$myconfig{templates}";
   $form->{title} = $locale->text('Payroll Transactions');
-  $form->{format} = ($form->{recap_format} eq 'pdf') ? "pdf" : "txt";
+  $form->{format} = "txt";
   $form->{media} = "screen";
   $form->{IN} = "payslip_recap.txt";
-  $form->{IN} =~ s/txt$/tex/ if $form->{format} eq "pdf";
-  $form->{pre} = "<body bgcolor=#ffffff>\n<pre>" if $form->{format} eq "txt";
+  $form->{pre} = "<body bgcolor=#ffffff>\n<pre>";
 
   $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+
+}
+
+
+sub payroll_print_selected {
+
+  # Cetak payslip bersama untuk baris yang dicentang di daftar Payroll
+  # Transactions, memakai template TXT payslip yang sama dengan Print di
+  # Add Transaction.
+  my @ids;
+  for my $i (1 .. $form->{rows}) {
+    push @ids, $form->{"id_$i"} if $form->{"checked_$i"} && ($form->{"id_$i"} || '') =~ /^\d+$/;
+  }
+  $form->error($locale->text('Pilih dulu transaksi yang akan dicetak')) unless @ids;
+
+  $form->{formname} = 'payslip';
+  $form->{format} = 'txt';
+  $form->{media} = 'screen';
+  $form->{skiplock} = 1;
+
+  for my $id (@ids) {
+    # bersihkan data transaksi sebelumnya
+    for (keys %$form) {
+      delete $form->{$_} if /^(?:wage|pay|qty|amount|deduction|deduction_id|deduct|exempt|defer|rate|above)_\d+$/;
+    }
+    for (qw(wage pay qty amount deduction deduct)) { delete $form->{$_} }
+    for (qw(description source memo)) { delete $form->{$_} }
+
+    $form->{id} = $id;
+    HR->payroll_links(\%myconfig, \%$form);
+    $form->{datepaid} = $form->{transdate} unless $form->{datepaid};
+    $form->{oldemployee} = $form->{employee};
+    $form->{olddepartment} = $form->{department};
+    &update_payroll;
+    &print_payslip;
+  }
+
+  delete $form->{skiplock};
 
 }
 

@@ -1276,7 +1276,7 @@ sub payroll_links {
   # connect to database
   my $dbh = $form->dbconnect($myconfig);
   
-  $form->remove_locks($myconfig, $dbh);
+  $form->remove_locks($myconfig, $dbh) unless $form->{skiplock};
   
   my @var;
 
@@ -1443,7 +1443,7 @@ sub payroll_links {
 
     $form->all_references($dbh);
 
-    $form->create_lock($myconfig, $dbh, $form->{id}, 'hr');
+    $form->create_lock($myconfig, $dbh, $form->{id}, 'hr') unless $form->{skiplock};
     
   }
  

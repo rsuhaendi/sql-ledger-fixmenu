@@ -1,8 +1,7 @@
 <%company align=center width=50%>
 <%address align=center width=50%>
-==================================================
+--------------------------------------------------
                      PAY SLIP
-==================================================
 <%name%>
 <%address1%>
 <%if address2%>
@@ -27,7 +26,6 @@ Deduction                                   Amount
 <%deduction align=left width=37%><%deduct align=right width=13%>
 <%end deduction%>
                            Withheld: <%withheld align=right width=13%>
-==================================================
+--------------------------------------------------
                                 Net: <%net align=right width=13%>
-==================================================
 <%company align=center width=50%>

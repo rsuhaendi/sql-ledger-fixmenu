@@ -1654,6 +1654,57 @@ sub save_absensi {
 
 sub delete_rekap {
 
+  # Konfirmasi dulu, sama seperti hapus transaksi payslip
+  if (!$form->{confirm_rekap}) {
+
+    my $count = 0;
+    my $i = 0;
+    while (defined $form->{"rekap_emp_" . ($i + 1)}) {
+      $i++;
+      $count++ if $form->{"rekap_delete_$i"};
+    }
+
+    if (!$count) {
+      $form->{message} = $locale->text('Tidak ada data yang dihapus');
+      &rekap_absensi_report;
+      return;
+    }
+
+    $form->{title} = $locale->text('Confirm!');
+
+    $form->header;
+
+    print qq|
+<body>
+
+<form method=post action=$form->{script}>
+|;
+
+    $form->{action} = "yes";
+    $form->{confirm_rekap} = 1;
+    $form->hide_form(qw(db path login nextsub transdatefrom transdateto employee sort direction confirm_rekap));
+
+    # pertahankan baris terpilih; index harus utuh agar pasangan
+    # rekap_emp/rekap_date/rekap_delete tetap cocok
+    for my $j (1 .. $i) {
+      $form->hide_form("rekap_emp_$j", "rekap_date_$j", "rekap_delete_$j");
+    }
+
+    print qq|
+<h2 class=confirm>$form->{title}</h2>
+
+<h4>|.$locale->text('Are you sure you want to delete').qq| $count |.$locale->text('selected Attendance rows').qq|?</h4>
+
+<input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
+</form>
+
+</body>
+</html>
+|;
+
+    return;
+  }
+
   my $deleted = HR->delete_attendance_detail(\%myconfig, \%$form);
 
   $form->{message} = ($deleted)
@@ -2217,6 +2268,12 @@ sub delete_payroll {
 
 
 sub yes {
+
+  # Tombol Yes pada konfirmasi hapus Rekap Absensi
+  if ($form->{confirm_rekap}) {
+    &delete_rekap;
+    return;
+  }
 
   if (AA->delete_transaction(\%myconfig, \%$form)) {
     $form->redirect($locale->text('Transaction deleted!'));

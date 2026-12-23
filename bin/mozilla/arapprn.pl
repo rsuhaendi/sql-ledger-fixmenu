@@ -500,6 +500,12 @@ sub print_payslip {
  
   push @a, qw(ap payment employee paymentmethod department project gldescription source memo);
   $form->format_string(@a);
+
+  # data tambahan untuk slip yang lebih lengkap
+  $form->{reference} = $form->{invnumber};
+  $form->{period} = ($form->{datefrom} && $form->{dateto}) ? "$form->{datefrom} s/d $form->{dateto}" : "";
+  $form->{account} = $form->{payment};
+  $form->{account} =~ s/^[^-]*--//;
   
 
   use SL::CP;

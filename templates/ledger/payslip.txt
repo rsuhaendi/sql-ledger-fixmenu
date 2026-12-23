@@ -1,20 +1,36 @@
 <%company align=center width=37%>
 <%address align=center width=37%>
+<%if tel%>
+Tel: <%tel align=center width=37%>
+<%end tel%>
 -------------------------------------
               PAY SLIP
+-------------------------------------
+<%if reference%>
+No: <%reference%>
+<%end reference%>
+Date: <%datepaid align=right width=31%>
+<%if period%>
+Pay Period: <%period%>
+<%end period%>
+
 <%name%>
+<%if employeenumber%>
+ID: <%employeenumber%>
+<%end employeenumber%>
+<%if acsrole%>
+Jabatan: <%acsrole%>
+<%end acsrole%>
+<%if address1%>
 <%address1%>
+<%end address1%>
 <%if address2%>
 <%address2%>
 <%end address2%>
-<%city%><%if state%>, <%state%><%end state%> <%zipcode%>
-<%if country%>
-<%country%>
-<%end country%>
-Date: <%datepaid align=right width=31%>
-Pay Period: <%datefrom%> s/d <%dateto%>
-Source: <%source%>
-<%text_amount%> <%decimal%>/100
+<%if city%>
+<%city%>
+<%end city%>
+
 Wage                Qty         Total
 -------------------------------------
 <%foreach wage%>
@@ -29,3 +45,14 @@ Deduction
               Withheld: <%withheld align=right width=13%>
 -------------------------------------
                    Net: <%net align=right width=13%>
+<%if account%>
+Bayar dari: <%account%>
+<%end account%>
+<%if memo%>
+Catatan: <%memo%>
+<%end memo%>
+
+Tanda tangan,
+
+
+( <%name%> )

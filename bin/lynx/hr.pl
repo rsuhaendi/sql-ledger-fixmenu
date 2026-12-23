@@ -2275,6 +2275,12 @@ sub yes {
     return;
   }
 
+  # Tombol Yes pada konfirmasi hapus transaksi payroll terpilih
+  if ($form->{confirm_payroll}) {
+    &delete_payroll_selected;
+    return;
+  }
+
   if (AA->delete_transaction(\%myconfig, \%$form)) {
     $form->redirect($locale->text('Transaction deleted!'));
   }
@@ -3352,7 +3358,7 @@ function CheckAllPayroll(cb) {
     $column_data{payslip} = "<td><a href=$form->{script}?action=edit&id=$ref->{id}&db=payroll&path=$form->{path}&login=$form->{login}&callback=$callback>$ref->{invnumber}&nbsp;</a></td>";
     $column_data{transdate} = "<td nowrap>$ref->{transdate}</td>";
     $column_data{employee} = "<td>$ref->{employee}</td>";
-    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle"><input type=hidden name="id_$n" value="$ref->{id}"></td>|;
+    $column_data{checked} = qq|<td align=center><input name="checked_$n" class=checkbox type=checkbox value=1 style="margin:0; vertical-align:middle"><input type=hidden name="id_$n" value="$ref->{id}"><input type=hidden name="invid_$n" value="|.$form->quote($ref->{invnumber} || "").qq|"></td>|;
 
 
     if ($form->{summary}) {
@@ -3521,7 +3527,8 @@ function CheckAllPayroll(cb) {
 
   $form->print_button(\%button);
 
-  print qq|<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
+  print qq|<input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">
+<input class=submit type=submit name=payroll_delete_selected value="|.$locale->text('Delete').qq|">|;
 
   if ($form->{menubar}) {
     require "$form->{path}/menu.pl";
@@ -3572,6 +3579,11 @@ sub payroll_recap_print {
 
 
 sub payroll_print_selected {
+
+  if ($form->{payroll_delete_selected}) {
+    &payroll_delete_selected;
+    return;
+  }
 
   # Cetak payslip bersama untuk baris yang dicentang di daftar Payroll
   # Transactions, memakai template payslip yang sama dengan Print di
@@ -3764,6 +3776,70 @@ pre { display: inline-block; margin: 0; text-align: left; font-size: ${fs}pt; li
   }
 
   unlink $combined;
+
+}
+
+
+sub payroll_delete_selected {
+
+  my @ids;
+  for my $i (1 .. $form->{rows}) {
+    push @ids, $i if $form->{"checked_$i"} && ($form->{"id_$i"} || '') =~ /^\d+$/;
+  }
+  $form->error($locale->text('Pilih dulu transaksi yang akan dihapus')) unless @ids;
+
+  # konfirmasi dulu sebelum menghapus
+  $form->{title} = $locale->text('Confirm!');
+  $form->{confirm_payroll} = 1;
+  $form->{delete_count} = scalar @ids;
+  my $n = 0;
+  for my $i (@ids) {
+    $n++;
+    $form->{"delete_id_$n"} = $form->{"id_$i"};
+    $form->{"delete_invid_$n"} = $form->{"invid_$i"};
+  }
+
+  $form->{action} = "yes";
+
+  $form->header;
+
+  print qq|
+<body>
+
+<form method=post action=$form->{script}>
+|;
+
+  $form->hide_form;
+
+  print qq|
+<h2 class=confirm>$form->{title}</h2>
+
+<h4>|.$locale->text('Are you sure you want to delete').qq| $form->{delete_count} |.$locale->text('Transaction(s)').qq|?</h4>
+
+<input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub delete_payroll_selected {
+
+  for my $i (1 .. $form->{delete_count}) {
+    my $id = $form->{"delete_id_$i"};
+    next unless $id =~ /^\d+$/;
+
+    $form->{id} = $id;
+    $form->{invnumber} = $form->{"delete_invid_$i"};
+    $form->{vc} = 'vendor';
+
+    AA->delete_transaction(\%myconfig, \%$form) || $form->error($locale->text('Cannot delete transaction!'));
+  }
+
+  $form->redirect($locale->text('Transaction deleted!'));
 
 }
 

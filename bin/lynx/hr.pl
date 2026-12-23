@@ -1741,7 +1741,7 @@ sub jadwal_piket {
 
   if (@{ $form->{all_piket_schedule} }) {
     print qq|
-  <tr>
+  <tr class=listheading>
     <th width=5%>No</th>
     <th>|.$locale->text('Period').qq|</th>
     <th>|.$locale->text('Jumlah').qq|</th>

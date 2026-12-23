@@ -1736,7 +1736,7 @@ sub jadwal_piket {
   print qq|
 <br>
 <table width=100%>
-  <tr><th colspan=5>|.$locale->text('Jadwal Tersimpan').qq|</th></tr>
+  <tr><th colspan=5 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
 |;
 
   if (@{ $form->{all_piket_schedule} }) {
@@ -1758,7 +1758,7 @@ sub jadwal_piket {
       my $pto = $locale->date(\%myconfig, $ref->{period_to});
       print qq|
   <tr class=listrow$m>
-    <td>$ref->{id}</td>
+    <td>$k</td>
     <td nowrap>$pfrom - $pto</td>
     <td align=right>$ref->{rows}</td>
     <td nowrap>$ref->{created_at}</td>

@@ -957,11 +957,18 @@ sub save_attendance {
 
   my $entered_by = $form->{login};
 
+  # Kolom Hadir disembunyikan di halaman input: otomatis 1 untuk hari kerja
+  # yang sudah berjalan (Senin-Sabtu s/d hari ini), lalu mengikuti aturan
+  # Absen/Piket/Lembur di bawah.
+  my $today = $form->datetonum($myconfig, $form->current_date($myconfig));
+  my ($dow) = $dbh->selectrow_array(qq|SELECT extract(dow FROM CAST(? AS date))|, undef, $iso);
+  my $auto_hadir = ($attdate <= $today && $dow != 0) ? 1 : 0;
+
   for my $id (@id) {
     my $absen = ($form->{"absen_$id"}) ? 1 : 0;
     my $piket = ($form->{"piket_$id"}) ? 1 : 0;
     my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
-    my $hadir = ($form->{"hadir_$id"}) ? 1 : 0;
+    my $hadir = defined $form->{"hadir_$id"} ? (($form->{"hadir_$id"}) ? 1 : 0) : $auto_hadir;
 
     # Absen bukan Hadir/Piket/Lembur; Piket bukan Hadir/Lembur/Absen.
     # Hadir boleh Lembur (Lembur menyiratkan Hadir), tapi Hadir tidak boleh Piket.

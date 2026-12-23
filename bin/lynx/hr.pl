@@ -1295,17 +1295,18 @@ function AttToggle(el) {
   if (!m) return;
   var pre = m[1] || '';
   var id = m[3];
-  var hadir = frm.elements[pre + 'hadir_' + id];
+  var hadir = frm.elements[pre + 'hadir_' + id]; // opsional (disembunyikan di Input)
   var absen = frm.elements[pre + 'absen_' + id];
   var piket = frm.elements[pre + 'piket_' + id];
   var lembur = frm.elements[pre + 'lembur_' + id];
+  var ket = frm.elements[pre + 'keterangan_' + id];
 
-  if (!hadir || !absen || !piket || !lembur) return;
+  if (!absen || !piket || !lembur) return;
 
   if (el == absen) {
-    if (absen.checked) { hadir.checked = false; piket.checked = false; lembur.checked = false; }
+    if (absen.checked) { if (hadir) hadir.checked = false; piket.checked = false; lembur.checked = false; }
   } else if (el == piket) {
-    if (piket.checked) { hadir.checked = false; absen.checked = false; lembur.checked = false; }
+    if (piket.checked) { if (hadir) hadir.checked = false; absen.checked = false; lembur.checked = false; }
   } else if (el == hadir) {
     if (hadir.checked) {
       absen.checked = false; piket.checked = false;
@@ -1313,8 +1314,10 @@ function AttToggle(el) {
       lembur.checked = false;
     }
   } else if (el == lembur) {
-    if (lembur.checked) { hadir.checked = true; absen.checked = false; piket.checked = false; }
+    if (lembur.checked) { if (hadir) hadir.checked = true; absen.checked = false; piket.checked = false; }
   }
+
+  if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked);
 }
 
 // -->
@@ -1324,17 +1327,33 @@ function AttToggle(el) {
 }
 
 
-# Hari kerja: Senin s/d Sabtu. Minggu libur, tapi Piket/Lembur tetap bisa
-# diisi di hari Minggu (mis. karyawan yang piket pada hari Minggu).
-sub att_workday {
+# Hari: 0 = Minggu ... 6 = Sabtu.
+sub att_wday {
   my ($num) = @_;
 
   my ($yy, $mm, $dd) = (substr($num, 0, 4), substr($num, 4, 2), substr($num, 6, 2));
   my @t = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4);
   $yy-- if $mm < 3;
-  my $wday = ($yy + int($yy / 4) - int($yy / 100) + int($yy / 400) + $t[$mm - 1] + $dd) % 7;
 
-  return ($wday == 0) ? 0 : 1;
+  ($yy + int($yy / 4) - int($yy / 100) + int($yy / 400) + $t[$mm - 1] + $dd) % 7;
+}
+
+
+# Hari kerja: Senin s/d Sabtu. Minggu libur, tapi Piket/Lembur tetap bisa
+# diisi di hari Minggu (mis. karyawan yang piket pada hari Minggu).
+sub att_workday {
+  my ($num) = @_;
+
+  return (&att_wday($num) == 0) ? 0 : 1;
+}
+
+
+sub att_dayname {
+  my ($num) = @_;
+
+  my @daynames = ('Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu');
+
+  return ($num =~ /^\d{8}$/) ? $daynames[&att_wday($num)] : '';
 }
 
 
@@ -1353,6 +1372,8 @@ sub absensi {
   # sebelumnya, karyawan tanpa data dicentang Hadir. Hari Minggu bukan hari
   # kerja, jadi tidak otomatis Hadir (Piket/Lembur tetap bisa diisi).
   my $elapsed = ($attnum =~ /^\d{8}$/ && $attnum <= $todaynum && &att_workday($attnum)) ? 1 : 0;
+  my $dayname = &att_dayname($attnum);
+  my $daycolor = ($attnum =~ /^\d{8}$/ && &att_wday($attnum) == 0) ? ' style="color:red"' : '';
 
   for $ref (@{ $form->{all_employee} }) {
     if (!defined $ref->{hadir}) {
@@ -1368,7 +1389,6 @@ sub absensi {
   # Tombol Update: tampilkan isian yang baru diketik (belum disimpan).
   if ($form->{absensi_update}) {
     for $ref (@{ $form->{all_employee} }) {
-      $ref->{hadir} = ($form->{"hadir_$ref->{id}"}) ? 1 : 0;
       $ref->{absen} = ($form->{"absen_$ref->{id}"}) ? 1 : 0;
       $ref->{piket} = ($form->{"piket_$ref->{id}"}) ? 1 : 0;
       $ref->{lembur} = ($form->{"lembur_$ref->{id}"}) ? 1 : 0;
@@ -1436,6 +1456,10 @@ sub absensi {
     <td>
       <table>
         <tr>
+          <th align=right nowrap>|.$locale->text('Hari').qq|</th>
+          <td nowrap><b$daycolor>$dayname</b></td>
+        </tr>
+        <tr>
           <th align=right nowrap>|.$locale->text('Tanggal').qq|</th>
           <td nowrap><input name=attdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{attdate}).qq|" onChange="javascript:document.main.submit()">|.&js_calendar("main", "attdate").qq| <i>|.$locale->text('Hadir otomatis untuk tanggal hari ini atau sebelumnya. Piket dan Lembur tidak dihitung Hadir.').qq|</i></td>
         </tr>
@@ -1453,14 +1477,13 @@ sub absensi {
     <td>
       <table width=100%>
         <tr>
-          <td colspan=6 align=left><b>$employee_count</b></td>
+          <td colspan=5 align=left><b>$employee_count</b></td>
         </tr>
         <tr>
-          <th class=listheading colspan=6>Absensi : $attdate_disp</th>
+          <th class=listheading colspan=5>Absensi : $attdate_disp</th>
         </tr>
         <tr height=24>
           <th align=center>|.$locale->text('Nama Karyawan').qq|</th>
-          <th align=center><input name="allbox_hadir" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Hadir').qq|" onChange="CheckAllAtt('hadir');"> |.$locale->text('Hadir').qq|</th>
           <th align=center><input name="allbox_lembur" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Lembur').qq|" onChange="CheckAllAtt('lembur');"> |.$locale->text('Lembur').qq|</th>
           <th align=center><input name="allbox_piket" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Piket').qq|" onChange="CheckAllAtt('piket');"> |.$locale->text('Piket').qq|</th>
           <th align=center><input name="allbox_absen" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Absen').qq|" onChange="CheckAllAtt('absen');"> |.$locale->text('Absen').qq|</th>
@@ -1472,7 +1495,6 @@ sub absensi {
   for $ref (@{ $form->{all_employee} }) {
     $i++;
     $j = $i % 2;
-    $checked_hadir = ($ref->{hadir} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $checked_piket = ($ref->{piket} && !$ref->{absen}) ? "checked" : "";
     $checked_lembur = ($ref->{lembur} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $checked_absen = ($ref->{absen}) ? "checked" : "";
@@ -1486,7 +1508,6 @@ sub absensi {
     print qq|
         <tr class=listrow$j>
           <td>$name&nbsp;</td>
-          <td align=center><input name="hadir_$ref->{id}" class=checkbox type=checkbox value=1 $checked_hadir onClick="AttToggle(this)"></td>
           <td align=center><input name="lembur_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lembur onClick="AttToggle(this)"></td>
           <td align=center><input name="piket_$ref->{id}" class=checkbox type=checkbox value=1 $checked_piket onClick="AttToggle(this)"></td>
           <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked_absen onClick="AttToggle(this)"></td>
@@ -1498,13 +1519,13 @@ sub absensi {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=6>|.$locale->text('Tidak ada karyawan').qq|</td>
+          <td colspan=5>|.$locale->text('Tidak ada karyawan').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <td colspan=6>&nbsp;</td>
+          <td colspan=5>&nbsp;</td>
         </tr>
 |;
   }

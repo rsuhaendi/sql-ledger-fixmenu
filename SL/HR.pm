@@ -947,6 +947,11 @@ sub save_attendance {
   while (my ($eid) = $sth->fetchrow_array) { $has_row{$eid} = 1 }
   $sth->finish;
 
+  # Tanggal lampau: baris yang sudah tersimpan dikunci (koreksi lewat Rekap
+  # Absensi), tapi karyawan yang belum punya data tetap boleh diinput.
+  my $today = $form->datetonum($myconfig, $form->current_date($myconfig));
+  my $past = ($attdate < $today) ? 1 : 0;
+
   # Satu halaman input untuk Hadir/Piket/Lembur/Absen: baris tanggal yang
   # sudah ada diperbarui (upsert), bukan ditolak, supaya salah input bisa
   # langsung dikoreksi dari halaman yang sama.
@@ -970,7 +975,6 @@ sub save_attendance {
   # Kolom Hadir disembunyikan di halaman input: otomatis 1 untuk hari kerja
   # yang sudah berjalan (Senin-Sabtu s/d hari ini), lalu mengikuti aturan
   # Absen/Piket/Lembur di bawah.
-  my $today = $form->datetonum($myconfig, $form->current_date($myconfig));
   my ($dow) = $dbh->selectrow_array(qq|SELECT extract(dow FROM CAST(? AS date))|, undef, $iso);
   my $auto_hadir = ($attdate <= $today && $dow != 0) ? 1 : 0;
 
@@ -981,6 +985,9 @@ sub save_attendance {
     my $hadir = defined $form->{"hadir_$id"} ? (($form->{"hadir_$id"}) ? 1 : 0) : $auto_hadir;
 
     next if (!$has_row{$id} && !$absen && !$piket && !$lembur && !defined $form->{"hadir_$id"});
+
+    # Tanggal lampau: baris yang sudah tersimpan tidak boleh ditimpa.
+    next if ($past && $has_row{$id});
 
     # Absen bukan Hadir/Piket/Lembur; Piket bukan Hadir/Lembur/Absen.
     # Hadir boleh Lembur (Lembur menyiratkan Hadir), tapi Hadir tidak boleh Piket.

@@ -1542,11 +1542,12 @@ sub absensi {
         </tr>
         <tr height=24>
           <th align=center>|.$locale->text('Nama Karyawan').qq|</th>
-          <th align=center><input name="allbox_lembur" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Lembur').qq|" onChange="CheckAllAtt('lembur');"> |.$locale->text('Lembur').qq|</th>
-          <th align=center><input name="allbox_piket" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Piket').qq|" onChange="CheckAllAtt('piket');"> |.$locale->text('Piket').qq|</th>
-          <th align=center><input name="allbox_absen" type=checkbox class=checkbox value="1" style="margin:0; vertical-align:middle" title="|.$locale->text('Centang semua Absen').qq|" onChange="CheckAllAtt('absen');"> |.$locale->text('Absen').qq|</th>
+          <th align=center>|.$locale->text('Lembur').qq|<br><input name="allbox_lembur" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Lembur').qq|" onChange="CheckAllAtt('lembur');"></th>
+          <th align=center>|.$locale->text('Piket').qq|<br><input name="allbox_piket" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Piket').qq|" onChange="CheckAllAtt('piket');"></th>
+          <th align=center>|.$locale->text('Absen').qq|<br><input name="allbox_absen" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Absen').qq|" onChange="CheckAllAtt('absen');"></th>
           <th align=center>|.$locale->text('Keterangan').qq|</th>
         </tr>
+        <tr height=4></tr>
 |;
 
   $i = 0;

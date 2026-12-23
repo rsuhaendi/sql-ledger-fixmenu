@@ -3525,8 +3525,14 @@ function CheckAllPayroll(cb) {
   $mediaoption = qq|<option value="screen">|.$locale->text('Screen').qq|</option>|;
   for (@{ $form->{all_printer} }) { $mediaoption .= qq|<option value="$_->{printer}">$_->{printer}</option>| }
 
+  $perpage = $form->{payroll_perpage} || 16;
+  $perpageoption = qq|<option value="8">8</option>
+<option value="16">16</option>|;
+  $perpageoption =~ s/(<option value="$perpage")/$1 selected/;
+
   print qq|<select name=payroll_format>$formatoption</select>
 <select name=payroll_media>$mediaoption</select>
+<select name=payroll_perpage title="Payslip per halaman">$perpageoption</select>
 <input class=submit type=submit name=payroll_preview_selected value="|.$locale->text('Preview').qq|">
 <input class=submit type=submit name=payroll_print_selected value="|.$locale->text('Print').qq|">|;
 
@@ -3635,7 +3641,12 @@ sub payroll_print_selected {
   my $combined = "$userspath/${fileid}_payslip.$outformat";
 
   if ($nup) {
-    # 8 payslip per halaman A4 (2 kolom x 4 baris) dari teks payslip
+    # Susun payslip TXT dalam grid (2 kolom) di halaman A4; jumlah per
+    # halaman dari dropdown (8 atau 16), sel kosong tidak digambar.
+    my $perpage = ($form->{payroll_perpage} =~ /^\d+$/ && $form->{payroll_perpage} >= 2) ? $form->{payroll_perpage} : 8;
+    my $cols = 2;
+    my $rows_cap = int(($perpage + $cols - 1) / $cols);
+
     my @slips;
     for my $file (@files) {
       open(my $in, '<', $file) or next;
@@ -3646,24 +3657,54 @@ sub payroll_print_selected {
       push @slips, $slip;
     }
 
+    # baris yang benar-benar dipakai; halaman terakhir tidak perlu sel kosong
+    my $rows = int((@slips + $cols - 1) / $cols);
+    $rows = $rows_cap if $rows > $rows_cap;
+    $rows = 1 unless $rows;
+
+    # rapatkan baris kosong bila halaman memuat banyak payslip
+    if ($rows > 4) {
+      for (@slips) { s/\n(\s*\n)+/\n\n/g }
+    }
+
+    # hitung ukuran huruf agar isi muat di dalam sel
+    my ($maxlen, $maxlines) = (0, 1);
+    for my $s (@slips) {
+      my @lines = split /\n/, $s, -1;
+      $maxlines = @lines if @lines > $maxlines;
+      for (@lines) { $maxlen = length($_) if length($_) > $maxlen }
+    }
+    $maxlen = 1 unless $maxlen;
+
+    my $cellw = 200 / $cols;     # mm, A4 dikurangi margin 5mm
+    my $cellh = 287 / $rows;
+    my $fs  = (($cellw - 4) * 2.845) / ($maxlen * 0.6);
+    my $fsh = (($cellh - 4) * 2.845) / ($maxlines * 1.25);
+    $fs = $fsh if $fsh < $fs;
+    $fs = 6.5 if $fs > 6.5;
+    $fs = 2 if $fs < 2;
+    $fs = sprintf("%.1f", $fs);
+
     my $html = "$userspath/${fileid}_payslip.html";
     open(my $out, '>', $html) or $form->error("$html : $!");
     print $out qq|<html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: "DejaVu Sans Mono", monospace; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-td { width: 50%; height: 71mm; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
+td { width: 50%; vertical-align: top; padding: 2mm; border-bottom: 1px dashed #000; }
 td + td { border-left: 1px dashed #000; }
-pre { margin: 0; font-size: 5.5pt; line-height: 1.25; }
+pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
 </style></head><body>
 |;
 
     my $idx = 0;
     while ($idx < @slips) {
       print $out "<table>\n";
-      for my $row (1 .. 4) {
+      for my $row (1 .. $rows) {
+        last if $idx >= @slips;
         print $out "<tr>\n";
-        for my $col (1 .. 2) {
-          my $slip = ($idx < @slips) ? $slips[$idx++] : '';
+        for my $col (1 .. $cols) {
+          last if $idx >= @slips;
+          my $slip = $slips[$idx++];
           print $out "<td><pre>$slip</pre></td>\n";
         }
         print $out "</tr>\n";

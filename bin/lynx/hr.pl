@@ -3682,10 +3682,11 @@ sub payroll_print_selected {
     }
     $maxlen = 1 unless $maxlen;
 
-    my $cellw = 200 / $cols;     # mm, A4 dikurangi margin 5mm
-    my $cellh = 287 / $rows;
-    my $fs  = (($cellw - 4) * 2.845) / ($maxlen * 0.62);
-    my $fsh = (($cellh - 4) * 2.845) / ($maxlines * 1.25);
+    # 3 kolom butuh kertas melebar; 2 kolom tetap portrait
+    my $orientation = ($cols > 2) ? 'Landscape' : 'Portrait';
+    my ($pgw, $pgh) = ($orientation eq 'Landscape') ? (287, 200) : (200, 287);   # mm, area cetak A4
+    my $fs  = (($pgw / $cols - 4) * 2.845) / ($maxlen * 0.62);
+    my $fsh = (($pgh / $rows - 4) * 2.845) / ($maxlines * 1.25);
     $fs = $fsh if $fsh < $fs;
     $fs = 6.5 if $fs > 6.5;
     $fs = 2 if $fs < 2;
@@ -3722,7 +3723,7 @@ pre { margin: 0; font-size: ${fs}pt; line-height: 1.25; }
     print $out "</body></html>\n";
     close($out);
 
-    system("wkhtmltopdf", "--quiet", "--page-size", "A4",
+    system("wkhtmltopdf", "--quiet", "--page-size", "A4", "--orientation", $orientation,
            "--margin-top", "5mm", "--margin-bottom", "5mm",
            "--margin-left", "5mm", "--margin-right", "5mm",
            $html, $combined);

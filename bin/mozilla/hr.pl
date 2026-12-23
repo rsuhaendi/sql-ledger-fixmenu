@@ -2745,6 +2745,7 @@ sub update_payroll {
       $form->{transdateto} = $locale->date(\%myconfig, $pto);
       HR->attendance_summary(\%myconfig, \%$form);
       $form->{att_period} = "$form->{transdatefrom} &ndash; $form->{transdateto}";
+      $form->{dateto} = $form->{transdateto};
       delete $form->{transdatefrom};
       delete $form->{transdateto};
       if (@{ $form->{attendance_summary} }) {

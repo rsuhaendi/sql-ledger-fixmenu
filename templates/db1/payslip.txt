@@ -11,7 +11,8 @@
 <%if country%>
 <%country%>
 <%end country%>
-Date: <%datepaid%>     Pay Period: <%dateto%>
+Date: <%datepaid%>
+Pay Period: <%dateto%>
 Source: <%source%>
 <%text_amount%> <%decimal%>/100
 Wage                Qty         Total

@@ -37,6 +37,7 @@ EARNINGS / WAGES
 <%wage_description%>
 Qty: <%wage_qty align=right width=4%> x <%wage_rate align=right width=10%> = <%wage_amount align=right width=12%>
 <%end wage%>
+
 DEDUCTIONS
 -------------------------------------
 <%foreach deduction%>

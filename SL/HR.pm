@@ -1086,6 +1086,40 @@ sub update_attendance_detail {
 }
 
 
+sub delete_attendance_detail {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
+
+  my $delete = $dbh->prepare(qq|DELETE FROM employee_attendance
+                                 WHERE employee_id = ? AND attdate = ?|)
+    || $form->dberror;
+
+  my $deleted = 0;
+  my $i = 0;
+  while (defined $form->{"rekap_emp_" . ($i + 1)}) {
+    $i++;
+    next unless $form->{"rekap_delete_$i"};
+    my $emp_id = $form->{"rekap_emp_$i"};
+    next unless $emp_id =~ /^\d+$/;
+    my $attdate = $form->{"rekap_date_$i"};
+    if ($attdate !~ /^\d{4}-\d{2}-\d{2}$/) {
+      my $num = $form->datetonum($myconfig, $attdate);
+      next unless $num =~ /^\d{8}$/;
+      $attdate = substr($num, 0, 4) . "-" . substr($num, 4, 2) . "-" . substr($num, 6, 2);
+    }
+
+    $delete->execute($emp_id, $attdate) || $form->dberror;
+    $deleted += $delete->rows;
+  }
+
+  $dbh->commit;
+  $dbh->disconnect;
+
+  $deleted;
+}
+
+
 sub attendance_report {
   my ($self, $myconfig, $form) = @_;
 

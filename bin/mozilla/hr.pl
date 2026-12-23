@@ -1626,6 +1626,18 @@ sub save_absensi {
 }
 
 
+sub delete_rekap {
+
+  my $deleted = HR->delete_attendance_detail(\%myconfig, \%$form);
+
+  $form->{message} = ($deleted)
+    ? $locale->text('Data absensi terpilih sudah dihapus')
+    : $locale->text('Tidak ada data yang dihapus');
+
+  &rekap_absensi_report;
+}
+
+
 sub save_rekap {
 
   HR->update_attendance_detail(\%myconfig, \%$form);
@@ -1827,7 +1839,10 @@ sub rekap_absensi_report {
   @detail_columns = qw(date hari name employeenumber lembur piket absen keterangan entered_by);
   @detail_columns = $form->sort_columns(@detail_columns)
     if (($form->{sort} || '') eq 'name' || ($form->{sort} || '') eq 'date' || ($form->{sort} || '') eq 'hari');
+  # Kolom hapus selalu di paling awal, tidak ikut urutan sort.
+  unshift @detail_columns, 'hapus';
 
+  $column_header{hapus} = qq|<th>|.$locale->text('Hapus').qq|</th>|;
   $column_header{date} = qq|<th align=left><a class=listheading href=$href&sort=date>|.$locale->text('Date').qq|</a></th>|;
   $column_header{hari} = qq|<th align=left><a class=listheading href=$href&sort=hari>|.$locale->text('Hari').qq|</a></th>|;
   $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;
@@ -1873,6 +1888,7 @@ sub rekap_absensi_report {
       if ((!defined $ref->{keterangan} || $ref->{keterangan} eq '') && $ref->{keterangan_lembur});
     $entered_by = $form->quote($ref->{entered_by});
     $employeenumber = $form->quote($ref->{employeenumber});
+    $column_data{hapus} = qq|<td align=center><input name="rekap_delete_$i" class=checkbox type=checkbox value=1></td>|;
     $column_data{date} = qq|<td nowrap>$displaydate</td>|;
     $dayname = &att_dayname($attnum);
     $ref->{hari} = $dayname;
@@ -1909,13 +1925,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=9>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=10>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=9>&nbsp;</th>
+          <th colspan=10>&nbsp;</th>
         </tr>
 |;
   }
@@ -1933,7 +1949,8 @@ sub rekap_absensi_report {
 
 |;
 
-  %button = ('Save' => { ndx => 1, key => 'S', value => $locale->text('Save') },
+  %button = ('Delete' => { ndx => 1, key => 'D', value => $locale->text('Delete') },
+             'Save' => { ndx => 2, key => 'S', value => $locale->text('Save') },
             );
 
   $form->print_button(\%button);

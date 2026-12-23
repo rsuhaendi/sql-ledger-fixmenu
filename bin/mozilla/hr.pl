@@ -1919,7 +1919,7 @@ sub rekap_absensi_report {
   # Kolom hapus selalu di paling awal, tidak ikut urutan sort.
   unshift @detail_columns, 'hapus';
 
-  $column_header{hapus} = qq|<th width=1%>|.$locale->text('Hapus').qq|</th>|;
+  $column_header{hapus} = qq|<th width=1%>&nbsp;</th>|;
   $column_header{date} = qq|<th align=left><a class=listheading href=$href&sort=date>|.$locale->text('Date').qq|</a></th>|;
   $column_header{hari} = qq|<th align=left><a class=listheading href=$href&sort=hari>|.$locale->text('Hari').qq|</a></th>|;
   $column_header{name} = qq|<th align=left><a class=listheading href=$href&sort=name>|.$locale->text('Nama Karyawan').qq|</a></th>|;

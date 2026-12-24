@@ -714,7 +714,17 @@ sub invoices_due {
   }
   push @column_index, qw(amount due checked paid memo source);
   push @column_index, "language" if $form->{selectlanguage};
-  
+
+  # Seperti sort_columns di tabel Customer: kolom yang sedang diurutkan
+  # (OverDue) bergeser ke kiri menjadi kolom data pertama. Kolom detail
+  # (checkbox) tetap paling kiri. Ini hanya mengubah urutan tampilan
+  # kolom; urutan/index baris ($i) tidak disentuh supaya isian tiap
+  # baris tidak tertukar.
+  if (($form->{sort} || '') eq 'overdue' && grep { $_ eq 'overdue' } @column_index) {
+    @column_index = grep { $_ ne 'overdue' } @column_index;
+    splice @column_index, 1, 0, 'overdue';
+  }
+
   $colspan = $#column_index + 1;
 
   $invoice = $locale->text('Invoices');
@@ -804,6 +814,11 @@ sub invoices_due {
     } @row_order;
   }
 
+  # Seperti sort di tabel Customer: nilai kolom yang diurutkan tidak
+  # diulang; baris berikutnya dengan nilai sama dikosongkan. Hanya
+  # tampilan — nilai asli yang dipakai sorting tidak berubah.
+  my $prev_overdue;
+
   for $i (@row_order) {
 
     for (qw(amount paid due)) { $form->{"${_}_$i"} = $form->parse_amount(\%myconfig, $form->{"${_}_$i"}) }
@@ -836,7 +851,11 @@ sub invoices_due {
       $column_data{salesperson} = qq|<td>$form->{"salesperson_$i"}&nbsp;</td>|;
 
       # OverDue dihitung oleh row_overdue (dipakai juga untuk sorting).
-      my $overdue_disp = &row_overdue($i);
+      my $overdue_val = &row_overdue($i);
+      $overdue_val = '' unless defined $overdue_val;
+      my $overdue_disp = $overdue_val;
+      if ($sort_field eq 'overdue' && defined $prev_overdue && $overdue_val eq $prev_overdue) { $overdue_disp = ''; }
+      $prev_overdue = $overdue_val;
       my $overdue_style = ($form->parse_amount(\%myconfig, $form->{"due_$i"}) < 0)
         ? ' style="color:#0a7d12" title="Deposit"' : '';
       $column_data{overdue} = qq|<td align=right$overdue_style>$overdue_disp&nbsp;</td>|;

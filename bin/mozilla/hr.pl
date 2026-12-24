@@ -1290,7 +1290,8 @@ sub attendance_period {
 
 
 # JS tabel absensi: centang semua per kolom dan aturan antar checkbox
-# (Hadir/Lembur boleh bersamaan; Piket bukan Hadir; Absen meniadakan semua).
+# (Hadir/Lembur boleh bersamaan; Piket bukan Hadir; Absen meniadakan semua;
+# Lainnya flag tersendiri, tidak mengubah checkbox lain).
 sub attendance_js {
 
   print qq~
@@ -1315,6 +1316,7 @@ function CheckAllAtt(prefix) {
       var absen = frm.elements['absen_' + id];
       var piket = frm.elements['piket_' + id];
       var lembur = frm.elements['lembur_' + id];
+      var lainnya = frm.elements['lainnya_' + id];
       var ket = frm.elements['keterangan_' + id];
 
       if (!absen || !piket || !lembur) continue;
@@ -1329,7 +1331,7 @@ function CheckAllAtt(prefix) {
         if (lembur.checked) { if (hadir) hadir.checked = true; absen.checked = false; piket.checked = false; }
       }
 
-      if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked);
+      if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked || (lainnya && lainnya.checked));
     }
   }
 }
@@ -1338,7 +1340,7 @@ function AttToggle(el) {
 
   var frm = document.forms[0];
   if (!frm) return;
-  var m = el.name.match(/^(rekap_)?(hadir|absen|piket|lembur)_(\\d+)\$/);
+  var m = el.name.match(/^(rekap_)?(hadir|absen|piket|lembur|lainnya)_(\\d+)\$/);
   if (!m) return;
   var pre = m[1] || '';
   var id = m[3];
@@ -1346,6 +1348,7 @@ function AttToggle(el) {
   var absen = frm.elements[pre + 'absen_' + id];
   var piket = frm.elements[pre + 'piket_' + id];
   var lembur = frm.elements[pre + 'lembur_' + id];
+  var lainnya = frm.elements[pre + 'lainnya_' + id];
   var ket = frm.elements[pre + 'keterangan_' + id];
 
   if (!absen || !piket || !lembur) return;
@@ -1364,7 +1367,7 @@ function AttToggle(el) {
     if (lembur.checked) { if (hadir) hadir.checked = true; absen.checked = false; piket.checked = false; }
   }
 
-  if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked);
+  if (ket) ket.disabled = !(absen.checked || piket.checked || lembur.checked || (lainnya && lainnya.checked));
 }
 
 // -->
@@ -1437,6 +1440,7 @@ sub absensi {
       $ref->{absen} = 0;
       $ref->{piket} = 0;
       $ref->{lembur} = 0;
+      $ref->{lainnya} = 0;
       $ref->{keterangan} = '';
       $ref->{keterangan_lembur} = '';
     }
@@ -1450,6 +1454,7 @@ sub absensi {
       $ref->{absen} = ($form->{"absen_$ref->{id}"}) ? 1 : 0;
       $ref->{piket} = ($form->{"piket_$ref->{id}"}) ? 1 : 0;
       $ref->{lembur} = ($form->{"lembur_$ref->{id}"}) ? 1 : 0;
+      $ref->{lainnya} = ($form->{"lainnya_$ref->{id}"}) ? 1 : 0;
       $ref->{keterangan} = $form->{"keterangan_$ref->{id}"}
         if defined $form->{"keterangan_$ref->{id}"};
       $ref->{keterangan_lembur} = '';
@@ -1535,16 +1540,17 @@ sub absensi {
     <td>
       <table width=100%>
         <tr>
-          <td colspan=5 align=left><b>$employee_count</b></td>
+          <td colspan=6 align=left><b>$employee_count</b></td>
         </tr>
         <tr>
-          <th class=listheading colspan=5>Absensi : $attdate_disp</th>
+          <th class=listheading colspan=6>Absensi : $attdate_disp</th>
         </tr>
         <tr height=24>
           <th align=center>|.$locale->text('Nama Karyawan').qq|</th>
           <th align=center>|.$locale->text('Lembur').qq|<br><input name="allbox_lembur" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Lembur').qq|" onChange="CheckAllAtt('lembur');"></th>
           <th align=center>|.$locale->text('Piket').qq|<br><input name="allbox_piket" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Piket').qq|" onChange="CheckAllAtt('piket');"></th>
           <th align=center>|.$locale->text('Absen').qq|<br><input name="allbox_absen" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Absen').qq|" onChange="CheckAllAtt('absen');"></th>
+          <th align=center>|.$locale->text('Lainnya').qq|<br><input name="allbox_lainnya" type=checkbox class=checkbox value="1" style="margin:5px 0 0 0; vertical-align:middle" title="|.$locale->text('Centang semua Lainnya').qq|" onChange="CheckAllAtt('lainnya');"></th>
           <th align=center>|.$locale->text('Keterangan').qq|</th>
         </tr>
         <tr height=4></tr>
@@ -1557,6 +1563,7 @@ sub absensi {
     $checked_piket = ($ref->{piket} && !$ref->{absen}) ? "checked" : "";
     $checked_lembur = ($ref->{lembur} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $checked_absen = ($ref->{absen}) ? "checked" : "";
+    $checked_lainnya = ($ref->{lainnya}) ? "checked" : "";
     $name = $form->quote($ref->{name});
     # Satu kolom keterangan: tampilkan keterangan absen/piket, atau
     # keterangan lembur bila hanya itu yang terisi.
@@ -1564,13 +1571,14 @@ sub absensi {
     $ket = $ref->{keterangan_lembur} if (!defined $ket || $ket eq '');
     $keterangan = $form->quote($ket);
     my $row_disabled = ($past && $row_has_data{$ref->{id}}) ? " disabled" : "";
-    $ket_disabled = $row_disabled || (($ref->{absen} || $ref->{piket} || $ref->{lembur}) ? "" : " disabled");
+    $ket_disabled = $row_disabled || (($ref->{absen} || $ref->{piket} || $ref->{lembur} || $ref->{lainnya}) ? "" : " disabled");
     print qq|
         <tr class=listrow$j>
           <td>$name&nbsp;</td>
           <td align=center><input name="lembur_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lembur onClick="AttToggle(this)"$row_disabled></td>
           <td align=center><input name="piket_$ref->{id}" class=checkbox type=checkbox value=1 $checked_piket onClick="AttToggle(this)"$row_disabled></td>
           <td align=center><input name="absen_$ref->{id}" class=checkbox type=checkbox value=1 $checked_absen onClick="AttToggle(this)"$row_disabled></td>
+          <td align=center><input name="lainnya_$ref->{id}" class=checkbox type=checkbox value=1 $checked_lainnya onClick="AttToggle(this)"$row_disabled></td>
           <td align=center><input name="keterangan_$ref->{id}" style="width:100%" value="$keterangan"$ket_disabled></td>
         </tr>
 |;
@@ -1579,13 +1587,13 @@ sub absensi {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=5>|.$locale->text('Tidak ada karyawan').qq|</td>
+          <td colspan=6>|.$locale->text('Tidak ada karyawan').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <td colspan=5>&nbsp;</td>
+          <td colspan=6>&nbsp;</td>
         </tr>
 |;
   }
@@ -2369,6 +2377,7 @@ sub rekap_absensi_report {
   HR->attendance_report(\%myconfig, \%$form);
 
   $form->{total_absen} ||= 0;
+  $form->{total_lainnya} ||= 0;
   $form->{total_piket} ||= 0;
   $form->{total_lembur} ||= 0;
   $form->{total_hadir} ||= 0;
@@ -2387,6 +2396,7 @@ sub rekap_absensi_report {
   $option .= qq|\n<br>|.$locale->text('Piket').qq| : $form->{total_piket}|;
   $option .= qq|\n<br>|.$locale->text('Lembur').qq| : $form->{total_lembur}|;
   $option .= qq|\n<br>|.$locale->text('Absen').qq| : $form->{total_absen}|;
+  $option .= qq|\n<br>|.$locale->text('Lainnya').qq| : $form->{total_lainnya}|;
 
   $form->helpref("list_absensi", $myconfig{countrycode});
 
@@ -2423,7 +2433,7 @@ sub rekap_absensi_report {
     <td>
 |;
 
-  @detail_columns = qw(date hari name employeenumber lembur piket absen keterangan entered_by);
+  @detail_columns = qw(date hari name employeenumber lembur piket absen lainnya keterangan entered_by);
   @detail_columns = $form->sort_columns(@detail_columns)
     if (($form->{sort} || '') eq 'name' || ($form->{sort} || '') eq 'date' || ($form->{sort} || '') eq 'hari');
   # Kolom hapus selalu di paling awal, tidak ikut urutan sort.
@@ -2437,6 +2447,7 @@ sub rekap_absensi_report {
   $column_header{piket} = qq|<th>|.$locale->text('Piket').qq|</th>|;
   $column_header{lembur} = qq|<th>|.$locale->text('Lembur').qq|</th>|;
   $column_header{absen} = qq|<th>|.$locale->text('Absen').qq|</th>|;
+  $column_header{lainnya} = qq|<th>|.$locale->text('Lainnya').qq|</th>|;
   $column_header{keterangan} = qq|<th align=left>|.$locale->text('Keterangan').qq|</th>|;
   $column_header{entered_by} = qq|<th align=left>|.$locale->text('Diisi oleh').qq|</th>|;
 
@@ -2465,6 +2476,7 @@ sub rekap_absensi_report {
       ? $locale->date(\%myconfig, $attnum)
       : $ref->{attdate};
     $rekap_absen_checked = ($ref->{absen}) ? "checked" : "";
+    $rekap_lainnya_checked = ($ref->{lainnya}) ? "checked" : "";
     $rekap_piket_checked = ($ref->{piket} && !$ref->{absen}) ? "checked" : "";
     $rekap_lembur_checked = ($ref->{lembur} && !$ref->{absen} && !$ref->{piket}) ? "checked" : "";
     $name = $form->quote($ref->{name});
@@ -2486,6 +2498,7 @@ sub rekap_absensi_report {
     $column_data{piket} = qq|<td align=center><input name="rekap_piket_$i" class=checkbox type=checkbox value=1 $rekap_piket_checked onClick="AttToggle(this)"></td>|;
     $column_data{lembur} = qq|<td align=center><input name="rekap_lembur_$i" class=checkbox type=checkbox value=1 $rekap_lembur_checked onClick="AttToggle(this)"></td>|;
     $column_data{absen} = qq|<td align=center><input name="rekap_absen_$i" class=checkbox type=checkbox value=1 $rekap_absen_checked onClick="AttToggle(this)"></td>|;
+    $column_data{lainnya} = qq|<td align=center><input name="rekap_lainnya_$i" class=checkbox type=checkbox value=1 $rekap_lainnya_checked onClick="AttToggle(this)"></td>|;
     $column_data{keterangan} = qq|<td align=center><input type=hidden name="rekap_emp_$i" value="$ref->{employee_id}"><input type=hidden name="rekap_date_$i" value="$iso_date"><input name="rekap_keterangan_$i" style="width:100%" value="$keterangan"></td>|;
     $column_data{entered_by} = qq|<td>$entered_by&nbsp;</td>|;
 
@@ -2512,13 +2525,13 @@ sub rekap_absensi_report {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=10>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
+          <td colspan=11>|.$locale->text('Tidak ada data absensi pada periode ini').qq|</td>
         </tr>
 |;
   } else {
     print qq|
         <tr class=listtotal>
-          <th colspan=10>&nbsp;</th>
+          <th colspan=11>&nbsp;</th>
         </tr>
 |;
   }
@@ -2585,11 +2598,12 @@ sub rekap_absensi_summary {
       . '<td align=right>'.$ref->{piket}.'</td>'
       . '<td align=right>'.$ref->{lembur}.'</td>'
       . '<td align=right>'.$ref->{absen}.'</td>'
+      . '<td align=right>'.$ref->{lainnya}.'</td>'
       . '</tr>';
   }
 
   if (!$i) {
-    $rows = '<tr><td colspan=5 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
+    $rows = '<tr><td colspan=6 align=right>'.$locale->text('Tidak ada karyawan').'</td></tr>';
   }
 
   print qq|
@@ -2600,14 +2614,16 @@ sub rekap_absensi_summary {
     <col style="width:0.5%">
     <col style="width:0.5%">
     <col style="width:0.5%">
+    <col style="width:0.5%">
   </colgroup>
-  <tr><th colspan=5 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
+  <tr><th colspan=6 align=right style="padding:4px 2px;border-bottom:1px solid #999">$title</th></tr>
   <tr>
     <th align=right>|.$locale->text('Nama Karyawan').qq|</th>
     <th align=right>|.$locale->text('Hadir').qq|</th>
     <th align=right>|.$locale->text('Piket').qq|</th>
     <th align=right>|.$locale->text('Lembur').qq|</th>
     <th align=right>|.$locale->text('Absen').qq|</th>
+    <th align=right>|.$locale->text('Lainnya').qq|</th>
   </tr>
   $rows
 </table>
@@ -3033,11 +3049,25 @@ sub payroll_header {
 	      </tr>
 |;
 
-    for ([ 'Hadir', 'att_hadir' ], [ 'Piket', 'att_piket' ], [ 'Lembur', 'att_lembur' ], [ 'Absen', 'att_absen' ]) {
+    for ([ 'Hadir', 'att_hadir' ], [ 'Piket', 'att_piket' ], [ 'Lembur', 'att_lembur' ], [ 'Absen', 'att_absen' ], [ 'Lainnya', 'att_lainnya' ]) {
+      my $attval = $form->{$_->[1]};
+      my $attket_raw = $form->{$_->[1] . '_keterangan'};
+      if ($attket_raw) {
+        my $attket = $attket_raw;
+        $attket =~ s/&/&amp;/g;
+        $attket =~ s/</&lt;/g;
+        $attket =~ s/>/&gt;/g;
+        $attket =~ s/"/&quot;/g;
+        # Satu keterangan per baris setelah nilainya, tanpa kurung.
+        $attket =~ s/\n/<br>/g;
+        $attval .= "<br>$attket";
+      }
+      # Label rata atas bila keterangannya tampil multi-baris.
+      my $attvalign = $attket_raw ? ' valign=top' : '';
       print qq|
 	      <tr>
-		<th align=right nowrap>|.$locale->text($_->[0]).qq|</th>
-		<td>$form->{$_->[1]}</td>
+		<th align=right nowrap$attvalign>|.$locale->text($_->[0]).qq|</th>
+		<td$attvalign>$attval</td>
 	      </tr>
 |;
     }
@@ -3240,7 +3270,7 @@ sub update_payroll {
 
   # Reset data akumulasi supaya aman dipanggil berulang (cetak massal).
   %temp = ();
-  for (qw(attendance_summary att_hadir att_piket att_lembur att_absen)) { delete $form->{$_} }
+  for (qw(attendance_summary att_hadir att_piket att_lembur att_absen att_lainnya att_piket_keterangan att_lembur_keterangan att_absen_keterangan att_lainnya_keterangan)) { delete $form->{$_} }
   for (qw(all_employeewage all_employeededuction all_deductionrate all_payrate deduct payrolldeduction)) { delete $form->{$_} }
 
   $upd = 1 if $form->{oldemployee} ne $form->{employee};
@@ -3275,7 +3305,8 @@ sub update_payroll {
       delete $form->{transdateto};
       if (@{ $form->{attendance_summary} }) {
         my $att = $form->{attendance_summary}[0];
-        for (qw(hadir piket lembur absen)) { $form->{"att_$_"} = $att->{$_} }
+        for (qw(hadir piket lembur absen lainnya)) { $form->{"att_$_"} = $att->{$_} }
+        for (qw(piket lembur absen lainnya)) { $form->{"att_" . $_ . "_keterangan"} = $att->{$_ . "_keterangan"} }
       }
     }
   }
@@ -3314,13 +3345,15 @@ sub update_payroll {
       }
 
       # Pengali default dari absensi:
-      # Gajih Pokok = hadir, Lembur = lembur, Piket = piket.
+      # Gajih Pokok = hadir, Lembur = lembur, Piket = piket, Lainnya = lainnya.
       if ($ref->{description} =~ /gaj(i|ih)\s*pokok/i) {
 	$form->{"qty_$i"} = $form->{att_hadir} if defined $form->{att_hadir};
       } elsif ($ref->{description} =~ /lembur/i) {
 	$form->{"qty_$i"} = $form->{att_lembur} if defined $form->{att_lembur};
       } elsif ($ref->{description} =~ /piket/i) {
 	$form->{"qty_$i"} = $form->{att_piket} if defined $form->{att_piket};
+      } elsif ($ref->{description} =~ /lainnya/i) {
+	$form->{"qty_$i"} = $form->{att_lainnya} if defined $form->{att_lainnya};
       }
     }
 

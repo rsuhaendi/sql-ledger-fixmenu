@@ -904,7 +904,7 @@ sub attendance {
 
   my $query = qq|SELECT e.id, e.name, e.employeenumber,
                         a.hadir, a.absen, a.keterangan, a.piket,
-                        a.lembur, a.keterangan_lembur
+                        a.lembur, a.lainnya, a.keterangan_lembur
                  FROM employee e
                  LEFT JOIN employee_attendance a
                         ON (a.employee_id = e.id AND a.attdate = ?)
@@ -960,14 +960,15 @@ sub save_attendance {
   # langsung dikoreksi dari halaman yang sama.
   my $upsert = $dbh->prepare(qq|INSERT INTO employee_attendance
                                 (employee_id, attdate, hadir, absen, keterangan,
-                                 piket, lembur, keterangan_lembur, entered_by)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 piket, lembur, lainnya, keterangan_lembur, entered_by)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                                 ON CONFLICT (employee_id, attdate) DO UPDATE
                                 SET hadir = EXCLUDED.hadir,
                                     absen = EXCLUDED.absen,
                                     keterangan = EXCLUDED.keterangan,
                                     piket = EXCLUDED.piket,
                                     lembur = EXCLUDED.lembur,
+                                    lainnya = EXCLUDED.lainnya,
                                     keterangan_lembur = EXCLUDED.keterangan_lembur,
                                     entered_by = EXCLUDED.entered_by,
                                     updated_at = now()|)
@@ -985,9 +986,10 @@ sub save_attendance {
     my $absen = ($form->{"absen_$id"}) ? 1 : 0;
     my $piket = ($form->{"piket_$id"}) ? 1 : 0;
     my $lembur = ($form->{"lembur_$id"}) ? 1 : 0;
+    my $lainnya = ($form->{"lainnya_$id"}) ? 1 : 0;
     my $hadir = defined $form->{"hadir_$id"} ? (($form->{"hadir_$id"}) ? 1 : 0) : $auto_hadir;
 
-    next if (!$has_row{$id} && !$absen && !$piket && !$lembur && !defined $form->{"hadir_$id"});
+    next if (!$has_row{$id} && !$absen && !$piket && !$lembur && !$lainnya && !defined $form->{"hadir_$id"});
 
     # Tanggal lampau: baris yang sudah tersimpan tidak boleh ditimpa.
     next if ($past && $has_row{$id});
@@ -1010,10 +1012,10 @@ sub save_attendance {
     my $keterangan = $form->{"keterangan_$id"};
     $keterangan = "" unless defined $keterangan;
 
-    my $keterangan_absen = ($absen || $piket) ? $keterangan : "";
+    my $keterangan_absen = ($absen || $piket || $lainnya) ? $keterangan : "";
     my $keterangan_lembur = ($lembur) ? $keterangan : "";
 
-    $upsert->execute($id, $iso, $hadir, $absen, $keterangan_absen, $piket, $lembur, $keterangan_lembur, $entered_by)
+    $upsert->execute($id, $iso, $hadir, $absen, $keterangan_absen, $piket, $lembur, $lainnya, $keterangan_lembur, $entered_by)
       || $form->dberror;
   }
 
@@ -1439,7 +1441,7 @@ sub update_attendance_detail {
 
   my $update = $dbh->prepare(qq|UPDATE employee_attendance
                                 SET hadir = ?, absen = ?, keterangan = ?,
-                                    piket = ?, lembur = ?, keterangan_lembur = ?,
+                                    piket = ?, lembur = ?, lainnya = ?, keterangan_lembur = ?,
                                     entered_by = ?, updated_at = now()
                                 WHERE employee_id = ? AND attdate = ?|)
     || $form->dberror;
@@ -1464,6 +1466,7 @@ sub update_attendance_detail {
     my $absen = ($form->{"rekap_absen_$i"}) ? 1 : 0;
     my $piket = ($form->{"rekap_piket_$i"}) ? 1 : 0;
     my $lembur = ($form->{"rekap_lembur_$i"}) ? 1 : 0;
+    my $lainnya = ($form->{"rekap_lainnya_$i"}) ? 1 : 0;
 
     # Hadir otomatis (tidak diinput): hari kerja yang sudah berjalan,
     # lalu mengikuti aturan di bawah.
@@ -1487,10 +1490,10 @@ sub update_attendance_detail {
     my $keterangan = $form->{"rekap_keterangan_$i"};
     $keterangan = "" unless defined $keterangan;
 
-    my $keterangan_absen = ($absen || $piket) ? $keterangan : "";
+    my $keterangan_absen = ($absen || $piket || $lainnya) ? $keterangan : "";
     my $keterangan_lembur = ($lembur) ? $keterangan : "";
 
-    $update->execute($hadir, $absen, $keterangan_absen, $piket, $lembur, $keterangan_lembur, $entered_by, $emp_id, $attdate)
+    $update->execute($hadir, $absen, $keterangan_absen, $piket, $lembur, $lainnya, $keterangan_lembur, $entered_by, $emp_id, $attdate)
       || $form->dberror;
   }
 
@@ -1587,6 +1590,7 @@ sub attendance_report {
                           CASE WHEN a.absen THEN 1 ELSE 0 END AS absen,
                           CASE WHEN a.piket THEN 1 ELSE 0 END AS piket,
                           CASE WHEN a.lembur THEN 1 ELSE 0 END AS lembur,
+                          CASE WHEN a.lainnya THEN 1 ELSE 0 END AS lainnya,
                           a.keterangan, a.keterangan_lembur, a.entered_by,
                           e.id AS employee_id, e.name, e.employeenumber
                    FROM employee_attendance a
@@ -1604,6 +1608,7 @@ sub attendance_report {
         $form->{total_absen}++ if $ref->{absen};
         $form->{total_piket}++ if $ref->{piket};
         $form->{total_lembur}++ if $ref->{lembur};
+        $form->{total_lainnya}++ if $ref->{lainnya};
         # Lembur punya nilai terpisah dan tidak mengurangi Hadir.
         $form->{total_hadir}++ if ($ref->{hadir} && !$ref->{absen} && !$ref->{piket});
       }
@@ -1650,12 +1655,45 @@ sub attendance_summary {
       push @args, $1;
     }
 
+    # Format tanggal keterangan absensi mengikuti preferensi (mis. mm-dd-yy),
+    # tetapi tahun selalu lengkap seperti tampilan periode absensi:
+    # ubah pola dateformat menjadi pola to_char PostgreSQL.
+    my $pg_dateformat = 'YYYY-MM-DD';
+    if (($myconfig->{dateformat} || '') =~ /^(yy|mm|dd)/) {
+      my $first = $1;
+      my $spc = $myconfig->{dateformat};
+      $spc =~ s/\w//g;
+      $spc = substr($spc, 0, 1);
+      $spc = '-' if ($spc ne '' && $spc !~ m{^[-\./]$});
+      my @parts = ($first eq 'mm') ? ('MM', 'DD', 'YYYY')
+                : ($first eq 'dd') ? ('DD', 'MM', 'YYYY')
+                :                    ('YYYY', 'MM', 'DD');
+      $pg_dateformat = join($spc, @parts);
+    }
+
+    # Keterangan per kategori dengan format sama: tanggal preferensi, koma,
+    # nama hari, lalu keterangan persis dari input. Satu baris per hari.
+    my $day_case = qq|CASE extract(dow FROM a.attdate) WHEN 0 THEN 'Minggu' WHEN 1 THEN 'Senin' WHEN 2 THEN 'Selasa' WHEN 3 THEN 'Rabu' WHEN 4 THEN 'Kamis' WHEN 5 THEN 'Jumat' ELSE 'Sabtu' END|;
+    my $ket_agg = sub {
+      my ($flag, $col) = @_;
+      return qq|COALESCE(string_agg(CASE WHEN a.attdate IS NOT NULL AND a.$flag AND a.$col IS NOT NULL AND btrim(a.$col) <> '' THEN concat(to_char(a.attdate, '$pg_dateformat'), ', ', $day_case, ' ', a.$col) END, chr(10) ORDER BY a.attdate), '')|;
+    };
+    my $piket_ket   = $ket_agg->('piket', 'keterangan');
+    my $lembur_ket  = $ket_agg->('lembur', 'keterangan_lembur');
+    my $absen_ket   = $ket_agg->('absen', 'keterangan');
+    my $lainnya_ket = $ket_agg->('lainnya', 'keterangan');
+
     # Hadir = hari kerja yang berjalan - hari bertanda Absen/Piket atau tidak
     # Hadir. Lembur punya nilai terpisah dan tidak mengurangi Hadir.
     my $query = qq|SELECT e.id, e.name, e.employeenumber,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.piket THEN 1 ELSE 0 END), 0) AS piket,
+                          $piket_ket AS piket_keterangan,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.lembur THEN 1 ELSE 0 END), 0) AS lembur,
+                          $lembur_ket AS lembur_keterangan,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.absen THEN 1 ELSE 0 END), 0) AS absen,
+                          $absen_ket AS absen_keterangan,
+                          COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.lainnya THEN 1 ELSE 0 END), 0) AS lainnya,
+                          $lainnya_ket AS lainnya_keterangan,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.attdate <= CAST(? AS date)
                                              AND extract(dow FROM a.attdate) <> 0
                                              AND (a.absen OR a.piket OR NOT a.hadir) THEN 1 ELSE 0 END), 0) AS tidak_hadir

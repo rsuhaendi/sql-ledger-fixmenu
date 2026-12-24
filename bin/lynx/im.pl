@@ -1364,6 +1364,10 @@ sub xrefhdr {
       'no._ktp'            => 'ktp',
       'no_ktp'             => 'ktp',
       'lokasi_odp'         => 'odp_location',
+      'lokasi/patokan_rumah' => 'lokasi_patokan_rumah',
+      'lokasi_terpasang/patokan_rumah' => 'lokasi_patokan_rumah',
+      'address_line_3'     => 'address3',
+      'address_line_4'     => 'address4',
       'panjang_kabel'      => 'cable_length',
       'jenis_perangkat'    => 'device_type',
       'biaya_registrasi'   => 'registration_fee',
@@ -1817,6 +1821,8 @@ sub im_vc {
   $column_data{vendornumber} = $locale->text('Vendor Number');
   $column_data{address1} = $locale->text('Street');
   $column_data{address2} = "&nbsp;";
+  $column_data{address3} = "&nbsp;";
+  $column_data{address4} = "&nbsp;";
   $column_data{city} = $locale->text('City');
   $column_data{zipcode} = $locale->text('Zipcode');
   $column_data{state} = $locale->text('State');
@@ -1846,6 +1852,7 @@ sub im_vc {
   $column_data{ppn_11} = $locale->text('PPN 11%');
   $column_data{billing_type} = $locale->text('Jenis Pembayaran');
   $column_data{ktp} = $locale->text('No. KTP');
+  $column_data{lokasi_patokan_rumah} = $locale->text('Lokasi Terpasang/Patokan Rumah');
   $column_data{odp_location} = $locale->text('Lokasi ODP');
   $column_data{pon} = $locale->text('PON');
   $column_data{cable_length} = $locale->text('Panjang Kabel');
@@ -3221,6 +3228,8 @@ sub export_customer_form {
     [mobile           => 'Mobile'],
     [address1         => 'Address Line 1'],
     [address2         => 'Address Line 2'],
+    [address3         => 'Address Line 3'],
+    [address4         => 'Address Line 4'],
     [city             => 'City'],
     [state            => 'State/Province'],
     [zipcode          => 'Zip/Postal Code'],
@@ -3248,6 +3257,7 @@ sub export_customer_form {
     [commission_deduction => 'Commission Deduction (%)'],
     [site             => 'Site'],
     [ktp              => 'No. KTP'],
+    [lokasi_patokan_rumah => 'Lokasi Terpasang/Patokan Rumah'],
     [latitude         => 'Latitude'],
     [longitude        => 'Longitude'],
     [odp_location     => 'Lokasi ODP'],

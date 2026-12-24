@@ -71,7 +71,7 @@ sub create_links {
 
   if ($form->{id} *= 1) {
     $query = qq|SELECT ct.*,
-                ad.id AS addressid, ad.address1, ad.address2, ad.city,
+                ad.id AS addressid, ad.address1, ad.address2, ad.address3, ad.address4, ad.city,
 		ad.state, ad.zipcode, ad.country,
 		b.description AS business, b.id AS business_id, s.*,
                 e.name AS employee, e.id AS employee_id,
@@ -723,7 +723,7 @@ sub save {
       $form->{package_part_id} = '';
     }
 
-    for my $f (qw(site coordinate latitude longitude odp_location pon cable_length signal_dbm
+    for my $f (qw(site coordinate latitude longitude odp_location lokasi_patokan_rumah pon cable_length signal_dbm
                   device_type ip_address pppoe_username pppoe_password
                   bandwidth registration_fee monthly_fee billing_type isp_status
                   package_part_id)) {
@@ -875,11 +875,13 @@ $network_fields	      notes = |.$dbh->quote($form->{notes}).qq|,
     $var = "$form->{addressid}, ";
   }
   
-  $query = qq|INSERT INTO address ($id trans_id, address1, address2,
+  $query = qq|INSERT INTO address ($id trans_id, address1, address2, address3, address4,
               city, state, zipcode, country) VALUES ($var
 	      $form->{id},
 	      |.$dbh->quote($form->{address1}).qq|,
 	      |.$dbh->quote($form->{address2}).qq|,
+	      |.$dbh->quote($form->{address3}).qq|,
+	      |.$dbh->quote($form->{address4}).qq|,
 	      |.$dbh->quote($form->{city}).qq|,
 	      |.$dbh->quote($form->{state}).qq|,
 	      |.$dbh->quote($form->{zipcode}).qq|,

@@ -81,6 +81,9 @@ GRANT ALL ON customer_package_history TO "sql-ledger";
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS latitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS longitude double precision;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS package_part_id integer;
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS lokasi_patokan_rumah text;
+ALTER TABLE address ADD COLUMN IF NOT EXISTS address3 varchar(32);
+ALTER TABLE address ADD COLUMN IF NOT EXISTS address4 varchar(32);
 
 UPDATE customer
    SET latitude = NULLIF(split_part(replace(coordinate, ' ', ''), ',', 1), '')::double precision,

@@ -521,7 +521,7 @@ sub include_in_report {
   push @f, qq|<input name="l_terms" type=checkbox class=checkbox value=Y> |.$locale->text('Terms');
   push @f, qq|<input name="l_language" type=checkbox class=checkbox value=Y> |.$locale->text('Language');
   push @f, qq|<input name="l_remittancevoucher" type=checkbox class=checkbox value=Y> |.$locale->text('Remittance Voucher');
-  push @f, qq|<input name="l_startdate" type=checkbox class=checkbox value=Y $form->{l_startdate}> |.$locale->text('Startdate');
+  push @f, qq|<input name="l_startdate" type=checkbox class=checkbox value=Y $form->{l_startdate}> |.$locale->text(($form->{db} eq 'customer') ? 'Cron Startdate' : 'Startdate');
   push @f, qq|<input name="l_enddate" type=checkbox class=checkbox value=Y> |.$locale->text('Enddate');
 
   my @isp = ();
@@ -880,7 +880,7 @@ sub search_name {
 	      </tr>
               $selectcountry
 	      <tr>
-		<th align=right nowrap>|.$locale->text('Startdate').qq|</th>
+		<th align=right nowrap>|.$locale->text(($form->{db} eq 'customer') ? 'Cron Startdate' : 'Startdate').qq|</th>
 		<td nowrap>|.$locale->text('From').qq| <input name=startdatefrom size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdatefrom").$locale->text('To').qq| <input name=startdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdateto").qq|</td>
 	      </tr>
 	      $registrationdate_filter
@@ -1116,7 +1116,7 @@ sub list_names {
     $todate = $locale->date(\%myconfig, $form->datetonum(\%myconfig, $form->{startdateto}), 1);
   }
   if ($fromdate || $todate) {
-    $option .= "\n<br>".$locale->text('Startdate')." $fromdate - $todate";
+    $option .= "\n<br>".$locale->text(($form->{db} eq 'customer') ? 'Cron Startdate' : 'Startdate')." $fromdate - $todate";
   }
 
   $regfromdate = "";
@@ -1374,7 +1374,7 @@ sub list_names {
   $column_header{membernumber} = qq|<th class=listheading>|.$locale->text('Member Number').qq|</th>|;
   $column_header{clearingnumber} = qq|<th class=listheading>|.$locale->text('BC Number').qq|</th>|;
   $column_header{remittancevoucher} = qq|<th class=listheading>|.$locale->text('RV').qq|</th>|;
-  $column_header{startdate} = qq|<th><a class=listheading href=$href&sort=startdate>|.$locale->text('Startdate').qq|</a></th>|;
+  $column_header{startdate} = qq|<th><a class=listheading href=$href&sort=startdate>|.$locale->text(($form->{db} eq 'customer') ? 'Cron Startdate' : 'Startdate').qq|</a></th>|;
   $column_header{registrationdate} = qq|<th><a class=listheading href=$href&sort=registrationdate>|.$locale->text('Tanggal Registrasi').qq|</a></th>|;
   $column_header{enddate} = qq|<th><a class=listheading href=$href&sort=enddate>|.$locale->text('Enddate').qq|</a></th>|;
   
@@ -2509,6 +2509,14 @@ sub form_header {
 		<td><input name=address2 size=35 maxlength=32 value="|.$form->quote($form->{address2}).qq|"></td>
 	      </tr>
 	      <tr>
+		<th></th>
+		<td><input name=address3 size=35 maxlength=32 value="|.$form->quote($form->{address3}).qq|"></td>
+	      </tr>
+	      <tr>
+		<th></th>
+		<td><input name=address4 size=35 maxlength=32 value="|.$form->quote($form->{address4}).qq|"></td>
+	      </tr>
+	      <tr>
 		<th align=right nowrap>|.$locale->text('City').qq|</th>
 		<td><input name=city size=35 maxlength=32 value="|.$form->quote($form->{city}).qq|"></td>
 	      </tr>
@@ -2571,6 +2579,10 @@ sub form_header {
 	      <tr>
 		<th align=right nowrap>|.$locale->text('No. KTP').qq|</th>
 		<td><input name=ktp size=35 maxlength=64 value="|.$form->quote($form->{ktp}).qq|"></td>
+	      </tr>
+	      <tr valign=top>
+		<th align=right nowrap>|.$locale->text('Lokasi Terpasang/Patokan Rumah').qq|</th>
+		<td><textarea name=lokasi_patokan_rumah rows=2 cols=35 wrap=soft>|.$form->quote($form->{lokasi_patokan_rumah}).qq|</textarea></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Latitude').qq|</th>
@@ -2711,7 +2723,7 @@ sub form_header {
 	</tr>
 	<tr>
 	  <td></td><td></td>
-	  <th align=right$startdateclass>|.$locale->text('Tagihan Cron').qq| <font color=red>*</font></th>
+	  <th align=right$startdateclass>|.$locale->text('Cron Startdate').qq| <font color=red>*</font></th>
 	  <td nowrap><input name=startdate size=11 class=date title="$myconfig{dateformat}" value=$form->{startdate}>|.&js_calendar("main", "startdate").qq|</td>
 	</tr>| : qq|<tr>
 	  $currency

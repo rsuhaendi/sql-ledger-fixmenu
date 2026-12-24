@@ -2435,7 +2435,7 @@ sub customers_for_export {
                         g.pricegroup,
                         l.description AS language,
                         pm.description AS paymentmethod,
-                        ad.address1, ad.address2, ad.city, ad.state,
+                        ad.address1, ad.address2, ad.address3, ad.address4, ad.city, ad.state,
                         ad.zipcode, ad.country,
                         ct.salutation, ct.firstname, ct.lastname, ct.ktp,
                         ct.occupation, ct.mobile, ct.gender,
@@ -2471,7 +2471,7 @@ sub customers_for_export {
     ? $form->{precision} : 2;
 
   while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
-    for (qw(address1 address2 city state zipcode country)) { $ref->{$_} ||= "" }
+    for (qw(address1 address2 address3 address4 city state zipcode country lokasi_patokan_rumah)) { $ref->{$_} ||= "" }
     $ref->{taxincluded} = ($ref->{taxincluded} =~ /^(t|true|1|y|yes)$/i) ? 1 : 0;
     for (qw(commission_amount commission_deduction)) {
       $ref->{$_} = $form->format_amount(\%myconfig, $ref->{$_}, $precision, '0');

@@ -2474,7 +2474,7 @@ sub form_header {
 	      </tr>
 	      <tr valign=top>
 		<th align=right nowrap>|.$locale->text('Lokasi Terpasang/Patokan Rumah').qq|</th>
-		<td><textarea name=lokasi_patokan_rumah rows=2 cols=35 wrap=soft>|.$form->quote($form->{lokasi_patokan_rumah}).qq|</textarea></td>
+		<td><textarea name=lokasi_patokan_rumah rows=2 cols=35 wrap=soft style="width:auto;resize:both">|.$form->quote($form->{lokasi_patokan_rumah}).qq|</textarea></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Latitude').qq|</th>

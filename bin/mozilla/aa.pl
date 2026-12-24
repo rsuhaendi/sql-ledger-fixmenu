@@ -512,7 +512,12 @@ sub form_header {
 
   }
 
-  $vcref = qq|<a href=ct.pl?action=edit&db=$form->{vc}&id=$form->{"$form->{vc}_id"}&login=$form->{login}&path=$form->{path} target=_blank>?</a>|;
+  if ($form->{vc} eq 'vendor' && $form->{vc_is_employee}) {
+    # Pilihan dropdown adalah employee (vendor hasil payroll): "?" ke Edit Employee.
+    $vcref = qq|<a href=hr.pl?action=edit&id=$form->{vendor_id}&db=employee&login=$form->{login}&path=$form->{path} target=_blank>?</a>|;
+  } else {
+    $vcref = qq|<a href=ct.pl?action=edit&db=$form->{vc}&id=$form->{"$form->{vc}_id"}&login=$form->{login}&path=$form->{path} target=_blank>?</a>|;
+  }
   
   $vc = qq|<input type=hidden name=action value="Update">
 	      <tr>
@@ -674,7 +679,7 @@ print qq|
   $form->hide_form(qw(id type printed emailed sort closedto locked oldtransdate oldduedate oldcurrency audittrail recurring checktax creditlimit creditremaining defaultcurrency rowcount oldterms batch batchid batchnumber batchdescription cdt precision remittancevoucher reference_rows referenceurl olddepartment company));
   $form->hide_form("select$form->{vc}");
   $form->hide_form(map { "select$_" } qw(formname currency department employee projectnumber language paymentmethod printer));
-  $form->hide_form("old$form->{vc}", "$form->{vc}_id", "old$form->{vc}number");
+  $form->hide_form("old$form->{vc}", "$form->{vc}_id", "old$form->{vc}number", "vc_is_employee");
   $form->hide_form(map { "select$_" } ("$form->{ARAP}_amount", "$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount"));
 
   $printed = $form->{printed};

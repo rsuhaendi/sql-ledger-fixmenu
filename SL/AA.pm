@@ -1225,7 +1225,15 @@ sub get_name {
     }
   }
   $form->{employee_id} *= 1;
-  
+
+  # Vendor yang berasal dari employee (payroll memakai id yang sama):
+  # tautan "?" pada form transaksi harus membuka employee, bukan vendor.
+  $form->{vc_is_employee} = 0;
+  if ($form->{vc} eq 'vendor' && $form->{vendor_id}) {
+    my ($vc_employee) = $dbh->selectrow_array(qq|SELECT 1 FROM employee WHERE id = $form->{vendor_id}|);
+    $form->{vc_is_employee} = 1 if $vc_employee;
+  }
+
   # credit remaining calculation; this should go into a field
   # to speed up db access
   $form->{creditremaining} = $form->{creditlimit};

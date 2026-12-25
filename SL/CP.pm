@@ -591,7 +591,30 @@ sub get_openinvoices {
   my %total;
   my @transactions = ();
 
+  # Kasbon tercatat pada satu customer generik (Employee Loan), jadi nama
+  # karyawan harus ikut terlihat pada daftar pembayaran. Tambahkan nama
+  # dari tabel kasbon ke deskripsi transaksi bila belum ada di situ
+  # (mis. deskripsi kasbon diisi manual seperti "Kasbon listrik").
+  my %kasbon_employee;
+  if (eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) }) {
+    my $ksth = $dbh->prepare("SELECT ar_id, employee_name FROM kasbon WHERE ar_id IS NOT NULL AND employee_name IS NOT NULL");
+    $ksth->execute;
+    while (my ($arid, $ename) = $ksth->fetchrow_array) {
+      $kasbon_employee{$arid} = $ename;
+    }
+    $ksth->finish;
+  }
+
   while ($ref = $sth->fetchrow_hashref(NAME_lc)) {
+
+    if ($kasbon_employee{$ref->{id}}) {
+      my $ename = $kasbon_employee{$ref->{id}};
+      if (($ref->{invdescription} || '') !~ /\Q$ename\E/) {
+        $ref->{invdescription} = (($ref->{invdescription} || '') ne '')
+          ? "$ref->{invdescription} - $ename"
+          : "Kasbon - $ename";
+      }
+    }
 
     $ref->{calcdiscount} = 0 if ! $ref->{cashdiscount};
     if ($ref->{calcdiscount}) {

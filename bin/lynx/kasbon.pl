@@ -549,8 +549,6 @@ sub update {
 
   if (@$errors) {
     $form->{error_message} = join(' ', @$errors);
-  } else {
-    $form->{message} = $locale->text('Inputan sudah diperiksa. Klik Post untuk menyimpan.');
   }
 
   &add;

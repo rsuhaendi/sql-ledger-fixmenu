@@ -305,13 +305,6 @@ sub kasbon_action {
     &add;
     return;
   }
-  for my $key (keys %$form) {
-    if ($key =~ /^kasbon_update_(\d+)$/) {
-      $form->{kasbon_id} = $1;
-      &edit;
-      return;
-    }
-  }
   &post;
 }
 
@@ -751,7 +744,6 @@ sub list {
           <th align=right>|.$locale->text('Dibayar').qq|</th>
           <th align=right>|.$locale->text('Sisa').qq|</th>
           <th align=left>|.$locale->text('Status').qq|</th>
-          <th align=left>|.$locale->text('Aksi').qq|</th>
         </tr>
 |;
 
@@ -772,9 +764,11 @@ sub list {
     my $ref = $form->quote($r->{invnumber} || '');
     my $desc = $form->quote($r->{description} || '');
     my $date = $form->quote(_display_date($r->{transdate}));
-    my $ar_id = $r->{ar_id} || '';
-    my $ar_link = $ar_id
-      ? qq|<a href="ar.pl?action=edit&id=$ar_id&path=$form->{path}&login=$form->{login}">$ref</a>|
+    # No. Referensi membuka transaksi kasbon itu sendiri (form kasbon
+    # mode edit), bukan transaksi AR generik di ar.pl. Pelunasan tetap
+    # dilakukan lewat Cash Receipt atas transaksi AR terkait.
+    my $kasbon_link = $r->{id}
+      ? qq|<a href="kasbon.pl?action=edit&kasbon_id=$r->{id}&path=$form->{path}&login=$form->{login}">$ref</a>|
       : $ref;
     my $amount_fmt = $form->format_amount(\%myconfig, $amount, $form->{precision});
     my $paid_fmt = $form->format_amount(\%myconfig, $paid, $form->{precision});
@@ -783,14 +777,13 @@ sub list {
     print qq|
         <tr class=listrow$j>
           <td nowrap>$date</td>
-          <td nowrap>$ar_link</td>
+          <td nowrap>$kasbon_link</td>
           <td>$name</td>
           <td>$desc</td>
           <td align=right nowrap>$amount_fmt</td>
           <td align=right nowrap>$paid_fmt</td>
           <td align=right nowrap>$outstanding_fmt</td>
           <td>$status</td>
-          <td nowrap><input class=submit type=submit name="kasbon_update_$r->{id}" value="|.$locale->text('Update').qq|"></td>
         </tr>
 |;
   }
@@ -799,7 +792,7 @@ sub list {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=9>|.$locale->text('Belum ada data kasbon.').qq|</td>
+          <td colspan=8>|.$locale->text('Belum ada data kasbon.').qq|</td>
         </tr>
 |;
   }
@@ -814,7 +807,6 @@ sub list {
           <th align=right nowrap>$total_fmt</th>
           <th align=right nowrap>$total_paid_fmt</th>
           <th align=right nowrap>$total_outstanding_fmt</th>
-          <th>&nbsp;</th>
           <th>&nbsp;</th>
         </tr>
       </table>

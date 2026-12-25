@@ -517,9 +517,12 @@ sub print_payslip {
 
   $form->{decimal} .= "00";
   $form->{decimal} = substr($form->{decimal}, 0, 2);
-  $form->{text_decimal} = $c->num2text($form->{decimal} * 1); 
+  $form->{text_decimal} = $c->num2text($form->{decimal} * 1);
   $form->{text_amount} = $c->num2text($whole);
   $form->{integer_amount} = $whole;
+  # Terbilang lengkap (termasuk sen) untuk template TXT: payslip.txt
+  # membungkusnya selebar slip agar tidak overflow dari lebar slip.
+  $form->{text_amount_full} = $form->{text_amount} . " " . $form->{decimal} . "/100";
   
  
   # before we format replace <%var%>

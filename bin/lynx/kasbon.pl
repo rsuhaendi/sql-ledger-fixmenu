@@ -766,11 +766,11 @@ sub list {
     my $ref = $form->quote($r->{invnumber} || '');
     my $desc = $form->quote($r->{description} || '');
     my $date = $form->quote(_display_date($r->{transdate}));
-    # No. Referensi membuka transaksi kasbon itu sendiri (form kasbon
-    # mode edit), bukan transaksi AR generik di ar.pl. Pelunasan tetap
-    # dilakukan lewat Cash Receipt atas transaksi AR terkait.
-    my $kasbon_link = $r->{id}
-      ? qq|<a href="kasbon.pl?action=edit&kasbon_id=$r->{id}&path=$form->{path}&login=$form->{login}">$ref</a>|
+    # No. Referensi membuka transaksi AR kasbon ini di ar.pl (untuk
+    # melihat transaksi dan pembayarannya). Pelunasan juga dapat
+    # dilakukan lewat Cash Receipt atas transaksi yang sama.
+    my $ar_link = $r->{ar_id}
+      ? qq|<a href="ar.pl?action=edit&id=$r->{ar_id}&path=$form->{path}&login=$form->{login}">$ref</a>|
       : $ref;
     my $amount_fmt = $form->format_amount(\%myconfig, $amount, $form->{precision});
     my $paid_fmt = $form->format_amount(\%myconfig, $paid, $form->{precision});
@@ -779,7 +779,7 @@ sub list {
     print qq|
         <tr class=listrow$j>
           <td nowrap>$date</td>
-          <td nowrap>$kasbon_link</td>
+          <td nowrap>$ar_link</td>
           <td>$name</td>
           <td>$desc</td>
           <td align=right nowrap>$amount_fmt</td>

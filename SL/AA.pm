@@ -216,6 +216,13 @@ sub post_transaction {
   
   my $vth;
   
+  # Kasbon yang disimpan lewat form AR standar: jurnal pencairannya
+  # dipertahankan (lihat blok hapus di bawah) dan jumlah transaksinya
+  # dipaksa tetap sebesar pinjaman, bukan dari baris invoice (kasbon
+  # memang tidak punya baris invoice).
+  my $kasbon_amount;
+  my @kasbon_keep_ctids;
+
   # check if id really exists
   if ($form->{id} *= 1) {
     $query = qq|SELECT id
@@ -226,9 +233,45 @@ sub post_transaction {
     &reverse_vouchers($dbh, $form);
 
     if ($form->{id}) {
+      if ($table eq 'ar') {
+        ($kasbon_amount) = eval { $dbh->selectrow_array("SELECT amount FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
+        if ($kasbon_amount) {
+          # Baris jurnal pencairan kasbon dikenali dari tanda dan
+          # nominalnya: akun AR negatif dan kas/bank positif sebesar
+          # pinjaman, keduanya tanpa id dan tanpa voucher. Baris
+          # pembayaran dari Cash Receipt tidak cocok dengan kriteria
+          # ini (kasnya negatif dan ber-id, AR-nya positif).
+          my $keep = $dbh->selectall_arrayref(qq|
+            SELECT at.ctid::text AS ctid, at.amount, c.link
+              FROM acc_trans at
+              JOIN chart c ON c.id = at.chart_id
+             WHERE at.trans_id = ?
+               AND at.id IS NULL AND at.vr_id IS NULL AND at.fx_transaction = '0'
+               AND abs(at.amount) = ?
+             ORDER BY at.ctid|, { Slice => {} }, $form->{id}, $kasbon_amount);
+          for my $r (@$keep) {
+            my $is_ar = ((':' . ($r->{link} || '') . ':') =~ /:AR:/) ? 1 : 0;
+            if ($is_ar && $r->{amount} < 0) { push @kasbon_keep_ctids, $r->{ctid} }
+            elsif (!$is_ar && $r->{amount} > 0) { push @kasbon_keep_ctids, $r->{ctid} }
+          }
+          if (@kasbon_keep_ctids == 2) {
+            $invamount = $kasbon_amount;
+            $fxinvamount = $kasbon_amount;
+            $invnetamount = $kasbon_amount;
+            $fxinvnetamount = $kasbon_amount;
+          } else {
+            $kasbon_amount = undef;
+            @kasbon_keep_ctids = ();
+          }
+        }
+      }
+
       # delete detail records
       for (qw(acc_trans dpt_trans payment)) {
         $query = qq|DELETE FROM $_ WHERE trans_id = $form->{id}|;
+        if ($_ eq 'acc_trans' && @kasbon_keep_ctids) {
+          $query .= qq| AND ctid::text NOT IN (| . join(', ', map { $dbh->quote($_) } @kasbon_keep_ctids) . qq|)|;
+        }
         $dbh->do($query) || $form->dberror($query);
       }
     }
@@ -375,6 +418,9 @@ sub post_transaction {
   
   # record ar/ap
   if (($arap = $invamount)) {
+    # Untuk kasbon baris AR pencairan sudah dipertahankan di atas,
+    # jangan buat baris AR kedua yang sama.
+    unless ($kasbon_amount) {
     ($accno) = split /--/, $form->{$ARAP};
     
     $query = qq|INSERT INTO acc_trans (trans_id, chart_id, amount, transdate,
@@ -384,6 +430,7 @@ sub post_transaction {
 			WHERE accno = '$accno'),
 		$invamount * -1 * $ml * $arapml, '$form->{transdate}', '$approved')|;
     $dbh->do($query) || $form->dberror($query);
+    }
   }
 
   # if there is no amount force ar/ap

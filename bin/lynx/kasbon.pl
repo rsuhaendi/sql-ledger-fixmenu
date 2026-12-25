@@ -226,8 +226,8 @@ sub add {
     <td>
       <table>
         <tr>
-          <th align=right nowrap>|.$locale->text('Keterangan').qq|</th>
-          <td><input name=description size=35 readonly value="|.$form->quote($description).qq|"></td>
+          <th align=right nowrap>|.$locale->text('Description Emp*').qq|</th>
+          <td><input name=description size=35 readonly style="background-color:#e8e8e8;color:#555555" value="|.$form->quote($description).qq|"></td>
         </tr>
         <tr>
           <th align=right nowrap>|.$locale->text('Tanggal').qq|</th>

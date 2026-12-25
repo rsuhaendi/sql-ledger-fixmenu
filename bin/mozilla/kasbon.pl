@@ -155,6 +155,17 @@ sub add {
   my $default_cash = $form->{cash_account_id} || ($cash_accounts->[0]{id} || '');
   my $employee_id = $form->{employee_id} || '';
   my $description = $form->{description} || 'Kasbon';
+  # Keterangan di baris paling atas bersifat otomatis (tidak bisa
+  # diketik): bila masih pola default "Kasbon[- ...]", tampilkan
+  # nama employee terpilih agar langsung terbaca sebelum di-Post.
+  if ($employee_id =~ /^\d+$/ && $description =~ /^\s*Kasbon(\s*-.*)?\s*$/i) {
+    for my $e (@$employees) {
+      if ($employee_id == $e->{id} && $e->{name}) {
+        $description = "Kasbon - $e->{name}";
+        last;
+      }
+    }
+  }
   my $notes = $form->{notes} || '';
   my $amount = $form->{amount} || '';
   my $transdate = _display_date($form->{transdate}) || $form->current_date(\%myconfig);
@@ -215,6 +226,10 @@ sub add {
     <td>
       <table>
         <tr>
+          <th align=right nowrap>|.$locale->text('Keterangan').qq|</th>
+          <td><input name=description size=35 readonly value="|.$form->quote($description).qq|"></td>
+        </tr>
+        <tr>
           <th align=right nowrap>|.$locale->text('Tanggal').qq|</th>
           <td nowrap><input name=transdate size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($transdate).qq|">|.&js_calendar("main", "transdate").qq|</td>
         </tr>
@@ -252,11 +267,7 @@ sub add {
           </select></td>
         </tr>
         <tr>
-          <th align=right nowrap>|.$locale->text('Keterangan').qq|</th>
-          <td><input name=description size=35 value="|.$form->quote($description).qq|"></td>
-        </tr>
-        <tr>
-          <th align=right valign=top nowrap>|.$locale->text('Catatan').qq|</th>
+          <th align=right valign=top nowrap>|.$locale->text('Keterangan').qq|</th>
           <td><textarea name=notes rows=3 cols=40 wrap=soft>|.$form->quote($notes).qq|</textarea></td>
         </tr>
       </table>
@@ -392,7 +403,7 @@ sub post {
   my $cash = $in->{cash};
 
   my $curr = substr($form->get_currencies(\%myconfig, $dbh) || '', 0, 3) || 'IDR';
-  my $desc_full = ($description =~ /^\s*Kasbon\s*$/i)
+  my $desc_full = ($description =~ /^\s*Kasbon(\s*-.*)?\s*$/i)
     ? "Kasbon - $employee_name"
     : $description;
 
@@ -594,7 +605,7 @@ sub _save_update {
   }
 
   $reference = $old->{old_invnumber} if !$reference;
-  my $desc_full = ($description =~ /^\s*Kasbon\s*$/i)
+  my $desc_full = ($description =~ /^\s*Kasbon(\s*-.*)?\s*$/i)
     ? "Kasbon - $employee_name"
     : $description;
 

@@ -497,3 +497,25 @@ GRANT ALL ON piket_schedule TO "sql-ledger";
 GRANT ALL ON SEQUENCE piket_schedule_id_seq TO "sql-ledger";
 GRANT ALL ON piket_schedule_detail TO "sql-ledger";
 GRANT ALL ON SEQUENCE piket_schedule_detail_id_seq TO "sql-ledger";
+
+-- ---------------------------------------------------------------------------
+-- Kasbon (cash advance / piutang karyawan) - recorded as AR
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS kasbon (
+  id            serial PRIMARY KEY,
+  ar_id         integer,
+  employee_id   integer,
+  employee_name text,
+  transdate     date DEFAULT current_date,
+  duedate       date,
+  amount        numeric(14,2) DEFAULT 0,
+  description   text,
+  notes         text,
+  created_at    timestamp DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS kasbon_ar_id_idx ON kasbon(ar_id);
+CREATE INDEX IF NOT EXISTS kasbon_employee_id_idx ON kasbon(employee_id);
+
+GRANT ALL ON kasbon TO "sql-ledger";
+GRANT ALL ON SEQUENCE kasbon_id_seq TO "sql-ledger";

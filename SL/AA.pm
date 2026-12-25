@@ -835,6 +835,15 @@ sub transactions {
                     OR c.link = '')|;
     $paid .= qq|
                AND ac.transdate <= '$form->{transdateto}'| if $form->{transdateto};
+    # Kasbon: kredit kas/bank saat pencairan pinjaman bukan pembayaran,
+    # jadi baris positif pada transaksi kasbon tidak dihitung sebagai
+    # paid. Pelunasan kasbon tetap tercatat dari baris pembayaran.
+    if ($table eq 'ar') {
+      my $kasbon_exists = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'| ) };
+      if ($kasbon_exists) {
+        $paid .= qq| AND NOT (ac.amount > 0 AND EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id))|;
+      }
+    }
     $form->{summary} = 1;
     $form->{l_memo} = "";
   }

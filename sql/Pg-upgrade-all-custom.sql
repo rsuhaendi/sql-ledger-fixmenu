@@ -519,3 +519,8 @@ CREATE INDEX IF NOT EXISTS kasbon_employee_id_idx ON kasbon(employee_id);
 
 GRANT ALL ON kasbon TO "sql-ledger";
 GRANT ALL ON SEQUENCE kasbon_id_seq TO "sql-ledger";
+
+-- Nama customer generik kasbon yang tampil di Cash Receipt / laporan AR.
+-- Karyawan pemilik kasbon terlihat dari deskripsi transaksi dan
+-- ar.employee_id, bukan dari nama customer ini.
+UPDATE customer SET name = 'Employee Loan' WHERE customernumber = 'KSB-EMP';

@@ -1127,7 +1127,16 @@ sub update_payments {
       $form->{"id_$i"} .= "$ref->{id} ";
 
       $form->{"name_$i"} = $ref->{name};
-      for (qw(address site salesperson)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
+      for (qw(address site)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
+      # Salesperson digabung per customer: satu baris bisa berisi banyak
+      # transaksi, mis. customer generik Employee Loan berisi kasbon
+      # beberapa karyawan, jadi semua nama ditampilkan, bukan hanya
+      # nama dari transaksi terakhir.
+      if ($ref->{salesperson}) {
+        my @sp = grep { $_ ne '' } split /\s*,\s*/, ($form->{"salesperson_$i"} || '');
+        push @sp, $ref->{salesperson} unless grep { $_ eq $ref->{salesperson} } @sp;
+        $form->{"salesperson_$i"} = join ', ', @sp;
+      }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
       $form->{"checked_$i"} = $oldchecked{$vcid};
       $form->{"memo_$i"} = $oldmemo{$vcid};
@@ -1849,7 +1858,7 @@ javascript:window.history.forward(1);
 
 sub list_invoices {
 
-  @column_index = qw(invnumber transdate duedate amount due checked paid discount total);
+  @column_index = qw(invnumber invdescription transdate duedate amount due checked paid discount total);
   
   $colspan = $#column_index + 1;
 
@@ -1866,6 +1875,9 @@ sub list_invoices {
 |;
 
   $column_data{invnumber} = qq|<th>|.$locale->text('Invoice')."</th>";
+  # Deskripsi transaksi ikut ditampilkan agar mudah dicek sebelum dibayar,
+  # mis. kasbon terlihat "Kasbon - <nama karyawan>".
+  $column_data{invdescription} = qq|<th>|.$locale->text('Description')."</th>";
   $column_data{transdate} = qq|<th>|.$locale->text('Invoice Date')."</th>";
   $column_data{duedate} = qq|<th>|.$locale->text('Due Date')."</th>";
   $column_data{amount} = qq|<th>|.$locale->text('Amount')."</th>";
@@ -1902,6 +1914,8 @@ sub list_invoices {
     for (qw(amount due paid discount total)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
 
     $column_data{invnumber} = qq|<td width=30%>$form->{"invnumber_$i"}</td>|;
+    my $invdescription_cell = $form->quote($form->{"invdescription_$i"} || '');
+    $column_data{invdescription} = qq|<td>$invdescription_cell</td>|;
     $column_data{transdate} = qq|<td width=30% nowrap>$form->{"transdate_$i"}</td>|;
     $column_data{duedate} = qq|<td width=30% nowrap>$form->{"duedate_$i"}</td>|;
     $column_data{amount} = qq|<td align=right>$form->{"amount_$i"}</td>|;

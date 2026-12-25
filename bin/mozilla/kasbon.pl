@@ -111,21 +111,25 @@ sub _employees {
   return $emp || [];
 }
 
-# Satu customer generik untuk semua kasbon agar transaksi terbaca di
-# laporan AR (yang JOIN customer), tanpa membuat customer per karyawan.
-# Nama karyawan dicatat di ar.employee_id dan tabel kasbon.
+# Satu customer generik "Employee Loan" untuk semua kasbon agar
+# transaksi terbaca di laporan AR (yang JOIN customer), tanpa membuat
+# customer per karyawan. Siapa karyawannya terlihat dari deskripsi
+# transaksi ("Kasbon - <nama>", kolom Description) dan dari
+# ar.employee_id (kolom Salesperson) di Cash Receipt.
 sub _kasbon_customer_id {
   my ($dbh, $curr) = @_;
-  my ($cid) = $dbh->selectrow_array(
-    "SELECT id FROM customer WHERE customernumber = 'KSB-EMP'");
+  my ($cid, $cname) = $dbh->selectrow_array(
+    "SELECT id, name FROM customer WHERE customernumber = 'KSB-EMP'");
   if (!$cid) {
     my $sth = $dbh->prepare(qq|
       INSERT INTO customer (name, customernumber, curr, terms)
-      VALUES ('Karyawan (Kasbon)', 'KSB-EMP', ?, 0)
+      VALUES ('Employee Loan', 'KSB-EMP', ?, 0)
       RETURNING id|);
     $sth->execute($curr);
     ($cid) = $sth->fetchrow_array;
     $sth->finish;
+  } elsif (($cname || '') ne 'Employee Loan') {
+    $dbh->do("UPDATE customer SET name = 'Employee Loan' WHERE id = ?", undef, $cid);
   }
   # Cash Receipt hanya menampilkan customer yang punya baris address
   # (JOIN address di CP::get_openvc), jadi pastikan address-nya ada.

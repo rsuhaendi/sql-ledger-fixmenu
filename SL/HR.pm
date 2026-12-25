@@ -1609,8 +1609,9 @@ sub attendance_report {
         $form->{total_piket}++ if $ref->{piket};
         $form->{total_lembur}++ if $ref->{lembur};
         $form->{total_lainnya}++ if $ref->{lainnya};
-        # Lembur punya nilai terpisah dan tidak mengurangi Hadir.
-        $form->{total_hadir}++ if ($ref->{hadir} && !$ref->{absen} && !$ref->{piket});
+        # Absen dan Lembur punya nilai terpisah dan tidak mengurangi
+        # Hadir; Piket mengurangi Hadir.
+        $form->{total_hadir}++ if (($ref->{hadir} || $ref->{absen}) && !$ref->{piket});
       }
       $sth->finish;
     }
@@ -1683,8 +1684,10 @@ sub attendance_summary {
     my $absen_ket   = $ket_agg->('absen', 'keterangan');
     my $lainnya_ket = $ket_agg->('lainnya', 'keterangan');
 
-    # Hadir = hari kerja yang berjalan - hari bertanda Absen/Piket atau tidak
-    # Hadir. Lembur punya nilai terpisah dan tidak mengurangi Hadir.
+    # Hadir = hari kerja yang berjalan - hari bertanda Piket atau tidak
+    # Hadir (selain Absen). Absen tidak mengurangi Hadir/hari kerja:
+    # jumlah Absen ditampilkan terpisah dan potongannya dihitung di
+    # Payroll. Lembur juga punya nilai terpisah dan tidak mengurangi Hadir.
     my $query = qq|SELECT e.id, e.name, e.employeenumber,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.piket THEN 1 ELSE 0 END), 0) AS piket,
                           $piket_ket AS piket_keterangan,
@@ -1696,7 +1699,8 @@ sub attendance_summary {
                           $lainnya_ket AS lainnya_keterangan,
                           COALESCE(SUM(CASE WHEN a.attdate IS NOT NULL AND a.attdate <= CAST(? AS date)
                                              AND extract(dow FROM a.attdate) <> 0
-                                             AND (a.absen OR a.piket OR NOT a.hadir) THEN 1 ELSE 0 END), 0) AS tidak_hadir
+                                             AND NOT a.absen
+                                             AND (a.piket OR NOT a.hadir) THEN 1 ELSE 0 END), 0) AS tidak_hadir
                    FROM employee e
                    LEFT JOIN employee_attendance a
                           ON a.employee_id = e.id

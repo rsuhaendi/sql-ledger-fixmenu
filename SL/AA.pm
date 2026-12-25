@@ -699,6 +699,10 @@ sub delete_transaction {
     $query = qq|DELETE FROM commission_payable
                 WHERE ar_id = $form->{id}|;
     $dbh->do($query) || $form->dberror($query);
+
+    # Baris metadata kasbon ikut dihapus agar tidak tertinggal yatim
+    # di Daftar Kasbon (ref kosong tapi statusnya terdeteksi belum lunas).
+    eval { $dbh->do("DELETE FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
   }
 
   $query = qq|SELECT glid FROM pay_trans

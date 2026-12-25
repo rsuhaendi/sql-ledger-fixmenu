@@ -100,6 +100,20 @@ sub add {
 
 sub edit {
 
+  # Transaksi kasbon jangan diedit lewat form transaksi AR standar:
+  # simpan di sini membangun ulang semua acc_trans, sehingga jurnal
+  # pencairan kasbon hilang dan kasbon lenyap dari Cash Receipt.
+  # Arahkan ke form kasbon itu sendiri.
+  if ($form->{id} && ($form->{ARAP} || '') eq 'AR') {
+    my $dbh = $form->dbconnect(\%myconfig);
+    my ($kasbon_id) = eval { $dbh->selectrow_array("SELECT id FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
+    $dbh->disconnect;
+    if ($kasbon_id) {
+      $form->{callback} = "kasbon.pl?action=edit&kasbon_id=$kasbon_id&path=$form->{path}&login=$form->{login}";
+      $form->redirect($locale->text('Transaksi kasbon diedit lewat form Kasbon.'));
+    }
+  }
+
   &create_links;
   
   %title = ( transaction => "$form->{ARAP} Transaction",

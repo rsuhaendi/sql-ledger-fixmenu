@@ -1375,11 +1375,16 @@ sub void_payments {
         $ath->execute($trans_id, $chart_id, $amount, $form->{"source_$_"}, $project_id, $id);
         $ath->finish;
 
+        # Void mengurangi paid sebesar pembayaran yang dibalik. Baris
+        # kas/bank penerimaan AR bertanda negatif sehingga $amount hasil
+        # baliknya positif dan paid harus dikurangi sebesar itu; untuk
+        # AP tandanya sebaliknya.
+        my $paid_delta = ($form->{ARAP} eq 'AR') ? -$amount : $amount;
         $form->update_balance($dbh,
                               $arap,
                               "paid",
                               qq|id = $trans_id|,
-                              $amount);
+                              $paid_delta);
       }
     }
   }

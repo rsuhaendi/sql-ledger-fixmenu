@@ -36,7 +36,21 @@ sub add {
 
 
 sub edit {
-  
+
+  # Transaksi kasbon jangan diedit lewat form invoice standar: simpan di
+  # sini membangun ulang semua acc_trans dari baris invoice, sehingga
+  # jurnal pencairan kasbon hilang dan kasbon lenyap dari Cash Receipt
+  # (mis. setelah baris pembayarannya dihapus). Arahkan ke form kasbon.
+  if ($form->{id}) {
+    my $dbh = $form->dbconnect(\%myconfig);
+    my ($kasbon_id) = eval { $dbh->selectrow_array("SELECT id FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
+    $dbh->disconnect;
+    if ($kasbon_id) {
+      $form->{callback} = "kasbon.pl?action=edit&kasbon_id=$kasbon_id&path=$form->{path}&login=$form->{login}";
+      $form->redirect($locale->text('Transaksi kasbon diedit lewat form Kasbon.'));
+    }
+  }
+
   $form->{linkshipto} = 1;
   &invoice_links;
   &prepare_invoice;

@@ -227,9 +227,9 @@ sub add {
           <td><input name=reference size=15 value="|.$form->quote($reference).qq|"> |.$locale->text('(otomatis jika kosong)').qq|</td>
         </tr>
         <tr>
-          <th align=right nowrap>|.$locale->text('Karyawan').qq|</th>
+          <th align=right nowrap>|.$locale->text('Employee').qq|</th>
           <td><select name=employee_id>
-            <option value="">-- |.$locale->text('pilih karyawan').qq| --</option>
+            <option value="">-- |.$locale->text('pilih employee').qq| --</option>
             $employee_options
           </select></td>
         </tr>

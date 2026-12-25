@@ -159,9 +159,6 @@ sub add {
   my $editing_kasbon = ($form->{kasbon_id} || '') =~ /^\d+$/ ? $form->{kasbon_id} : '';
 
   $kasbon_id_hidden = $editing_kasbon ? qq|<input type=hidden name=kasbon_id value="$editing_kasbon">\n| : '';
-  $save_button = $editing_kasbon
-    ? qq|<input class=submit type=submit name=kasbon_update_save value="| . $locale->text('Update') . qq|">|
-    : qq|<input class=submit type=submit name=kasbon_save value="| . $locale->text('Simpan Kasbon') . qq|">|;
 
   $employee_options = "";
   for my $e (@$employees) {
@@ -269,7 +266,16 @@ sub add {
 <br>
 
 <input type=hidden name=action value="kasbon_action">
-$kasbon_id_hidden$save_button
+$kasbon_id_hidden
+|;
+
+  # Tombol standar seperti Transaksi AR (is.pl) / Cash Receipt (cp.pl):
+  # Update hanya mengecek/menampilkan ulang isian, Post yang menyimpan.
+  %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
+             'Post'   => { ndx => 2, key => 'O', value => $locale->text('Post') });
+  $form->print_button(\%button);
+
+  print qq|
 <input class=submit type=submit name=kasbon_list value="|.$locale->text('Daftar Kasbon').qq|">
 
 </form>
@@ -289,17 +295,14 @@ $kasbon_id_hidden$save_button
 }
 
 sub kasbon_action {
-  # Dispatcher tombol Simpan/Daftar/Update seperti Print di Payroll Transactions
+  # Dispatcher tombol Daftar/Tambah di daftar kasbon. Tombol Update/Post
+  # di dalam form kasbon memakai action standar update/post (sub update/post).
   if ($form->{kasbon_list}) {
     &list;
     return;
   }
   if ($form->{kasbon_add}) {
     &add;
-    return;
-  }
-  if ($form->{kasbon_update_save}) {
-    &update;
     return;
   }
   for my $key (keys %$form) {
@@ -363,6 +366,13 @@ sub _kasbon_input {
 }
 
 sub post {
+  # Post = tombol simpan standar: tanpa kasbon_id buat kasbon baru,
+  # dengan kasbon_id simpan perubahan ke transaksi AR terkait.
+  if (($form->{kasbon_id} || '') =~ /^\d+$/) {
+    &_save_update;
+    return;
+  }
+
   my $dbh = $form->dbconnect(\%myconfig);
   _ensure_table($dbh);
 
@@ -515,6 +525,41 @@ sub edit {
 }
 
 sub update {
+  # Update seperti di Transaksi AR/Cash Receipt: hanya mengecek dan
+  # menampilkan ulang isian, tidak menyimpan apa pun ke database.
+  # Tanggal dan jumlah dirapikan, keterangan otomatis ditampilkan,
+  # dan isian yang belum benar ditandai lewat pesan kesalahan.
+  my $dbh = $form->dbconnect(\%myconfig);
+  _ensure_table($dbh);
+
+  my %defaults = $form->get_defaults($dbh, \@{['precision']});
+  $form->{precision} = $defaults{precision} || 2;
+
+  my ($errors, $in) = _kasbon_input($dbh);
+  $dbh->disconnect;
+
+  if ($in->{amount} > 0) {
+    $form->{amount} = $form->format_amount(\%myconfig, $in->{amount}, $form->{precision});
+  }
+  if ($in->{transdate} && !$form->{duedate}) {
+    $form->{duedate} = $in->{transdate};
+  }
+  if ($in->{employee_name}
+      && ((($form->{description} || '') eq '')
+          || (($form->{description} || '') =~ /^\s*Kasbon(\s*-.*)?\s*$/i))) {
+    $form->{description} = "Kasbon - $in->{employee_name}";
+  }
+
+  if (@$errors) {
+    $form->{error_message} = join(' ', @$errors);
+  } else {
+    $form->{message} = $locale->text('Inputan sudah diperiksa. Klik Post untuk menyimpan.');
+  }
+
+  &add;
+}
+
+sub _save_update {
   my $kid = $form->{kasbon_id} || '';
   $form->error($locale->text('Data kasbon tidak ditemukan.')) if $kid !~ /^\d+$/;
 

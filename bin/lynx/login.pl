@@ -100,19 +100,19 @@ function jsp() {
       <table width=100%>
 	<tr>
 	  <td align=center>
-	    <table>
+	    <table style="background: #f8f9fa; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
 	      <tr>
 		<th align=right>|.$locale->text('Name').qq|</th>
-		<td><input class=login name=login size=30></td>
+		<td><input class=login name=login size=30 style="padding: 12px; border-radius: 8px; border: 1px solid #ccc; width: 200px; font-size: 14px;"></td>
 	      </tr> 
 	      <tr>
 		<th align=right>|.$locale->text('Password').qq|</th>
-		<td><input class=login type=password name=password size=30></td>
+		<td><input class=login type=password name=password size=30 style="padding: 12px; border-radius: 8px; border: 1px solid #ccc; width: 200px; font-size: 14px;"></td>
 	      </tr>
 	    </table>
 
 	    <br>
-	    <input type=submit name=action value="|.$locale->text('Login').qq|">
+	    <input type=submit name=action value="|.$locale->text('Login').qq|" style="background: linear-gradient(to right, #4CAF50, #45a049); color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 15px; font-weight: bold; transition: all 0.3s ease;">
 	  </td>
 	</tr>
       </table>

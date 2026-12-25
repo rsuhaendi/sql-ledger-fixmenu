@@ -32,15 +32,59 @@ th {
   font-family: Verdana, Arial, Helvetica, sans-serif;
 }
 body.login {
-  background: #5a7d9b;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: black;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 h1.login {
   font-size: 18px;
+  text-align: center;
+  margin-bottom: 20px;
+  font-weight: 600;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
 }
 table.login {
-  background-color: #FBFFE7;
-  padding: 20px;
+  background-color: rgba(255, 255, 255, 0.95);
+  padding: 30px;
+  border-radius: 15px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+  border: 1px solid #ddd;
+  backdrop-filter: blur(10px);
+  transition: transform 0.3s ease;
+}
+table.login:hover {
+  transform: translateY(-5px);
+}
+.login input {
+  transition: all 0.3s ease;
+}
+.login input:focus {
+  outline: none;
+  box-shadow: 0 0 10px rgba(102, 126, 154, 0.5);
+  border-color: #667eea;
+}
+
+/* Add a subtle animation to the login form */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+table.login {
+  animation: fadeIn 0.6s ease-out;
+}
+
+/* Add a subtle hover effect to the logo */
+.login img {
+  transition: transform 0.3s ease;
+}
+.login img:hover {
+  transform: scale(1.05);
 }
 
 body.admin {
@@ -413,4 +457,7 @@ input[type="submit"], input[type="button"], button, .submit {
 input[type="submit"]:hover, input[type="button"]:hover,
 button:hover, .submit:hover {
   background-color: #d6d6d6;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+  transition: all 0.3s ease;
 }

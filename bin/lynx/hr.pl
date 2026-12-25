@@ -2549,7 +2549,14 @@ sub rekap_absensi_report {
              'Save' => { ndx => 2, key => 'S', value => $locale->text('Save') },
             );
 
+  # Tombol Print seperti di Payroll Transactions: hidden action sebelum
+  # tombol Delete/Save (action tombol yang diklik menimpanya), tombol
+  # Print sendiri bukan name=action agar dispatch ke rekap_absensi_print.
+  print qq|<input type=hidden name=action value="rekap_absensi_print">|;
+
   $form->print_button(\%button);
+
+  print qq|<input class=submit type=submit name=rekap_absensi_print value="|.$locale->text('Print').qq|">|;
 
   print qq|
 </form>
@@ -2565,6 +2572,102 @@ sub rekap_absensi_report {
 </body>
 </html>
 |;
+
+}
+
+
+sub rekap_absensi_print {
+
+  # Cetak rekap absensi sesuai filter halaman Rekap Absensi, seperti
+  # tombol Print di Payroll Transactions yang mencetak daftarnya.
+  # report=1 tidak ikut ter-hide dari form hasil, jadi set di sini agar
+  # attendance_report mengisi detail dan totalnya.
+  $form->{report} = 1;
+  $form->{sort} ||= 'date';
+  $form->{direction} ||= 'DESC';
+
+  for (qw(total_absen total_lainnya total_piket total_lembur total_hadir total_records)) {
+    $form->{$_} = 0;
+  }
+  delete $form->{attendance};
+  delete $form->{attendance_summary};
+
+  HR->attendance_report(\%myconfig, \%$form);
+
+  # kop untuk cetakan
+  my $dbh = $form->dbconnect(\%myconfig);
+  my %defaults = $form->get_defaults($dbh, \@{['company', 'address', 'tel']});
+  $dbh->disconnect;
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+  for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }
+
+  # periode & karyawan sesuai filter
+  my @period;
+  for (qw(transdatefrom transdateto)) {
+    my $num = $form->datetonum(\%myconfig, $form->{$_});
+    push @period, ($num =~ /^\d{8}$/) ? $locale->date(\%myconfig, $num) : &piket_tex($form->{$_});
+  }
+  $form->{period} = "$period[0] - $period[1]";
+
+  if ($form->{employee}) {
+    my ($empname) = split /--/, $form->{employee};
+    $form->{rekap_employee} = &piket_tex($empname);
+  } else {
+    $form->{rekap_employee} = $locale->text('All');
+  }
+
+  # isi tabel; cetakan diurutkan nama karyawan lalu tanggal agar absen
+  # tiap karyawan terbaca berurutan: nama, hari, tanggal, keterangan.
+  # Tanda centang sama seperti tampilan layar: piket hanya bila tidak
+  # absen, lembur hanya bila tidak absen dan tidak piket.
+  my $i = 0;
+  my $same_employee;
+  my @sorted_attendance = sort { ($a->{name} cmp $b->{name}) || ($a->{attdate} cmp $b->{attdate}) || ($a->{employee_id} <=> $b->{employee_id}) } @{ $form->{attendance} };
+  for my $ref (@sorted_attendance) {
+    $i++;
+    my $attnum = $form->datetonum(\%myconfig, $ref->{attdate});
+    my $keterangan = $ref->{keterangan};
+    $keterangan = $ref->{keterangan_lembur}
+      if ((!defined $keterangan || $keterangan eq '') && $ref->{keterangan_lembur});
+
+    push @{ $form->{rekap} }, 1;
+    push @{ $form->{rekap_no} }, $i;
+    push @{ $form->{rekap_date} }, ($attnum =~ /^\d{8}$/) ? $locale->date(\%myconfig, $attnum) : &piket_tex($ref->{attdate});
+    push @{ $form->{rekap_hari} }, &att_dayname($attnum);
+    # Nama karyawan hanya sekali per grup, baris berikutnya kosong.
+    my $display_name = (defined $same_employee && $ref->{employee_id} == $same_employee) ? '' : &piket_tex($ref->{name});
+    $same_employee = $ref->{employee_id};
+    push @{ $form->{rekap_name} }, $display_name;
+    push @{ $form->{rekap_employeenumber} }, &piket_tex($ref->{employeenumber});
+    push @{ $form->{rekap_piket} }, ($ref->{piket} && !$ref->{absen}) ? 'X' : '';
+    push @{ $form->{rekap_lembur} }, ($ref->{lembur} && !$ref->{absen} && !$ref->{piket}) ? 'X' : '';
+    push @{ $form->{rekap_absen} }, $ref->{absen} ? 'X' : '';
+    push @{ $form->{rekap_lainnya} }, $ref->{lainnya} ? 'X' : '';
+    push @{ $form->{rekap_keterangan} }, &piket_tex($keterangan);
+    push @{ $form->{rekap_entered_by} }, &piket_tex($ref->{entered_by});
+  }
+  $form->{rekap_empty} = 1 if !$i;
+
+  $form->{printlabel} = "Dicetak";
+  my @now = localtime;
+  $form->{dateprinted} = $form->current_date(\%myconfig)." ".sprintf("%02d:%02d", $now[2], $now[1]);
+
+  # Logo untuk PDF (LaTeX berjalan di folder users/, pakai path absolut).
+  require Cwd;
+  my $logo = "";
+  for my $ext ($dvipdf ? qw(eps png) : qw(png eps)) {
+    my $f = "templates/$myconfig{templates}/logo.$ext";
+    if (-f $f) { $logo = Cwd::getcwd()."/$f"; last }
+  }
+  $form->{logopath} = $logo;
+
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{IN} = "rekap_absensi.tex";
+  $form->{format} = "pdf";
+  $form->{media} = "screen";
+  $form->{title} = $locale->text('Rekap Absensi');
+
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
 
 }
 

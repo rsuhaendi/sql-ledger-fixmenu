@@ -1,0 +1,64 @@
+\documentclass[9pt,a4paper,landscape]{article}
+\usepackage[top=15mm, bottom=15mm, left=12mm, right=12mm]{geometry}
+\usepackage{longtable}
+\usepackage{graphicx}
+\pagestyle{empty}
+\setlength{\tabcolsep}{3pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{document}
+
+% Gaya sama dengan cetakan PDF bawaan SQL-Ledger.
+\fontfamily{cmss}\fontsize{9pt}{11pt}\selectfont
+
+\parbox{\textwidth}{%
+  \parbox[b]{.42\textwidth}{%
+    <%company%>
+    \\<%address%>
+  }
+  \parbox[b]{.2\textwidth}{
+    <%if logopath%>
+    \includegraphics[scale=0.3]{<%logopath%>}
+    <%end logopath%>
+  }\hfill
+  \begin{tabular}[b]{rl@{}}
+  <%if tel%>Tel: & <%tel%> \\<%end tel%>
+  \end{tabular}
+}
+
+\vspace{1mm}
+\noindent\rule{\textwidth}{0.5pt}
+
+\begin{center}
+{\large\bfseries REKAP ABSENSI}\\[1mm]
+{\small Periode <%period%>}\\
+{\small Karyawan: <%rekap_employee%>}
+\end{center}
+
+\vspace{2mm}
+\noindent Total: <%total_records%> baris data \quad Hadir: <%total_hadir%> \quad Piket: <%total_piket%> \quad Lembur: <%total_lembur%> \quad Absen: <%total_absen%> \quad Lainnya: <%total_lainnya%>
+
+\vspace{3mm}
+
+\begin{longtable}{|p{48mm}|p{20mm}|p{24mm}|p{68mm}|c|c|c|c|p{24mm}|}
+\hline
+\textbf{Nama Karyawan} & \textbf{Hari} & \textbf{Tanggal} & \textbf{Keterangan} & \textbf{Piket} & \textbf{Lembur} & \textbf{Absen} & \textbf{Lainnya} & \textbf{Diisi oleh} \\
+\hline
+\endhead
+<%foreach rekap%>
+<%rekap_name%> & <%rekap_hari%> & <%rekap_date%> & <%rekap_keterangan%> & <%rekap_piket%> & <%rekap_lembur%> & <%rekap_absen%> & <%rekap_lainnya%> & <%rekap_entered_by%> \\
+\hline
+<%end rekap%>
+<%if rekap_empty%>
+\multicolumn{9}{|c|}{Tidak ada data absensi pada periode ini} \\
+\hline
+<%end rekap_empty%>
+\end{longtable}
+
+\vspace{5mm}
+\noindent\rule{\textwidth}{0.5pt}
+\begin{center}
+{\small <%printlabel%>: <%dateprinted%>}
+\end{center}
+
+\end{document}

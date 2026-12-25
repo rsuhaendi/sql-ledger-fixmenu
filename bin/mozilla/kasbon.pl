@@ -118,14 +118,22 @@ sub _kasbon_customer_id {
   my ($dbh, $curr) = @_;
   my ($cid) = $dbh->selectrow_array(
     "SELECT id FROM customer WHERE customernumber = 'KSB-EMP'");
-  return $cid if $cid;
-  my $sth = $dbh->prepare(qq|
-    INSERT INTO customer (name, customernumber, curr, terms)
-    VALUES ('Karyawan (Kasbon)', 'KSB-EMP', ?, 0)
-    RETURNING id|);
-  $sth->execute($curr);
-  ($cid) = $sth->fetchrow_array;
-  $sth->finish;
+  if (!$cid) {
+    my $sth = $dbh->prepare(qq|
+      INSERT INTO customer (name, customernumber, curr, terms)
+      VALUES ('Karyawan (Kasbon)', 'KSB-EMP', ?, 0)
+      RETURNING id|);
+    $sth->execute($curr);
+    ($cid) = $sth->fetchrow_array;
+    $sth->finish;
+  }
+  # Cash Receipt hanya menampilkan customer yang punya baris address
+  # (JOIN address di CP::get_openvc), jadi pastikan address-nya ada.
+  my ($has_address) = $dbh->selectrow_array(
+    "SELECT 1 FROM address WHERE trans_id = ?", undef, $cid);
+  if (!$has_address) {
+    $dbh->do("INSERT INTO address (trans_id, address1) VALUES (?, '')", undef, $cid);
+  }
   return $cid;
 }
 
@@ -148,6 +156,12 @@ sub add {
   my $transdate = _display_date($form->{transdate}) || $form->current_date(\%myconfig);
   my $duedate = _display_date($form->{duedate});
   my $reference = $form->{reference} || '';
+  my $editing_kasbon = ($form->{kasbon_id} || '') =~ /^\d+$/ ? $form->{kasbon_id} : '';
+
+  $kasbon_id_hidden = $editing_kasbon ? qq|<input type=hidden name=kasbon_id value="$editing_kasbon">\n| : '';
+  $save_button = $editing_kasbon
+    ? qq|<input class=submit type=submit name=kasbon_update_save value="| . $locale->text('Update') . qq|">|
+    : qq|<input class=submit type=submit name=kasbon_save value="| . $locale->text('Simpan Kasbon') . qq|">|;
 
   $employee_options = "";
   for my $e (@$employees) {
@@ -255,7 +269,7 @@ sub add {
 <br>
 
 <input type=hidden name=action value="kasbon_action">
-<input class=submit type=submit name=kasbon_save value="|.$locale->text('Simpan Kasbon').qq|">
+$kasbon_id_hidden$save_button
 <input class=submit type=submit name=kasbon_list value="|.$locale->text('Daftar Kasbon').qq|">
 
 </form>
@@ -275,17 +289,31 @@ sub add {
 }
 
 sub kasbon_action {
-  # Dispatcher tombol Simpan/Daftar seperti Print di Payroll Transactions
+  # Dispatcher tombol Simpan/Daftar/Update seperti Print di Payroll Transactions
   if ($form->{kasbon_list}) {
     &list;
     return;
   }
+  if ($form->{kasbon_add}) {
+    &add;
+    return;
+  }
+  if ($form->{kasbon_update_save}) {
+    &update;
+    return;
+  }
+  for my $key (keys %$form) {
+    if ($key =~ /^kasbon_update_(\d+)$/) {
+      $form->{kasbon_id} = $1;
+      &edit;
+      return;
+    }
+  }
   &post;
 }
 
-sub post {
-  my $dbh = $form->dbconnect(\%myconfig);
-  _ensure_table($dbh);
+sub _kasbon_input {
+  my ($dbh) = @_;
 
   my $transdate = _iso_date($form->{transdate});
   my $duedate = _iso_date($form->{duedate}) || $transdate;
@@ -327,12 +355,34 @@ sub post {
     push @errors, "Akun yang dipilih ($ar->{accno}) bukan akun AR (link AR).";
   }
 
-  if (@errors) {
+  my %in = (transdate => $transdate, duedate => $duedate, reference => $reference,
+            employee_id => $employee_id, employee_name => $employee_name,
+            notes => $notes, description => $description, amount => $amount,
+            ar => $ar, cash => $cash);
+  return (\@errors, \%in);
+}
+
+sub post {
+  my $dbh = $form->dbconnect(\%myconfig);
+  _ensure_table($dbh);
+
+  my ($errors, $in) = _kasbon_input($dbh);
+  if (@$errors) {
     $dbh->disconnect;
-    $form->{error_message} = join(' ', @errors);
+    $form->{error_message} = join(' ', @$errors);
     &add;
     return;
   }
+  my $transdate = $in->{transdate};
+  my $duedate = $in->{duedate};
+  my $reference = $in->{reference};
+  my $employee_id = $in->{employee_id};
+  my $employee_name = $in->{employee_name};
+  my $notes = $in->{notes};
+  my $description = $in->{description};
+  my $amount = $in->{amount};
+  my $ar = $in->{ar};
+  my $cash = $in->{cash};
 
   my $curr = substr($form->get_currencies(\%myconfig, $dbh) || '', 0, 3) || 'IDR';
   my $desc_full = ($description =~ /^\s*Kasbon\s*$/i)
@@ -412,6 +462,194 @@ sub post {
   &list;
 }
 
+sub edit {
+  my $kid = $form->{kasbon_id} || '';
+  $form->error($locale->text('Data kasbon tidak ditemukan.')) if $kid !~ /^\d+$/;
+
+  my $dbh = $form->dbconnect(\%myconfig);
+  _ensure_table($dbh);
+
+  my %defaults = $form->get_defaults($dbh, \@{['precision']});
+  $form->{precision} = $defaults{precision} || 2;
+
+  my $r = $dbh->selectrow_hashref(qq|
+    SELECT k.*, a.invnumber, a.description AS ar_description, a.notes AS ar_notes, a.amount AS ar_amount
+      FROM kasbon k
+      JOIN ar a ON a.id = k.ar_id
+     WHERE k.id = ?|, undef, $kid);
+  $form->error($locale->text('Data kasbon tidak ditemukan.')) if !$r;
+
+  my ($ar_account_id) = $dbh->selectrow_array(qq|
+    SELECT at.chart_id
+      FROM acc_trans at
+      JOIN chart c ON c.id = at.chart_id
+     WHERE at.trans_id = ?
+       AND at.amount < 0
+       AND (c.link = 'AR' OR c.link LIKE 'AR:%' OR c.link LIKE '%:AR:%' OR c.link LIKE '%:AR')
+     ORDER BY at.ctid
+     LIMIT 1|, undef, $r->{ar_id});
+  my ($cash_account_id) = $dbh->selectrow_array(qq|
+    SELECT at.chart_id
+      FROM acc_trans at
+     WHERE at.trans_id = ?
+       AND at.amount = ?
+       AND at.chart_id <> ?
+     ORDER BY at.ctid
+     LIMIT 1|, undef, $r->{ar_id}, ($r->{ar_amount} || $r->{amount}), ($ar_account_id || 0));
+  $dbh->disconnect;
+
+  $form->{transdate} = $r->{transdate};
+  $form->{duedate} = $r->{duedate};
+  $form->{reference} = $r->{invnumber};
+  $form->{employee_id} = $r->{employee_id};
+  $form->{amount} = $form->format_amount(\%myconfig, ($r->{ar_amount} || $r->{amount}), $form->{precision});
+  $form->{ar_account_id} = $ar_account_id || '';
+  $form->{cash_account_id} = $cash_account_id || '';
+  $form->{description} = $r->{ar_description} || $r->{description} || 'Kasbon';
+  # Keterangan otomatis "Kasbon - <nama>" dikembalikan ke default agar
+  # nama pada keterangan ikut berubah bila karyawan diganti saat edit.
+  $form->{description} = 'Kasbon' if $form->{description} =~ /^Kasbon\s*-\s*/i;
+  $form->{notes} = $r->{ar_notes} || $r->{notes} || '';
+
+  &add;
+}
+
+sub update {
+  my $kid = $form->{kasbon_id} || '';
+  $form->error($locale->text('Data kasbon tidak ditemukan.')) if $kid !~ /^\d+$/;
+
+  my $dbh = $form->dbconnect(\%myconfig);
+  _ensure_table($dbh);
+
+  my ($errors, $in) = _kasbon_input($dbh);
+  if (@$errors) {
+    $dbh->disconnect;
+    $form->{error_message} = join(' ', @$errors);
+    &add;
+    return;
+  }
+  my $transdate = $in->{transdate};
+  my $duedate = $in->{duedate};
+  my $reference = $in->{reference};
+  my $employee_id = $in->{employee_id};
+  my $employee_name = $in->{employee_name};
+  my $notes = $in->{notes};
+  my $description = $in->{description};
+  my $amount = $in->{amount};
+  my $ar = $in->{ar};
+  my $cash = $in->{cash};
+
+  my $old = $dbh->selectrow_hashref(qq|
+    SELECT k.*, a.invnumber AS old_invnumber, a.paid AS ar_paid, a.amount AS ar_amount
+      FROM kasbon k
+      JOIN ar a ON a.id = k.ar_id
+     WHERE k.id = ?|, undef, $kid);
+  $form->error($locale->text('Data kasbon tidak ditemukan.')) if !$old;
+
+  if ($amount < ($old->{ar_paid} || 0)) {
+    $dbh->disconnect;
+    $form->{error_message} = $locale->text('Jumlah pinjaman tidak boleh kurang dari jumlah yang sudah dibayar.');
+    &add;
+    return;
+  }
+
+  $reference = $old->{old_invnumber} if !$reference;
+  my $desc_full = ($description =~ /^\s*Kasbon\s*$/i)
+    ? "Kasbon - $employee_name"
+    : $description;
+
+  # Baris jurnal pencairan awal: debit Piutang dan kredit Kas/Bank.
+  # acc_trans.id bernilai NULL untuk baris ini, jadi baris dikenali dari
+  # akun dan nominal jurnal awalnya. Baris pembayaran/pelunasan
+  # sesudahnya tidak ikut diubah.
+  my $old_ar_row = $dbh->selectrow_hashref(qq|
+    SELECT at.ctid::text AS ctid, at.chart_id
+      FROM acc_trans at
+      JOIN chart c ON c.id = at.chart_id
+     WHERE at.trans_id = ?
+       AND at.amount < 0
+       AND (c.link = 'AR' OR c.link LIKE 'AR:%' OR c.link LIKE '%:AR:%' OR c.link LIKE '%:AR')
+     ORDER BY at.ctid
+     LIMIT 1|, undef, $old->{ar_id});
+  my ($old_cash_row) = $dbh->selectrow_hashref(qq|
+    SELECT at.ctid::text AS ctid, at.chart_id
+      FROM acc_trans at
+     WHERE at.trans_id = ?
+       AND at.amount = ?
+       AND at.chart_id <> ?
+     ORDER BY at.ctid
+     LIMIT 1|, undef, $old->{ar_id}, ($old->{ar_amount} || $old->{amount}),
+                         ($old_ar_row ? $old_ar_row->{chart_id} : 0));
+  my $old_ar_chart = $old_ar_row ? $old_ar_row->{chart_id} : undef;
+
+  my @update_errors;
+  push @update_errors, 'Nomor referensi sudah dipakai transaksi AR lain.'
+    if $dbh->selectrow_array("SELECT 1 FROM ar WHERE invnumber = ? AND id <> ?", undef, $reference, $old->{ar_id});
+  push @update_errors, 'Jurnal pencairan kasbon tidak ditemukan.'
+    if !$old_ar_row || !$old_cash_row;
+  if (@update_errors) {
+    $dbh->disconnect;
+    $form->{error_message} = join(' ', @update_errors);
+    &add;
+    return;
+  }
+
+  my $ok = eval {
+    $dbh->{AutoCommit} = 0;
+
+    # Target baris jurnal pencairan memakai ctid yang terdeteksi di atas,
+    # bukan akun+nominal, agar baris pembayaran/pelunasan tidak berubah.
+    my $sth = $dbh->prepare(qq|
+      UPDATE acc_trans SET chart_id = ?, amount = ?, transdate = ?, memo = ?
+       WHERE ctid = CAST(? AS tid)|);
+    $sth->execute($ar->{id}, ($amount * -1), $transdate, $desc_full, $old_ar_row->{ctid});
+    die "Baris jurnal piutang kasbon tidak ditemukan." if !$sth->rows;
+    $sth->execute($cash->{id}, $amount, $transdate, $desc_full, $old_cash_row->{ctid});
+    die "Baris jurnal kas/bank kasbon tidak ditemukan." if !$sth->rows;
+    $sth->finish;
+
+    $sth = $dbh->prepare(qq|
+      UPDATE ar SET invnumber = ?, transdate = ?, duedate = ?, amount = ?, netamount = ?,
+                    employee_id = ?, notes = ?, description = ?
+       WHERE id = ?|);
+    $sth->execute($reference, $transdate, $duedate, $amount, $amount,
+                  $employee_id, $notes, $desc_full, $old->{ar_id});
+    $sth->finish;
+
+    $sth = $dbh->prepare(qq|
+      UPDATE kasbon SET employee_id = ?, employee_name = ?, transdate = ?, duedate = ?,
+                        amount = ?, description = ?, notes = ?
+       WHERE id = ?|);
+    $sth->execute($employee_id, $employee_name, $transdate, $duedate,
+                  $amount, $desc_full, $notes, $kid);
+    $sth->finish;
+
+    my %audittrail = ( tablename => 'ar',
+                       reference => $reference,
+                       formname => 'transaction',
+                       action => 'updated',
+                       id => $old->{ar_id} );
+    $form->audittrail($dbh, "", \%audittrail);
+
+    $dbh->commit;
+    1;
+  };
+
+  if (!$ok) {
+    my $err = $@ || 'Unknown error';
+    $err =~ s/\s+/ /g;
+    eval { $dbh->rollback; };
+    $dbh->disconnect;
+    $form->{error_message} = "Gagal memperbarui kasbon: $err";
+    &add;
+    return;
+  }
+
+  $dbh->disconnect;
+  $form->{message} = "Kasbon berhasil diperbarui (No. $reference).";
+  &list;
+}
+
 sub list {
 
   $form->{title} = $locale->text('Kasbon');
@@ -468,6 +706,7 @@ sub list {
           <th align=right>|.$locale->text('Dibayar').qq|</th>
           <th align=right>|.$locale->text('Sisa').qq|</th>
           <th align=left>|.$locale->text('Status').qq|</th>
+          <th align=left>|.$locale->text('Aksi').qq|</th>
         </tr>
 |;
 
@@ -506,6 +745,7 @@ sub list {
           <td align=right nowrap>$paid_fmt</td>
           <td align=right nowrap>$outstanding_fmt</td>
           <td>$status</td>
+          <td nowrap><input class=submit type=submit name="kasbon_update_$r->{id}" value="|.$locale->text('Update').qq|"></td>
         </tr>
 |;
   }
@@ -514,7 +754,7 @@ sub list {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=8>|.$locale->text('Belum ada data kasbon.').qq|</td>
+          <td colspan=9>|.$locale->text('Belum ada data kasbon.').qq|</td>
         </tr>
 |;
   }
@@ -530,6 +770,7 @@ sub list {
           <th align=right nowrap>$total_paid_fmt</th>
           <th align=right nowrap>$total_outstanding_fmt</th>
           <th>&nbsp;</th>
+          <th>&nbsp;</th>
         </tr>
       </table>
     </td>
@@ -541,8 +782,8 @@ sub list {
 
 <br>
 
-<input type=hidden name=action value="add">
-<input class=submit type=submit name=add value="|.$locale->text('Tambah Kasbon').qq|">
+<input type=hidden name=action value="kasbon_action">
+<input class=submit type=submit name=kasbon_add value="|.$locale->text('Tambah Kasbon').qq|">
 
 </form>
 |;

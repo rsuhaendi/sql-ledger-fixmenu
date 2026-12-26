@@ -886,23 +886,23 @@ sub view {
 
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>
-    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15)">
       <div style="font-size:11px; color:#666; font-weight:bold">Revenue</div>
       <div style="font-size:18px; font-weight:bold; color:#0000cc; margin-top:4px">|.$fmt->($ar_omset).qq|</div>
     </td>
-    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15)">
       <div style="font-size:11px; color:#666; font-weight:bold">Paid</div>
       <div style="font-size:18px; font-weight:bold; color:#0a7d12; margin-top:4px">|.$fmt->($ar_paid).qq|</div>
     </td>
-    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15)">
       <div style="font-size:11px; color:#666; font-weight:bold">Progress</div>
       <div style="font-size:18px; font-weight:bold; color:#800080; margin-top:4px">$ar_progress</div>
     </td>
-    <td title="|.htmlescape($outstanding_ap_tip).qq|" style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; cursor:help">
+    <td title="|.htmlescape($outstanding_ap_tip).qq|" style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15); cursor:help">
       <div style="font-size:11px; color:#666; font-weight:bold">Outstanding AP <span style="color:#999; font-weight:normal">&#9432;</span></div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($outstanding_ap_acc).qq|</div>
     </td>
-    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
+    <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15)">
       <div style="font-size:11px; color:#666; font-weight:bold">Balancing</div>
       <div style="font-size:18px; font-weight:bold; color:#c00; margin-top:4px">|.$fmt->($balancing).qq|</div>
     </td>
@@ -928,7 +928,7 @@ $base_hidden
       <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
       <tr><td align=left></td><td align=right><b>|.$fmt->($commission_outstanding).qq|</b></td></tr>
     </table>
-    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #d9ceb2; border-radius:8px; border-collapse:separate; overflow:hidden">
+    <table width=100% border=0 cellspacing=0 cellpadding=0 style="table-layout:fixed; margin-bottom:6px; border:1px solid #d9ceb2; border-radius:8px; border-collapse:separate; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.15)">
       <tr><th colspan=5 align=left style="padding:8px 8px; border-bottom:1px solid #d9ceb2; font-size:12px; color:#5a4a2f; font-weight:600; background:#FBFFE7">Saldo GL &mdash; |.htmlescape($period_text).qq|</th></tr>
       <tr style="background:#f7f3e3; color:#6b5c3e; font-size:11px"><th align=left style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Account</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Opening</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Income</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Expense</th><th align=right style="padding:6px 8px; border-bottom:1px solid #d9ceb2">Ending</th></tr>
       $balance_rows_html
@@ -1840,7 +1840,7 @@ sub laporan_bulanan_print {
   # ===== Bagian HTML =====
   my $card = sub {
     my ($label, $value, $color) = @_;
-    qq|<td style="border:1px solid #ddd; background:#f8f9fa; padding:8px; border-radius:8px"><div style="font-size:11px;color:#666;font-weight:bold">$label</div><div style="font-size:15px;font-weight:bold;color:$color;margin-top:4px">$value</div></td>|;
+    qq|<td style="border:1px solid #ddd; background:#f8f9fa; padding:8px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.15)"><div style="font-size:11px;color:#666;font-weight:bold">$label</div><div style="font-size:15px;font-weight:bold;color:$color;margin-top:4px">$value</div></td>|;
   };
   $form->{cards} = qq|<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px"><tr>|.
     $card->('Revenue', $fmt->($d->{ar_omset}), '#0000cc').

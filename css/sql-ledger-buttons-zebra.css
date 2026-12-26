@@ -475,32 +475,13 @@ input[type="reset"]:active:not(:disabled), button:active:not(:disabled), .submit
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
-/* Tabel tanpa shadow dan tanpa animasi (ringan, tidak nge-lag saat
-   halaman laporan panjang dibuka/digulir): heading kembali menjadi
-   kotak-kotak sel seperti semula - terpisah garis putih bawaan
-   border-spacing tabel - tanpa mengubah warna bawaan zebra. Hanya
-   transisi warna hover baris yang dipertahankan agar tetap smooth,
-   dan radius sudut 3px (seperti kotak isian) pada sel ujung heading
-   (atas) dan listtotal (bawah) agar tetap menyudut. */
+/* Tabel tanpa shadow, tanpa animasi, dan tanpa radius (ringan, tidak
+   nge-lag): heading kotak-kotak sel seperti semula - siku persis
+   bawaan, terpisah garis putih border-spacing tabel - tanpa mengubah
+   warna bawaan zebra. Hanya transisi warna hover baris yang
+   dipertahankan agar tetap smooth. */
 .listrow0, .listrow1 {
   transition: background-color 0.25s ease;
-}
-.listtop {
-  border-radius: 3px 3px 0 0;
-}
-.listheading:first-child,
-tr.listheading:first-child > :first-child {
-  border-top-left-radius: 3px;
-}
-.listheading:last-child,
-tr.listheading:first-child > :last-child {
-  border-top-right-radius: 3px;
-}
-tr.listtotal > :first-child, th.listtotal:first-child {
-  border-bottom-left-radius: 3px;
-}
-tr.listtotal > :last-child, th.listtotal:last-child {
-  border-bottom-right-radius: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
   .listrow0, .listrow1 {

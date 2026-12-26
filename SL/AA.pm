@@ -221,6 +221,9 @@ sub post_transaction {
   # dipaksa tetap sebesar pinjaman, bukan dari baris invoice (kasbon
   # memang tidak punya baris invoice).
   my $kasbon_amount;
+  my $kasbon_old_amount;
+  my $kasbon_new_amount;
+  my $kasbon_new_fxamount;
   my @kasbon_keep_ctids;
   my $kasbon_cash_ctid;
   my $kasbon_cash_accno;
@@ -238,6 +241,7 @@ sub post_transaction {
     if ($form->{id}) {
       if ($table eq 'ar') {
         ($kasbon_amount) = eval { $dbh->selectrow_array("SELECT amount FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
+        $kasbon_old_amount = $kasbon_amount;
         if ($kasbon_amount) {
           # Baris jurnal pencairan kasbon dikenali dari tanda dan
           # nominalnya: akun AR negatif dan kas/bank positif sebesar
@@ -274,13 +278,29 @@ sub post_transaction {
             # akun pada baris pencairan yang dipertahankan, bukan
             # mem-post-nya ulang sebagai pembayaran baru, dan baris
             # tersebut tidak dihitung sebagai paid.
+            #
+            # Nominal baris itu juga boleh diedit (mis. pinjaman
+            # -100.000 menjadi -200.000): nilai negatif mana pun pada
+            # baris pembayaran kasbon adalah baris pencairan semu itu,
+            # jadi jumlah pinjaman baru diambil dari nilai mutlaknya.
+            # Deteksi lama hanya mengenal paid = -pinjaman lama, sehingga
+            # edit nominal lolos sebagai pembayaran negatif baru: jurnal
+            # pencairan ganda sebesar nominal baru tercipta dan paid
+            # menjadi negatif (kasus KSB-00025: edit -200.000 membuat
+            # sisa = 100.000 - (-100.000) = 200.000, padahal yang benar
+            # 200.000 - 100.000 terbayar = 100.000).
             my $fxpaid = 0;
             for my $pi (1 .. $form->{paidaccounts}) {
               next unless $paid{fxamount}{$pi};
-              if ($form->round_amount($paid{fxamount}{$pi}, $form->{precision})
-                  == $form->round_amount(-$kasbon_amount, $form->{precision})) {
-                my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
-                $kasbon_cash_accno = $pcashaccno if $pcashaccno;
+              if ($form->round_amount($paid{fxamount}{$pi}, $form->{precision}) < 0) {
+                if (!defined $kasbon_new_amount) {
+                  $kasbon_new_fxamount = $form->round_amount(abs($paid{fxamount}{$pi}), $form->{precision});
+                  $kasbon_new_amount = $form->round_amount(abs($paid{amount}{$pi} || 0), $form->{precision});
+                  $kasbon_new_amount = $form->round_amount($kasbon_new_fxamount * $form->{exchangerate}, $form->{precision})
+                    if !$kasbon_new_amount;
+                  my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
+                  $kasbon_cash_accno = $pcashaccno if $pcashaccno;
+                }
                 $paid{fxamount}{$pi} = 0;
                 $paid{amount}{$pi} = 0;
               } else {
@@ -288,6 +308,17 @@ sub post_transaction {
               }
             }
             $fxpaid = $form->round_amount($fxpaid, $form->{precision});
+
+            if (defined $kasbon_new_amount) {
+              if ($kasbon_new_fxamount < $fxpaid) {
+                $form->error('Jumlah pinjaman tidak boleh kurang dari jumlah yang sudah dibayar.');
+              }
+              $kasbon_amount = $kasbon_new_amount;
+              $invamount = $kasbon_amount;
+              $fxinvamount = $kasbon_new_fxamount;
+              $invnetamount = $kasbon_amount;
+              $fxinvnetamount = $kasbon_new_fxamount;
+            }
             $paid = ($fxinvamount == $fxpaid) ? $invamount : $form->round_amount($fxpaid * $form->{exchangerate}, $form->{precision});
           } else {
             $kasbon_amount = undef;
@@ -302,6 +333,25 @@ sub post_transaction {
         if ($_ eq 'acc_trans' && @kasbon_keep_ctids) {
           $query .= qq| AND ctid::text NOT IN (| . join(', ', map { $dbh->quote($_) } @kasbon_keep_ctids) . qq|)|;
         }
+        $dbh->do($query) || $form->dberror($query);
+      }
+
+      # Nominal pinjaman hasil edit pada baris pembayaran semu diterapkan
+      # ke pasangan jurnal pencairan yang dipertahankan dan ke tabel
+      # kasbon, agar amount/netamount AR, kasbon.amount, dan jurnal debit
+      # Piutang/kredit Kas selalu sebesar pinjaman tersebut. Pembayaran
+      # yang sudah masuk tidak diubah, jadi sisa pinjaman berubah
+      # sebesar selisih nominal edit.
+      if ($kasbon_ar_ctid && $kasbon_cash_ctid && defined $kasbon_new_amount
+          && $form->round_amount($kasbon_new_amount, $form->{precision})
+             != $form->round_amount($kasbon_old_amount || 0, $form->{precision})) {
+        $query = qq|UPDATE acc_trans SET amount = | . (-$kasbon_new_amount) . qq|
+                     WHERE ctid::text = | . $dbh->quote($kasbon_ar_ctid);
+        $dbh->do($query) || $form->dberror($query);
+        $query = qq|UPDATE acc_trans SET amount = $kasbon_new_amount
+                     WHERE ctid::text = | . $dbh->quote($kasbon_cash_ctid);
+        $dbh->do($query) || $form->dberror($query);
+        $query = qq|UPDATE kasbon SET amount = $kasbon_new_amount WHERE ar_id = $form->{id}|;
         $dbh->do($query) || $form->dberror($query);
       }
 

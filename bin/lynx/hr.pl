@@ -1726,6 +1726,8 @@ sub jadwal_piket {
         <tr>
           <th align=right nowrap>|.$locale->text('From').qq|</th>
           <td><input name=transdatefrom size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdatefrom}).qq|">|.&js_calendar("main", "transdatefrom").qq|</td>
+        </tr>
+        <tr>
           <th align=right nowrap>|.$locale->text('To').qq|</th>
           <td><input name=transdateto size=11 class=date title="$myconfig{dateformat}" value="|.$form->quote($form->{transdateto}).qq|">|.&js_calendar("main", "transdateto").qq|</td>
         </tr>

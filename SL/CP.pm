@@ -656,6 +656,29 @@ sub get_openinvoices {
 
 
 
+# Source pembayaran yang diketik manual hanya boleh menggantikan nomor
+# default berikutnya bila polanya sama dengan default saat ini (mis.
+# default numerik "242" diganti "250", atau "RCP-12" diganti "RCP-99").
+# Source lain, mis. label tes "KSBTESTVOID2" saat pengujian kasbon, tetap
+# dipakai sekali untuk pembayaran itu saja dan tidak disimpan sebagai
+# default, agar pembayaran invoice berikutnya tetap memakai nomor bawaan
+# (receipt_<accno>/check_<accno>) dan tidak mewarisi label tes tersebut.
+sub _source_matches_default {
+  my ($dbh, $key, $source) = @_;
+
+  my ($current) = eval { $dbh->selectrow_array("SELECT fldvalue FROM defaults WHERE fldname = ?", undef, $key) };
+  return 1 if $@ || !defined $current || $current !~ /\S/;
+  return 1 if $current =~ /<%/;
+
+  my $norm_current = $current;
+  $norm_current =~ s/\d+/#/g;
+  my $norm_source = defined $source ? $source : '';
+  $norm_source =~ s/\d+/#/g;
+
+  return ($norm_current eq $norm_source) ? 1 : 0;
+}
+
+
 sub post_payment {
   my ($self, $myconfig, $form) = @_;
 
@@ -676,7 +699,9 @@ sub post_payment {
 
   my $source_key = qq|$form->{type}_$paymentaccno|;
   if (defined $form->{source} && $form->{source} =~ /\S/) {
-    $form->update_defaults($myconfig, $source_key, $dbh, $form->{source});
+    if (_source_matches_default($dbh, $source_key, $form->{source})) {
+      $form->update_defaults($myconfig, $source_key, $dbh, $form->{source});
+    }
   } else {
     # Source kosong: generate nomor source berikutnya, jangan posting source kosong.
     $form->{source} = $form->update_defaults($myconfig, $source_key, $dbh);
@@ -1541,8 +1566,11 @@ sub reissue_payment {
   $form->{"source_$i"} = $form->{source};
 
   my $chkno = ($form->{ARAP} eq 'AP') ? qq|check_$form->{"accno_$i"}| : qq|receipt_$form->{"accno_$i"}|;
-  # record last check number
-  $form->update_defaults($myconfig, $chkno, $dbh, $form->{source});
+  # record last check number, unless the reissued source uses a different
+  # pattern than the built-in default (see _source_matches_default)
+  if (_source_matches_default($dbh, $chkno, $form->{source})) {
+    $form->update_defaults($myconfig, $chkno, $dbh, $form->{source});
+  }
 
   my $rc = $dbh->commit;
   $dbh->disconnect;

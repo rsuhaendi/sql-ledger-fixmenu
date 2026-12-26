@@ -2156,11 +2156,23 @@ sub jadwal_piket_print {
 }
 
 
-# escape karakter khusus LaTeX
+# Escape karakter khusus LaTeX. Tanda baca Unicode umum (mis. apostrof
+# melengkung pada Isra Mi'raj dari data hari libur) dinormalkan ke ASCII
+# lebih dulu agar tidak tampil sebagai kotak hitam pada font cetakan.
 sub piket_tex {
   my ($str) = @_;
 
   $str = "" unless defined $str;
+  if (!utf8::is_utf8($str)) {
+    require Encode;
+    my $decoded = eval { Encode::decode('UTF-8', $str) };
+    $str = $decoded if defined $decoded;
+  }
+  $str =~ s/\x{2018}|\x{2019}/'/g;
+  $str =~ s/\x{201C}|\x{201D}/"/g;
+  $str =~ s/\x{2013}|\x{2014}|\x{2011}/-/g;
+  $str =~ s/\x{2026}/.../g;
+  $str =~ s/\x{00A0}/ /g;
   $str =~ s/\\/\\\\/g;
   $str =~ s/([&%#\$_{}])/\\$1/g;
 

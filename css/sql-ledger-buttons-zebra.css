@@ -448,19 +448,31 @@ h2.error {
     display: none;
   }
 }
-/* Tombol & kotak isian melengkung; tombol lebih gelap saat kursor di atasnya.
+/* Tombol & kotak isian melengkung. Tombol diam (tidak bergerak dan tanpa
+   bayangan) saat hover - hanya warnanya yang sedikit lebih gelap - dan
+   terasa ditekan saat diklik (:active turun 1px dengan bayangan dalam).
+   Animasi transisi dibuat sangat singkat agar tekanan terasa langsung.
    Warna dasar, zebra, menu, tabel, scrollbar, dan layout tetap bawaan. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 textarea, select,
-input[type="submit"], input[type="button"], button, .submit {
+input[type="submit"], input[type="button"], input[type="reset"], button, .submit {
   border-radius: 3px;
 }
-input[type="submit"]:hover, input[type="button"]:hover,
-button:hover, .submit:hover {
+input[type="submit"], input[type="button"], input[type="reset"],
+button, .submit {
+  transition: background-color 0.08s ease, transform 0.08s ease, box-shadow 0.08s ease;
+}
+input[type="submit"]:hover:not(:disabled), input[type="button"]:hover:not(:disabled),
+input[type="reset"]:hover:not(:disabled), button:hover:not(:disabled), .submit:hover:not(:disabled) {
   background-color: #d6d6d6;
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
-  transition: all 0.3s ease;
+  transform: none;
+  box-shadow: none;
+}
+input[type="submit"]:active:not(:disabled), input[type="button"]:active:not(:disabled),
+input[type="reset"]:active:not(:disabled), button:active:not(:disabled), .submit:active:not(:disabled) {
+  background-color: #bcbcbc;
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
 /* Tabel tampil lebih halus tanpa mengubah warna bawaan zebra:

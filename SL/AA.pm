@@ -281,8 +281,15 @@ sub post_transaction {
             #
             # Nominal baris itu juga boleh diedit (mis. pinjaman
             # -100.000 menjadi -200.000): nilai negatif mana pun pada
-            # baris pembayaran kasbon adalah baris pencairan semu itu,
-            # jadi jumlah pinjaman baru diambil dari nilai mutlaknya.
+            # baris pembayaran kasbon adalah pencairan, jadi jumlah
+            # pinjaman baru adalah total nilai mutlak semua baris
+            # negatif. Baris negatif tambahan (mis. baris baru
+            # -50.000) adalah pencairan tambahan yang menambah pokok
+            # pinjaman sebesar nominalnya; seluruhnya terlipat ke
+            # pasangan jurnal pencairan yang dipertahankan sehingga
+            # baris tambahan itu sendiri tidak tampil lagi di
+            # pembayaran sesudah Post, cukup terlihat dari nominal
+            # baris pencairan yang membesar.
             # Deteksi lama hanya mengenal paid = -pinjaman lama, sehingga
             # edit nominal lolos sebagai pembayaran negatif baru: jurnal
             # pencairan ganda sebesar nominal baru tercipta dan paid
@@ -293,11 +300,9 @@ sub post_transaction {
             for my $pi (1 .. $form->{paidaccounts}) {
               next unless $paid{fxamount}{$pi};
               if ($form->round_amount($paid{fxamount}{$pi}, $form->{precision}) < 0) {
-                if (!defined $kasbon_new_amount) {
-                  $kasbon_new_fxamount = $form->round_amount(abs($paid{fxamount}{$pi}), $form->{precision});
-                  $kasbon_new_amount = $form->round_amount(abs($paid{amount}{$pi} || 0), $form->{precision});
-                  $kasbon_new_amount = $form->round_amount($kasbon_new_fxamount * $form->{exchangerate}, $form->{precision})
-                    if !$kasbon_new_amount;
+                $kasbon_new_fxamount = $form->round_amount(($kasbon_new_fxamount || 0) + abs($paid{fxamount}{$pi}), $form->{precision});
+                $kasbon_new_amount = $form->round_amount(($kasbon_new_amount || 0) + abs($paid{amount}{$pi} || 0), $form->{precision});
+                if ($pi == 1 || !$kasbon_cash_accno) {
                   my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
                   $kasbon_cash_accno = $pcashaccno if $pcashaccno;
                 }
@@ -308,6 +313,9 @@ sub post_transaction {
               }
             }
             $fxpaid = $form->round_amount($fxpaid, $form->{precision});
+            if (defined $kasbon_new_amount && !$kasbon_new_amount) {
+              $kasbon_new_amount = $form->round_amount($kasbon_new_fxamount * $form->{exchangerate}, $form->{precision});
+            }
 
             if (defined $kasbon_new_amount) {
               if ($kasbon_new_fxamount < $fxpaid) {

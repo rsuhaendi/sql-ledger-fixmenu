@@ -126,6 +126,22 @@ sub edit {
 }
 
 
+sub kasbon_transaction {
+  # Kasbon (hanya AR) punya baris pencairan yang ikut terbaca di
+  # daftar pembayaran form ini sebagai paid negatif. Baris itu
+  # adalah pokok pinjaman, bukan pembayaran, jadi tidak boleh ikut
+  # dihitung sebagai totalpaid/Outstanding pada tampilan form.
+  return 0 if $form->{ARAP} ne 'AR';
+  return 0 if ($form->{id} || '') !~ /^\d+$/;
+
+  my $dbh = $form->dbconnect(\%myconfig);
+  my $exists = eval { $dbh->selectrow_array("SELECT 1 FROM kasbon WHERE ar_id = ?", undef, $form->{id} * 1) };
+  $dbh->disconnect;
+
+  return $exists ? 1 : 0;
+}
+
+
 sub display_form {
 
   &form_header;
@@ -1020,7 +1036,8 @@ print qq|
   }
   
   $totalpaid = 0;
-  
+  $kasbon_txn = &kasbon_transaction;
+
   for $i (1 .. $form->{paidaccounts}) {
 
     print qq|
@@ -1036,8 +1053,11 @@ print qq|
     
     $form->hide_form(map { "${_}_$i" } qw(vr_id cleared));
     
-    $totalpaid += $form->{"paid_$i"};
-    
+    # Kasbon: baris pencairan (paid negatif) adalah pokok pinjaman,
+    # bukan pembayaran, jadi tidak mengurangi Outstanding.
+    $totalpaid += $form->{"paid_$i"}
+      unless $kasbon_txn && ($form->{"paid_$i"} || 0) < 0;
+
     $column_data{paid} = qq|<td align=center><input name="paid_$i" class="inputright" size=11 value=|.$form->format_amount(\%myconfig, $form->{"paid_$i"}, $form->{precision}).qq|></td>|;
     $column_data{ARAP_paid} = qq|<td align=center><select name="$form->{ARAP}_paid_$i">|.$form->select_option($form->{"select$form->{ARAP}_paid"}, $form->{"$form->{ARAP}_paid_$i"}).qq|</select></td>|;
     $column_data{exchangerate} = qq|<td align=center>$exchangerate</td>|;
@@ -1361,14 +1381,22 @@ sub update {
   $form->{oldcurrency} = $form->{currency};
 
   $totalpaid = $form->{discount_paid};
-  
+  $kasbon_txn = &kasbon_transaction;
+  $kasbon_principal = 0;
+
   $j = 1;
   for $i (1 .. $form->{paidaccounts}) {
     if ($form->{"paid_$i"}) {
       for (qw(olddatepaid datepaid source memo cleared paymentmethod)) { $form->{"${_}_$j"} = $form->{"${_}_$i"} }
       for (qw(paid exchangerate)) { $form->{"${_}_$j"} = $form->parse_amount(\%myconfig, $form->{"${_}_$i"}) }
 
-      $totalpaid += $form->{"paid_$j"};
+      # Kasbon: baris pencairan (paid negatif) adalah pokok pinjaman,
+      # bukan pembayaran; jumlahkan sebagai pokok, bukan totalpaid.
+      if ($kasbon_txn && $form->{"paid_$j"} < 0) {
+        $kasbon_principal += abs($form->{"paid_$j"});
+      } else {
+        $totalpaid += $form->{"paid_$j"};
+      }
 
       if ($form->{"datepaid_$j"} ne $form->{"olddatepaid_$j"} || $form->{currency} ne $form->{oldcurrency}) {
 	if ($exchangerate = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{"datepaid_$j"})) {
@@ -1390,6 +1418,11 @@ sub update {
   $form->{payment_method} = $form->escape($form->{"paymentmethod_$form->{paidaccounts}"},1);
 
   $form->{paidaccounts} = $j;
+
+  # Kasbon tidak punya baris invoice; total transaksi di form adalah
+  # pokok pinjaman dari baris pencairan (lihat SL/AA.pm).
+  $form->{invtotal} = $form->round_amount($kasbon_principal, $form->{precision})
+    if $kasbon_txn;
 
   $ml = ($form->{type} =~ /_note/) ? -1 : 1;
   $form->{creditremaining} -= ($form->{invtotal} - $totalpaid + $form->{oldtotalpaid} - $form->{oldinvtotal}) * $ml;

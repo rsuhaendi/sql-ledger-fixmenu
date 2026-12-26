@@ -1080,7 +1080,7 @@ sub piket_schedule {
               GROUP BY employee_id|;
   $sth = $dbh->prepare($query);
   $sth->execute || $form->dberror($query);
-  while (my ($id, $cnt) = $sth->fetchrow_array) { $total{$id} = $cnt }
+  while (my ($id, $cnt) = $sth->fetchrow_array) { next unless $id; $total{$id} = $cnt }
   $sth->finish;
 
   $dbh->disconnect;
@@ -1158,17 +1158,26 @@ sub save_piket_schedule {
   my ($schedule_id) = $sth->fetchrow_array;
   $sth->finish;
 
-  my $dsth = $dbh->prepare(qq|INSERT INTO piket_schedule_detail (schedule_id, piket_date, employee_id)
-                              VALUES (?, ?, ?)|) || $form->dberror;
+  my $dsth = $dbh->prepare(qq|INSERT INTO piket_schedule_detail (schedule_id, piket_date, employee_id, note)
+                              VALUES (?, ?, ?, ?)|) || $form->dberror;
 
   my $count = 0;
   for my $i (1 .. $form->{piket_rows}) {
     my $date = $form->{"piket_date_$i"};
-    my $id = $form->{"piket_employee_id_$i"};
-    next unless ($id =~ /^\d+$/ && $date =~ /^\d{8}$/);
+    next unless ($date =~ /^\d{8}$/);
+
+    # Karyawan boleh kosong: baris tetap disimpan, statusnya dari
+    # checkbox piket_masuk_$i / piket_libur_$i (tersimpan di note).
+    my $id = $form->{"piket_employee_id_$i"} || '';
+    $id = ($id =~ /^\d+$/) ? $id : undef;
+    my $note = '';
+    if (!$id) {
+      $note = 'Masuk Semua' if $form->{"piket_masuk_$i"};
+      $note = 'Libur Semua' if !$note && $form->{"piket_libur_$i"};
+    }
 
     my $iso = substr($date, 0, 4)."-".substr($date, 4, 2)."-".substr($date, 6, 2);
-    $dsth->execute($schedule_id, $iso, $id) || $form->dberror;
+    $dsth->execute($schedule_id, $iso, $id, $note) || $form->dberror;
     $count++;
   }
 
@@ -1233,17 +1242,30 @@ sub piket_schedule_details {
   $form->{slots} = $ref->{slots};
   $form->{schedule_created} = $ref->{created};
 
-  $query = qq|SELECT to_char(d.piket_date, 'YYYYMMDD') AS piket_date, e.name,
+  $query = qq|SELECT to_char(d.piket_date, 'YYYYMMDD') AS piket_date, d.employee_id, d.note, e.name,
                      COALESCE(h.description, '') AS description
               FROM piket_schedule_detail d
-              JOIN employee e ON e.id = d.employee_id
+              LEFT JOIN employee e ON e.id = d.employee_id
               LEFT JOIN holiday h ON (h.holidaydate = d.piket_date)
               WHERE d.schedule_id = ?
               ORDER BY d.piket_date, e.name|;
   $sth = $dbh->prepare($query);
   $sth->execute($id) || $form->dberror($query);
   while (my $d = $sth->fetchrow_hashref(NAME_lc)) {
-    push @{ $form->{piket_schedule} }, { date => $d->{piket_date}, name => $d->{name}, description => $d->{description} };
+    # Kolom Keterangan cetakan hanya nama libur. Isian keterangan
+    # baris tampil di kolom Karyawan: setelah nama karyawan bila
+    # ada, atau sebagai pengganti nama pada baris kosong (dengan
+    # penjelasan kosong bawaan bila isian keterangan juga kosong).
+    my $desc = $d->{description} || '';
+    my $note = $d->{note} || '';
+    my $name = $d->{name} || '';
+    if ($name) {
+      $name = "$name ($note)" if $note;
+    } else {
+      $name = $note || "Tidak ada yang piket (masuk semua / libur semua)";
+    }
+    my $status = ($note eq 'Masuk Semua') ? 'masuk' : ($note eq 'Libur Semua') ? 'libur' : '';
+    push @{ $form->{piket_schedule} }, { date => $d->{piket_date}, employee_id => $d->{employee_id}, name => $name, note => $note, status => $status, description => $desc };
   }
   $sth->finish;
 

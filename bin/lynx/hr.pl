@@ -1819,6 +1819,21 @@ sub jadwal_piket_generate {
   print qq|
 <body>
 
+<script>
+function PiketEmpToggle(el, i) {
+  var d = document.getElementById('piket_status_' + i);
+  if (d) d.style.display = el.value ? 'none' : 'block';
+}
+function PiketStatusToggle(el) {
+  if (!el.checked) return;
+  var otherName = (el.name.indexOf('piket_masuk_') === 0)
+    ? el.name.replace('piket_masuk_', 'piket_libur_')
+    : el.name.replace('piket_libur_', 'piket_masuk_');
+  var other = document.getElementsByName(otherName)[0];
+  if (other) other.checked = false;
+}
+</script>
+
 <form method=post name=main action=$form->{script}>
 |;
 
@@ -1844,7 +1859,7 @@ sub jadwal_piket_generate {
         <tr class=listheading>
           <th>|.$locale->text('Date').qq|</th>
           <th>|.$locale->text('Hari').qq|</th>
-          <th>|.$locale->text('Keterangan').qq|</th>
+          <th>|.$locale->text('Libur').qq|</th>
           <th align=left>|.$locale->text('Karyawan').qq|</th>
         </tr>
 |;
@@ -1870,13 +1885,21 @@ sub jadwal_piket_generate {
     my $j = $i % 2;
     my $displaydate = $locale->date(\%myconfig, $ref->{date});
     my $dayname = &att_dayname($ref->{date});
-    my $employee_select = qq|<select name="piket_employee_id_$i">|;
-    $employee_select .= qq|<option value="">-- |.$locale->text('kosong').qq| --</option>|;
+    my $employee_select = qq|<select name="piket_employee_id_$i" onchange="PiketEmpToggle(this,$i)">|;
+    $employee_select .= qq|<option value="">-- |.$locale->text('kosong (masuk semua / libur semua)').qq| --</option>|;
     for my $e (@employee_options) {
       my $sel = ($ref->{employee_id} && $e->{id} == $ref->{employee_id}) ? " selected" : "";
       $employee_select .= qq|<option value="$e->{id}"$sel>| . $form->quote($e->{name}) . qq|</option>\n|;
     }
     $employee_select .= qq|</select>|;
+    # Checkbox status hanya muncul bila dropdown dipilih kosong.
+    my $status_display = $ref->{employee_id} ? "none" : "block";
+    my $masuk_checked = (($ref->{note} || '') eq 'Masuk Semua') ? " checked" : "";
+    my $libur_checked = (($ref->{note} || '') eq 'Libur Semua') ? " checked" : "";
+    $employee_select .= qq|<div id="piket_status_$i" style="display:$status_display;margin-top:3px">|;
+    $employee_select .= qq|<label><input type=checkbox name="piket_masuk_$i" value=1$masuk_checked onclick="PiketStatusToggle(this)"> |.$locale->text('Masuk Semua').qq|</label> |;
+    $employee_select .= qq|<label><input type=checkbox name="piket_libur_$i" value=1$libur_checked onclick="PiketStatusToggle(this)"> |.$locale->text('Libur Semua').qq|</label>|;
+    $employee_select .= qq|</div>|;
     print qq|
         <tr class=listrow$j>
           <td nowrap>$displaydate</td>
@@ -1895,6 +1918,8 @@ sub jadwal_piket_generate {
     <td><hr size=3 noshade></td>
   </tr>
 </table>
+
+<p><i>|.$locale->text('Pilihan kosong tidak menghilangkan baris: centang Masuk Semua (cetak baris kuning) atau Libur Semua (cetak baris merah) yang muncul di bawah dropdown kosong.').qq|</i></p>
 
 <br>
 
@@ -1949,8 +1974,18 @@ sub jadwal_piket_print {
       next unless $d =~ /^\d{8}$/;
       my $eid = $form->{"piket_employee_id_$i"} || '';
       my $ename = ($eid =~ /^\d+$/) ? ($employee_name{$eid} || $form->{"piket_name_$i"} || '') : '';
-      next unless $ename;
-      push @{ $form->{piket_schedule} }, { date => $d, name => $ename, description => $form->{"piket_description_$i"} };
+      # Status baris kosong dari checkbox: tampil di kolom Karyawan
+      # (bukan ditempel setelah keterangan libur) dan mewarnai baris
+      # cetakan (masuk = kuning, libur = merah).
+      my $status = '';
+      my $note = '';
+      if (!$ename) {
+        if ($form->{"piket_masuk_$i"}) { $status = 'masuk'; $note = 'Masuk Semua' }
+        elsif ($form->{"piket_libur_$i"}) { $status = 'libur'; $note = 'Libur Semua' }
+      }
+      my $desc = $form->{"piket_description_$i"} || '';
+      my $display_name = $ename || $note || "Tidak ada yang piket (masuk semua / libur semua)";
+      push @{ $form->{piket_schedule} }, { date => $d, name => $display_name, status => $status, description => $desc };
     }
   }
 
@@ -1971,6 +2006,8 @@ sub jadwal_piket_print {
     push @{ $form->{piket_hari} }, &att_dayname($ref->{date});
     push @{ $form->{piket_keterangan} }, &piket_tex($ref->{description});
     push @{ $form->{piket_karyawan} }, &piket_tex($ref->{name});
+    # Warna baris cetakan: Masuk Semua kuning, Libur Semua merah.
+    push @{ $form->{piket_rowcolor} }, (($ref->{status} || '') eq 'masuk') ? 'yellow!40' : (($ref->{status} || '') eq 'libur') ? 'red!40' : '';
   }
 
   for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }

@@ -2,6 +2,7 @@
 \usepackage[top=18mm, bottom=15mm, left=15mm, right=15mm]{geometry}
 \usepackage{longtable}
 \usepackage{graphicx}
+\usepackage[table]{xcolor}
 \pagestyle{empty}
 \setlength{\tabcolsep}{4pt}
 \setlength{\parindent}{0pt}
@@ -42,7 +43,7 @@
 \hline
 \endhead
 <%foreach piket%>
-<%piket_no%> & <%piket_date%> & <%piket_hari%> & <%piket_keterangan%> & <%piket_karyawan%> \\
+<%if piket_rowcolor%>\rowcolor{<%piket_rowcolor%>}<%end piket_rowcolor%><%piket_no%> & <%piket_date%> & <%piket_hari%> & <%piket_keterangan%> & <%piket_karyawan%> \\
 \hline
 <%end piket%>
 \end{longtable}

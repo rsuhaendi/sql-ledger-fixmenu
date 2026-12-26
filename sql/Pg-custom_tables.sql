@@ -441,8 +441,14 @@ CREATE TABLE IF NOT EXISTS piket_schedule_detail (
     id serial PRIMARY KEY,
     schedule_id integer NOT NULL REFERENCES piket_schedule(id) ON DELETE CASCADE,
     piket_date date NOT NULL,
-    employee_id integer NOT NULL
+    employee_id integer,
+    note text
 );
+
+-- Baris jadwal boleh tanpa karyawan (kosong: masuk semua / libur semua)
+-- dan mempunyai isian keterangan.
+ALTER TABLE piket_schedule_detail ALTER COLUMN employee_id DROP NOT NULL;
+ALTER TABLE piket_schedule_detail ADD COLUMN IF NOT EXISTS note text;
 
 CREATE INDEX IF NOT EXISTS piket_schedule_detail_schedule_idx
     ON piket_schedule_detail (schedule_id);

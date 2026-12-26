@@ -1807,6 +1807,7 @@ sub jadwal_piket {
 sub jadwal_piket_generate {
 
   HR->piket_schedule(\%myconfig, \%$form);
+  HR->piket_employees(\%myconfig, \%$form);
 
   $form->{title} = $locale->text('Jadwal Piket');
   $form->{db} = 'absensi';
@@ -1823,7 +1824,9 @@ sub jadwal_piket_generate {
 
   $form->hide_form(qw(db path login transdatefrom transdateto slots piket_rows company address tel));
   for my $i (1 .. $form->{piket_rows}) {
-    $form->hide_form("piket_date_$i", "piket_employee_id_$i", "piket_name_$i", "piket_description_$i");
+    # piket_employee_id_$i tidak di-hide: isinya dipilih lewat
+    # dropdown karyawan pada tiap baris hasil acak (bisa diedit).
+    $form->hide_form("piket_date_$i", "piket_name_$i", "piket_description_$i");
   }
 
   print qq|
@@ -1846,18 +1849,40 @@ sub jadwal_piket_generate {
         </tr>
 |;
 
+  # Susunan karyawan hasil acak bisa diedit sebelum disimpan:
+  # tiap baris mendapat dropdown semua karyawan aktif (termasuk
+  # yang dikecualikan dari acakan), dengan opsi kosong.
+  my %employee_seen;
+  my @employee_options;
+  for my $e (@{ $form->{piket_employee} || [] }) {
+    $employee_seen{$e->{id}} = 1;
+    push @employee_options, $e;
+  }
+  for my $ref (@{ $form->{piket_schedule} || [] }) {
+    next if !$ref->{employee_id} || $employee_seen{$ref->{employee_id}};
+    $employee_seen{$ref->{employee_id}} = 1;
+    push @employee_options, { id => $ref->{employee_id}, name => $ref->{name} };
+  }
+
   my $i = 0;
   for my $ref (@{ $form->{piket_schedule} }) {
     $i++;
     my $j = $i % 2;
     my $displaydate = $locale->date(\%myconfig, $ref->{date});
     my $dayname = &att_dayname($ref->{date});
+    my $employee_select = qq|<select name="piket_employee_id_$i">|;
+    $employee_select .= qq|<option value="">-- |.$locale->text('kosong').qq| --</option>|;
+    for my $e (@employee_options) {
+      my $sel = ($ref->{employee_id} && $e->{id} == $ref->{employee_id}) ? " selected" : "";
+      $employee_select .= qq|<option value="$e->{id}"$sel>| . $form->quote($e->{name}) . qq|</option>\n|;
+    }
+    $employee_select .= qq|</select>|;
     print qq|
         <tr class=listrow$j>
           <td nowrap>$displaydate</td>
           <td>$dayname</td>
           <td>$ref->{description}&nbsp;</td>
-          <td align=left>$ref->{name}</td>
+          <td align=left>$employee_select</td>
         </tr>
 |;
   }
@@ -1915,10 +1940,17 @@ sub jadwal_piket_print {
   if (($form->{id} || '') =~ /^\d+$/) {
     HR->piket_schedule_details(\%myconfig, \%$form);
   } else {
+    # Nama mengikuti karyawan hasil edit dropdown (piket_employee_id_$i),
+    # bukan nama acak awal yang masih tersimpan di piket_name_$i.
+    HR->piket_employees(\%myconfig, \%$form);
+    my %employee_name = map { $_->{id} => $_->{name} } @{ $form->{piket_employee} || [] };
     for my $i (1 .. $form->{piket_rows}) {
       my $d = $form->{"piket_date_$i"};
       next unless $d =~ /^\d{8}$/;
-      push @{ $form->{piket_schedule} }, { date => $d, name => $form->{"piket_name_$i"}, description => $form->{"piket_description_$i"} };
+      my $eid = $form->{"piket_employee_id_$i"} || '';
+      my $ename = ($eid =~ /^\d+$/) ? ($employee_name{$eid} || $form->{"piket_name_$i"} || '') : '';
+      next unless $ename;
+      push @{ $form->{piket_schedule} }, { date => $d, name => $ename, description => $form->{"piket_description_$i"} };
     }
   }
 

@@ -216,18 +216,19 @@ sub post_transaction {
   
   my $vth;
   
-  # Kasbon yang disimpan lewat form AR standar: jurnal pencairannya
-  # dipertahankan (lihat blok hapus di bawah) dan jumlah transaksinya
-  # dipaksa tetap sebesar pinjaman, bukan dari baris invoice (kasbon
-  # memang tidak punya baris invoice).
+  # Kasbon yang disimpan lewat form AR standar: jumlah transaksinya
+  # dipaksa sebesar total pencairan, bukan dari baris invoice (kasbon
+  # memang tidak punya baris invoice). Setiap baris pencairan pada
+  # form menjadi pasangan jurnalnya sendiri (lihat blok pencairan
+  # di bawah) agar tanggal/akun tiap pencairan tetap terbaca jelas
+  # pada pengeditan berikutnya.
   my $kasbon_amount;
   my $kasbon_old_amount;
   my $kasbon_new_amount;
   my $kasbon_new_fxamount;
+  my $kasbon_ar_accno;
   my @kasbon_keep_ctids;
-  my $kasbon_cash_ctid;
-  my $kasbon_cash_accno;
-  my $kasbon_ar_ctid;
+  my @kasbon_disbursements;
 
   # check if id really exists
   if ($form->{id} *= 1) {
@@ -243,53 +244,51 @@ sub post_transaction {
         ($kasbon_amount) = eval { $dbh->selectrow_array("SELECT amount FROM kasbon WHERE ar_id = ?", undef, $form->{id}) };
         $kasbon_old_amount = $kasbon_amount;
         if ($kasbon_amount) {
-          # Baris jurnal pencairan kasbon dikenali dari tanda dan
-          # nominalnya: akun AR negatif dan kas/bank positif sebesar
-          # pinjaman, keduanya tanpa id dan tanpa voucher. Baris
-          # pembayaran dari Cash Receipt tidak cocok dengan kriteria
-          # ini (kasnya negatif dan ber-id, AR-nya positif).
+          # Baris jurnal pencairan kasbon dikenali dari tandanya:
+          # akun AR negatif dan kas/bank positif, keduanya tanpa id
+          # dan tanpa voucher. Setiap pencairan adalah pasangan
+          # tersendiri dan nominal tiap pasangan boleh berbeda dari
+          # pokok total, jadi semua baris yang cocok dicatat.
+          # Baris pembayaran dari Cash Receipt tidak cocok dengan
+          # kriteria ini (kasnya negatif dan ber-id, AR-nya positif).
           my $keep = $dbh->selectall_arrayref(qq|
-            SELECT at.ctid::text AS ctid, at.amount, c.link
+            SELECT at.ctid::text AS ctid, at.amount, c.link, c.accno
               FROM acc_trans at
               JOIN chart c ON c.id = at.chart_id
              WHERE at.trans_id = ?
                AND at.id IS NULL AND at.vr_id IS NULL AND at.fx_transaction = '0'
-               AND abs(at.amount) = ?
-             ORDER BY at.ctid|, { Slice => {} }, $form->{id}, $kasbon_amount);
+               AND ((at.amount < 0 AND (c.link = 'AR' OR c.link LIKE 'AR:%' OR c.link LIKE '%:AR:%' OR c.link LIKE '%:AR'))
+                 OR (at.amount > 0 AND NOT (c.link = 'AR' OR c.link LIKE 'AR:%' OR c.link LIKE '%:AR:%' OR c.link LIKE '%:AR')))
+             ORDER BY at.ctid|, { Slice => {} }, $form->{id});
+          my $has_ar_row = 0;
+          my $has_cash_row = 0;
           for my $r (@$keep) {
             my $is_ar = ((':' . ($r->{link} || '') . ':') =~ /:AR:/) ? 1 : 0;
-            # Ambil baris paling awal untuk tiap jenis: pasangan
-            # pencairan asli dicatat pertama kali saat kasbon dibuat.
-            # Baris AR duplikat dari bug lama (ter-post ulang sebagai
-            # pembayaran) tidak boleh menggagalkan deteksi ini.
-            if ($is_ar && $r->{amount} < 0 && !$kasbon_ar_ctid) { $kasbon_ar_ctid = $r->{ctid} }
-            elsif (!$is_ar && $r->{amount} > 0 && !$kasbon_cash_ctid) { $kasbon_cash_ctid = $r->{ctid} }
+            $has_ar_row = 1 if $is_ar && $r->{amount} < 0;
+            $has_cash_row = 1 if !$is_ar && $r->{amount} > 0;
+            $kasbon_ar_accno = $r->{accno} if $is_ar && $r->{amount} < 0 && !$kasbon_ar_accno;
+            push @kasbon_keep_ctids, $r->{ctid};
           }
-          @kasbon_keep_ctids = ($kasbon_ar_ctid, $kasbon_cash_ctid) if $kasbon_ar_ctid && $kasbon_cash_ctid;
-          if (@kasbon_keep_ctids == 2) {
+          if ($has_ar_row && $has_cash_row) {
             $invamount = $kasbon_amount;
             $fxinvamount = $kasbon_amount;
             $invnetamount = $kasbon_amount;
             $fxinvnetamount = $kasbon_amount;
 
             # Baris kas/bank pencairan ikut terbaca di form edit AR
-            # sebagai baris pembayaran dengan paid = -pinjaman.
-            # Mengedit akunnya (mis. BCA -> Kas Rupiah) harus mengganti
-            # akun pada baris pencairan yang dipertahankan, bukan
-            # mem-post-nya ulang sebagai pembayaran baru, dan baris
-            # tersebut tidak dihitung sebagai paid.
+            # sebagai baris pembayaran dengan paid negatif. Baris
+            # tersebut adalah pencairan, bukan pembayaran: tidak
+            # dihitung sebagai paid dan tidak diposting ulang
+            # sebagai pembayaran baru; sebaliknya tiap baris menjadi
+            # pasangan jurnal pencairannya sendiri dengan nominal,
+            # tanggal, akun, dan catatan dari baris form itu
+            # (lihat blok pencairan di bawah), sehingga alur tiap
+            # pencairan tetap jelas pada pengeditan berikutnya.
             #
-            # Nominal baris itu juga boleh diedit (mis. pinjaman
-            # -100.000 menjadi -200.000): nilai negatif mana pun pada
-            # baris pembayaran kasbon adalah pencairan, jadi jumlah
-            # pinjaman baru adalah total nilai mutlak semua baris
-            # negatif. Baris negatif tambahan (mis. baris baru
-            # -50.000) adalah pencairan tambahan yang menambah pokok
-            # pinjaman sebesar nominalnya; seluruhnya terlipat ke
-            # pasangan jurnal pencairan yang dipertahankan sehingga
-            # baris tambahan itu sendiri tidak tampil lagi di
-            # pembayaran sesudah Post, cukup terlihat dari nominal
-            # baris pencairan yang membesar.
+            # Nominal baris boleh diedit (mis. -100.000 menjadi
+            # -200.000) dan baris negatif baru boleh ditambah
+            # (mis. baris kedua -50.000): pokok pinjaman baru adalah
+            # total nilai mutlak semua baris negatif.
             # Deteksi lama hanya mengenal paid = -pinjaman lama, sehingga
             # edit nominal lolos sebagai pembayaran negatif baru: jurnal
             # pencairan ganda sebesar nominal baru tercipta dan paid
@@ -300,12 +299,16 @@ sub post_transaction {
             for my $pi (1 .. $form->{paidaccounts}) {
               next unless $paid{fxamount}{$pi};
               if ($form->round_amount($paid{fxamount}{$pi}, $form->{precision}) < 0) {
+                my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
+                push @kasbon_disbursements, {
+                  amount    => abs($paid{amount}{$pi} || 0),
+                  accno     => $pcashaccno,
+                  transdate => $form->{"datepaid_$pi"} || $form->{transdate},
+                  memo      => $form->{"memo_$pi"} || '',
+                  source    => $form->{"source_$pi"} || '',
+                };
                 $kasbon_new_fxamount = $form->round_amount(($kasbon_new_fxamount || 0) + abs($paid{fxamount}{$pi}), $form->{precision});
                 $kasbon_new_amount = $form->round_amount(($kasbon_new_amount || 0) + abs($paid{amount}{$pi} || 0), $form->{precision});
-                if ($pi == 1 || !$kasbon_cash_accno) {
-                  my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
-                  $kasbon_cash_accno = $pcashaccno if $pcashaccno;
-                }
                 $paid{fxamount}{$pi} = 0;
                 $paid{amount}{$pi} = 0;
               } else {
@@ -328,6 +331,13 @@ sub post_transaction {
               $fxinvnetamount = $kasbon_new_fxamount;
             }
             $paid = ($fxinvamount == $fxpaid) ? $invamount : $form->round_amount($fxpaid * $form->{exchangerate}, $form->{precision});
+
+            # Ada baris pencairan dari form: pasangan jurnal lama
+            # tidak dipertahankan, melainkan dibangun ulang per
+            # baris pada blok pencairan di bawah. Tanpa baris
+            # pencairan di form, pasangan lama dipertahankan apa
+            # adanya lewat @kasbon_keep_ctids pada blok hapus.
+            @kasbon_keep_ctids = () if @kasbon_disbursements;
           } else {
             $kasbon_amount = undef;
             @kasbon_keep_ctids = ();
@@ -344,34 +354,6 @@ sub post_transaction {
         $dbh->do($query) || $form->dberror($query);
       }
 
-      # Nominal pinjaman hasil edit pada baris pembayaran semu diterapkan
-      # ke pasangan jurnal pencairan yang dipertahankan dan ke tabel
-      # kasbon, agar amount/netamount AR, kasbon.amount, dan jurnal debit
-      # Piutang/kredit Kas selalu sebesar pinjaman tersebut. Pembayaran
-      # yang sudah masuk tidak diubah, jadi sisa pinjaman berubah
-      # sebesar selisih nominal edit.
-      if ($kasbon_ar_ctid && $kasbon_cash_ctid && defined $kasbon_new_amount
-          && $form->round_amount($kasbon_new_amount, $form->{precision})
-             != $form->round_amount($kasbon_old_amount || 0, $form->{precision})) {
-        $query = qq|UPDATE acc_trans SET amount = | . (-$kasbon_new_amount) . qq|
-                     WHERE ctid::text = | . $dbh->quote($kasbon_ar_ctid);
-        $dbh->do($query) || $form->dberror($query);
-        $query = qq|UPDATE acc_trans SET amount = $kasbon_new_amount
-                     WHERE ctid::text = | . $dbh->quote($kasbon_cash_ctid);
-        $dbh->do($query) || $form->dberror($query);
-        $query = qq|UPDATE kasbon SET amount = $kasbon_new_amount WHERE ar_id = $form->{id}|;
-        $dbh->do($query) || $form->dberror($query);
-      }
-
-      # Akun kas/bank pencairan kasbon mengikuti edit akun pada baris
-      # pembayaran semu di form (lihat blok kasbon di atas).
-      if ($kasbon_cash_ctid && $kasbon_cash_accno) {
-        $query = qq|UPDATE acc_trans
-                       SET chart_id = (SELECT id FROM chart WHERE accno = |
-                     . $dbh->quote($kasbon_cash_accno) . qq|)
-                     WHERE ctid::text = | . $dbh->quote($kasbon_cash_ctid);
-        $dbh->do($query) || $form->dberror($query);
-      }
     }
   }
   
@@ -516,8 +498,8 @@ sub post_transaction {
   
   # record ar/ap
   if (($arap = $invamount)) {
-    # Untuk kasbon baris AR pencairan sudah dipertahankan di atas,
-    # jangan buat baris AR kedua yang sama.
+    # Untuk kasbon baris AR pencairan ditulis per baris pencairan
+    # pada blok berikut, jangan buat baris AR kedua yang sama.
     unless ($kasbon_amount) {
     ($accno) = split /--/, $form->{$ARAP};
     
@@ -529,6 +511,38 @@ sub post_transaction {
 		$invamount * -1 * $ml * $arapml, '$form->{transdate}', '$approved')|;
     $dbh->do($query) || $form->dberror($query);
     }
+  }
+
+  # Kasbon: tulis setiap baris pencairan sebagai pasangan jurnalnya
+  # sendiri (debit Piutang, kredit Sumber Dana) dengan nominal,
+  # tanggal, akun kas/bank, dan catatan dari baris form tersebut,
+  # tanpa id pembayaran. Pokok pinjaman adalah total pencairan;
+  # pembayaran yang sudah masuk tidak diubah, jadi sisa pinjaman
+  # berubah sebesar selisih nominal semua baris pencairan.
+  if (@kasbon_disbursements) {
+    my ($disb_araccno) = split /--/, $form->{$ARAP};
+    $disb_araccno ||= $kasbon_ar_accno;
+
+    for my $disb (@kasbon_disbursements) {
+      my $disb_amount = $form->round_amount($disb->{amount}, $form->{precision});
+      my $disb_date = $dbh->quote($disb->{transdate});
+      my $disb_memo = $dbh->quote($disb->{memo});
+
+      $query = qq|INSERT INTO acc_trans (trans_id, chart_id, amount, transdate, memo, approved, fx_transaction)
+                  VALUES ($form->{id},
+                          (SELECT id FROM chart WHERE accno = | . $dbh->quote($disb_araccno) . qq|),
+                          | . (-$disb_amount) . qq|, $disb_date, $disb_memo, '$approved', '0')|;
+      $dbh->do($query) || $form->dberror($query);
+
+      $query = qq|INSERT INTO acc_trans (trans_id, chart_id, amount, transdate, memo, source, approved, fx_transaction)
+                  VALUES ($form->{id},
+                          (SELECT id FROM chart WHERE accno = | . $dbh->quote($disb->{accno}) . qq|),
+                          $disb_amount, $disb_date, $disb_memo, | . $dbh->quote($disb->{source}) . qq|, '$approved', '0')|;
+      $dbh->do($query) || $form->dberror($query);
+    }
+
+    $query = qq|UPDATE kasbon SET amount = $kasbon_new_amount WHERE ar_id = $form->{id}|;
+    $dbh->do($query) || $form->dberror($query);
   }
 
   # if there is no amount force ar/ap

@@ -32,7 +32,8 @@ th {
   font-family: Verdana, Arial, Helvetica, sans-serif;
 }
 body.login {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  /* Warna latar bawaan SQL-Ledger, sama dengan background menu (body.menu). */
+  background-color: #FBFFE7;
   color: black;
   display: flex;
   justify-content: center;

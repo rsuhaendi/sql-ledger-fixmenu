@@ -1083,6 +1083,49 @@ sub piket_schedule {
   while (my ($id, $cnt) = $sth->fetchrow_array) { next unless $id; $total{$id} = $cnt }
   $sth->finish;
 
+  # Urutan master (checkbox master_order di form): daftar karyawan
+  # tersimpan di defaults piket_master_order (id, urutan koma),
+  # bergilir terus antar periode. Periode baru dimulai dari orang
+  # setelah penerima piket terakhir pada jadwal tersimpan terakhir
+  # (period_from terbesar), sehingga pemegang libur terakhir tidak
+  # menjadi yang pertama lagi. Karyawan aktif di luar daftar master
+  # (bila tidak dikecualikan) ditambahkan setelahnya menurut urutan
+  # nama. Bawaan bila belum diedit: Ijal -> Dwi -> Rendi -> Rizki.
+  my @master;
+  my $master_idx = 0;
+  if ($form->{master_order}) {
+    my %by_id = map { $_->{id} => $_ } @employee;
+    my %in_master;
+    my %mdefs = $form->get_defaults($dbh, \@{['piket_master_order']});
+    for my $mid (split /,/, ($mdefs{piket_master_order} || '')) {
+      $mid =~ s/\D//g;
+      next unless $mid && $by_id{$mid} && !$in_master{$mid};
+      push @master, $by_id{$mid};
+      $in_master{$mid} = 1;
+    }
+    if (!@master) {
+      my %by_name = map { $_->{name} => $_ } @employee;
+      for my $mname ('Fahrizal Aulia', 'Dwi Firmansyah', 'Rendi Suhaendi', 'Rizki Setiawan') {
+        if ($by_name{$mname}) { push @master, $by_name{$mname}; $in_master{$by_name{$mname}{id}} = 1; }
+      }
+    }
+    for my $e (@employee) { push @master, $e unless $in_master{$e->{id}}; }
+
+    my ($last_name) = eval { $dbh->selectrow_array(qq|
+      SELECT e.name
+        FROM piket_schedule s
+        JOIN piket_schedule_detail d ON d.schedule_id = s.id
+        JOIN employee e ON e.id = d.employee_id
+       WHERE d.employee_id IS NOT NULL
+       ORDER BY s.period_from DESC, s.id DESC, d.piket_date DESC
+       LIMIT 1|) };
+    if (@master > 1 && $last_name) {
+      for my $mi (0 .. $#master) {
+        if ($master[$mi]{name} eq $last_name) { $master_idx = ($mi + 1) % @master; last; }
+      }
+    }
+  }
+
   $dbh->disconnect;
 
   # siklus penuh: tiap karyawan kebagian sekali dulu sebelum diulang.
@@ -1093,15 +1136,21 @@ sub piket_schedule {
   my $i = 0;
   for my $ref (@holiday) {
     for my $slot (1 .. $slots) {
-      if (!@cycle) {
-        my %rnd = map { $_->{id} => rand } @employee;
-        @cycle = sort { $total{$a->{id}} <=> $total{$b->{id}} || $rnd{$a->{id}} <=> $rnd{$b->{id}} } @employee;
-        if (@cycle > 1 && $cycle[0]{id} == $last_id) {
-          my $k = 1 + int(rand($#cycle));
-          @cycle[0, $k] = @cycle[$k, 0];
+      my $e;
+      if (@master) {
+        $e = $master[$master_idx];
+        $master_idx = ($master_idx + 1) % @master;
+      } else {
+        if (!@cycle) {
+          my %rnd = map { $_->{id} => rand } @employee;
+          @cycle = sort { $total{$a->{id}} <=> $total{$b->{id}} || $rnd{$a->{id}} <=> $rnd{$b->{id}} } @employee;
+          if (@cycle > 1 && $cycle[0]{id} == $last_id) {
+            my $k = 1 + int(rand($#cycle));
+            @cycle[0, $k] = @cycle[$k, 0];
+          }
         }
+        $e = shift @cycle;
       }
-      my $e = shift @cycle;
       $total{$e->{id}}++;
       $last_id = $e->{id};
       $i++;
@@ -1134,6 +1183,118 @@ sub piket_employees {
   }
   $sth->finish;
 
+  $dbh->disconnect;
+}
+
+
+# Urutan master piket sebagai daftar karyawan {id, name}.
+# Tersimpan sebagai id di defaults piket_master_order;
+# bawaan Ijal -> Dwi -> Rendi -> Rizki bila belum pernah diedit.
+sub piket_master_order {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect($myconfig);
+
+  my %defs = $form->get_defaults($dbh, \@{['piket_master_order']});
+
+  my $sth = $dbh->prepare(qq|SELECT id, name
+                               FROM employee
+                              WHERE karyawan = true
+                                AND enddate IS NULL
+                              ORDER BY name|);
+  $sth->execute || $form->dberror;
+  my (%by_id, %by_name);
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    $by_id{$ref->{id}} = $ref;
+    $by_name{lc $ref->{name}} = $ref;
+  }
+  $sth->finish;
+
+  my @list;
+  my %seen;
+  for my $mid (split /,/, ($defs{piket_master_order} || '')) {
+    $mid =~ s/\D//g;
+    next unless $mid && $by_id{$mid} && !$seen{$mid};
+    $seen{$mid} = 1;
+    push @list, $by_id{$mid};
+  }
+  if (!@list) {
+    for my $mname ('Fahrizal Aulia', 'Dwi Firmansyah', 'Rendi Suhaendi', 'Rizki Setiawan') {
+      my $e = $by_name{lc $mname};
+      push @list, $e if $e && !$seen{$e->{id}};
+      $seen{$e->{id}} = 1 if $e;
+    }
+  }
+
+  $form->{piket_master} = \@list;
+
+  $dbh->disconnect;
+}
+
+
+# Nama-nama urutan master dipisahkan koma, untuk pratinjau di
+# form Jadwal Piket.
+sub piket_master_names {
+  my ($self, $myconfig, $form) = @_;
+
+  $self->piket_master_order($myconfig, $form);
+  $form->{master_order_text} = join(', ', map { $_->{name} } @{ $form->{piket_master} || [] });
+}
+
+
+# Simpan urutan master dari dropdown master_employee_id_1..N
+# di halaman Edit Urutan Master.
+sub save_piket_master_order {
+  my ($self, $myconfig, $form) = @_;
+
+  my $dbh = $form->dbconnect_noauto($myconfig);
+
+  my $sth = $dbh->prepare(qq|SELECT id, name
+                               FROM employee
+                              WHERE karyawan = true
+                                AND enddate IS NULL
+                              ORDER BY name|);
+  $sth->execute || $form->dberror;
+  my %by_id;
+  while (my $ref = $sth->fetchrow_hashref(NAME_lc)) {
+    $by_id{$ref->{id}} = $ref;
+  }
+  $sth->finish;
+
+  my @ids;
+  my %seen;
+  my @unknown;
+  my @duplicates;
+  for my $i (1 .. ($form->{master_rows} || 0)) {
+    my $mid = $form->{"master_employee_id_$i"} || '';
+    next if $mid eq '';
+    my $e = ($mid =~ /^\d+$/) ? $by_id{$mid} : undef;
+    if ($e) {
+      if ($seen{$e->{id}}) {
+        push @duplicates, $e->{name};
+      } else {
+        $seen{$e->{id}} = 1;
+        push @ids, $e->{id};
+      }
+    } else {
+      push @unknown, $mid;
+    }
+  }
+
+  $form->error("Karyawan tidak dikenal: " . join(', ', @unknown)) if @unknown;
+  $form->error("Karyawan dipilih lebih dari sekali: " . join(', ', @duplicates)) if @duplicates;
+  $form->error("Urutan master kosong") unless @ids;
+
+  my $value = join(',', @ids);
+  $sth = $dbh->prepare(qq|UPDATE defaults SET fldvalue = ? WHERE fldname = 'piket_master_order'|);
+  $sth->execute($value) || $form->dberror;
+  if (!$sth->rows) {
+    $sth = $dbh->prepare(qq|INSERT INTO defaults (fldname, fldvalue) VALUES ('piket_master_order', ?)|);
+    $sth->execute($value) || $form->dberror;
+  }
+  $sth->finish;
+
+  $dbh->commit;
   $dbh->disconnect;
 }
 

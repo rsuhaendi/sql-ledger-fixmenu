@@ -1668,6 +1668,7 @@ sub jadwal_piket {
 
   HR->piket_schedules(\%myconfig, \%$form);
   HR->piket_employees(\%myconfig, \%$form);
+  HR->piket_master_names(\%myconfig, \%$form);
 
   # default: periode selanjutnya (tanggal 26 s/d 25)
   if (!$form->{transdatefrom} && !$form->{transdateto}) {
@@ -1700,6 +1701,10 @@ sub jadwal_piket {
     $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
   }
 
+  # checkbox urutan master: bawaan tercentang
+  my $master_checked = (!exists $form->{master_order} || $form->{master_order}) ? "checked" : "";
+  my $master_preview = join(' &rarr; ', map { $form->quote($_) } split /, /, ($form->{master_order_text} || ''));
+
   # karyawan yang dikecualikan dari giliran piket
   my $exclude_list = "";
   for my $ref (@{ $form->{piket_employee} }) {
@@ -1729,6 +1734,10 @@ sub jadwal_piket {
           <td><input name=slots size=4 value="|.$form->quote($form->{slots}).qq|"></td>
         </tr>
         <tr>
+          <th align=right nowrap>|.$locale->text('Gunakan Urutan Master').qq|</th>
+          <td colspan=3><input type=checkbox name=master_order value=1 $master_checked> $master_preview</td>
+        </tr>
+        <tr>
           <th align=right valign=top nowrap>|.$locale->text('Kecualikan').qq|</th>
           <td>$exclude_list</td>
         </tr>
@@ -1743,6 +1752,7 @@ sub jadwal_piket {
 <br>
 
 <input type=hidden name=action value="jadwal_piket_generate">
+<input class=submit type=submit name=jadwal_piket_master_edit value="|.$locale->text('Edit Urutan Master').qq|">
 <input class=submit type=submit name=jadwal_piket_generate value="|.$locale->text('Acak Jadwal').qq|">
 |;
 
@@ -1804,7 +1814,109 @@ sub jadwal_piket {
 }
 
 
+sub jadwal_piket_master {
+
+  $form->{title} = $locale->text('Jadwal Piket');
+  $form->{db} = 'absensi';
+
+  HR->piket_employees(\%myconfig, \%$form);
+  HR->piket_master_order(\%myconfig, \%$form);
+
+  $form->helpref("jadwal_piket", $myconfig{countrycode});
+
+  $form->header;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script}>
+|;
+
+  $form->hide_form(qw(db path login));
+
+  my @master = @{ $form->{piket_master} || [] };
+  my $rows = @master + 1;
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}|.$locale->text('Edit Urutan Master').qq|</a></th>
+  </tr>
+  <tr height=5></tr>
+  <tr>
+    <td>
+      <table width=100%>
+        <tr class=listheading>
+          <th>|.$locale->text('No').qq|</th>
+          <th align=left>|.$locale->text('Karyawan').qq|</th>
+        </tr>
+|;
+
+  for my $i (1 .. $rows) {
+    my $j = $i % 2;
+    my $sel_id = ($i <= @master) ? $master[$i-1]{id} : '';
+    my $select = qq|<select name="master_employee_id_$i">|;
+    $select .= qq|<option value="">-- |.$locale->text('kosong').qq| --</option>|;
+    for my $e (@{ $form->{piket_employee} }) {
+      my $sel = ($sel_id && $e->{id} == $sel_id) ? " selected" : "";
+      $select .= qq|<option value="$e->{id}"$sel>| . $form->quote($e->{name}) . qq|</option>\n|;
+    }
+    $select .= qq|</select>|;
+    print qq|
+        <tr class=listrow$j>
+          <td align=center>$i</td>
+          <td>$select</td>
+        </tr>
+|;
+  }
+
+  print qq|
+        <tr class=listtotal><th colspan=2>&nbsp;</th></tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<input type=hidden name=master_rows value="$rows">
+<input type=hidden name=action value="jadwal_piket_master_save">
+<input class=submit type=submit name=jadwal_piket_master_save value="|.$locale->text('Simpan Urutan Master').qq|">
+<a href="$form->{script}?action=jadwal_piket&db=$form->{db}&path=$form->{path}&login=$form->{login}"><input class=submit type=button value="|.$locale->text('Kembali ke Jadwal Piket').qq|"></a>
+|;
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub jadwal_piket_master_save {
+
+  HR->save_piket_master_order(\%myconfig, \%$form);
+
+  $form->{message} = $locale->text('Urutan master disimpan');
+  &jadwal_piket;
+
+}
+
+
 sub jadwal_piket_generate {
+
+  if ($form->{jadwal_piket_master_edit}) {
+    &jadwal_piket_master;
+    return;
+  }
 
   HR->piket_schedule(\%myconfig, \%$form);
   HR->piket_employees(\%myconfig, \%$form);

@@ -773,6 +773,10 @@ sub list {
     $total += $amount;
     $total_outstanding += $outstanding;
     my $status = ($outstanding <= 0.005) ? $locale->text('Lunas') : $locale->text('Belum lunas');
+    # Status dibedakan warna tegas: Lunas hijau, belum lunas merah.
+    my $status_html = ($outstanding <= 0.005)
+      ? qq|<b style="color:green">$status</b>|
+      : qq|<b style="color:red">$status</b>|;
     my $name = $form->quote($r->{employee_name} || '');
     my $ref = $form->quote($r->{invnumber} || '');
     my $desc = $form->quote($r->{description} || '');
@@ -796,7 +800,7 @@ sub list {
           <td align=right nowrap>$amount_fmt</td>
           <td align=right nowrap>$paid_fmt</td>
           <td align=right nowrap>$outstanding_fmt</td>
-          <td>$status</td>
+          <td>$status_html</td>
         </tr>
 |;
   }

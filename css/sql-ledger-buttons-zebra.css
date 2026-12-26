@@ -475,35 +475,35 @@ input[type="reset"]:active:not(:disabled), button:active:not(:disabled), .submit
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
-/* Tabel tampil lebih halus tanpa mengubah warna bawaan zebra:
-   transisi warna hover pada baris, sudut melengkung pada tajuk
-   dan baris total, bayangan lembut, dan fade-in saat halaman
-   dibuka. Semua warna latar zebra tetap seperti semula. */
+/* Tabel tanpa shadow dan tanpa animasi (ringan, tidak nge-lag saat
+   halaman laporan panjang dibuka/digulir): heading kembali menjadi
+   kotak-kotak sel seperti semula - terpisah garis putih bawaan
+   border-spacing tabel - tanpa mengubah warna bawaan zebra. Hanya
+   transisi warna hover baris yang dipertahankan agar tetap smooth,
+   dan radius sudut 3px (seperti kotak isian) pada sel ujung heading
+   (atas) dan listtotal (bawah) agar tetap menyudut. */
 .listrow0, .listrow1 {
   transition: background-color 0.25s ease;
 }
 .listtop {
-  border-radius: 6px 6px 0 0;
+  border-radius: 3px 3px 0 0;
 }
-.listheading:first-child {
-  border-top-left-radius: 6px;
+.listheading:first-child,
+tr.listheading:first-child > :first-child {
+  border-top-left-radius: 3px;
 }
-.listheading:last-child {
-  border-top-right-radius: 6px;
+.listheading:last-child,
+tr.listheading:first-child > :last-child {
+  border-top-right-radius: 3px;
 }
 tr.listtotal > :first-child, th.listtotal:first-child {
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: 3px;
 }
 tr.listtotal > :last-child, th.listtotal:last-child {
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: 3px;
 }
-@keyframes tableFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-table:has(> tbody > tr.listheading),
-table:has(> tr.listheading) {
-  border-radius: 6px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  animation: tableFadeIn 0.3s ease-out;
+@media (prefers-reduced-motion: reduce) {
+  .listrow0, .listrow1 {
+    transition: none;
+  }
 }

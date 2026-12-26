@@ -662,7 +662,10 @@ sub view {
   my $balance_rows_html = join("\n      ", map {
     my $i = $_ + 1;
     my $br = $bal_rows[$_];
-    qq|<tr><td align=left style="padding:6px 8px; border-bottom:1px solid #efe7d2; color:#4a3f28">|.htmlescape($br->{label}).qq|</td><td align=right style="padding:6px 8px; border-bottom:1px solid #efe7d2">|.$fmt->($br->{awal}).qq|</td><td align=right style="padding:6px 8px; border-bottom:1px solid #efe7d2">|.$fmt->($br->{masuk}).qq|</td><td align=right style="padding:6px 8px; border-bottom:1px solid #efe7d2">|.$fmt->($br->{keluar}).qq|</td><td align=right style="padding:6px 8px; border-bottom:1px solid #efe7d2; color:#4a3f28"><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
+    # Baris data terakhir tanpa border-bottom: garis di atas TOTAL sudah
+    # ada dari border-top sel total, supaya tidak menumpuk dua garis.
+    my $bb = ($_ == $#bal_rows) ? '' : 'border-bottom:1px solid #efe7d2;';
+    qq|<tr><td align=left style="padding:6px 8px; $bb color:#4a3f28">|.htmlescape($br->{label}).qq|</td><td align=right style="padding:6px 8px; $bb">|.$fmt->($br->{awal}).qq|</td><td align=right style="padding:6px 8px; $bb">|.$fmt->($br->{masuk}).qq|</td><td align=right style="padding:6px 8px; $bb">|.$fmt->($br->{keluar}).qq|</td><td align=right style="padding:6px 8px; $bb color:#4a3f28"><b>|.$fmt->($br->{akhir}).qq|</b></td></tr>|
   } 0 .. $#bal_rows);
 
   # Form tunggal: hitung uang fisik + bandingkan GL 1015 di satu halaman.

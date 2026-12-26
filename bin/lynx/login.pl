@@ -92,6 +92,7 @@ function jsp() {
   <tr>
     <td class=login align=center style="border-radius:3px;border:1px solid #8a9baa"><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
+<p class=login align=center>&copy; 2026 SQL-Ledger</p>
 
 <p>
 
@@ -159,6 +160,7 @@ sub selectdataset {
   <tr>
     <td class=login align=center style="border-radius:3px;border:1px solid #8a9baa"><img src=$images/sql-ledger.png border=0>
 <h1 class=login align=center>|.$locale->text('Version').qq| $form->{version}</h1>
+<p class=login align=center>&copy; 2026 SQL-Ledger</p>
 
 <p>
 

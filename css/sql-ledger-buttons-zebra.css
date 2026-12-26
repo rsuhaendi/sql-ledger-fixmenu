@@ -64,7 +64,11 @@ table.login:hover {
 .login input {
   transition: all 0.3s ease;
 }
-.login input:focus {
+/* Pakai :focus-visible, bukan :focus: klik mouse pada tombol Login tidak
+   ikut menyala biru (browser memang menandai fokus mouse sebagai bukan
+   focus-visible), fokus keyboard tetap terlihat, dan isian teks selalu
+   cocok dengan :focus-visible sehingga glow-nya tetap muncul. */
+.login input:focus-visible {
   outline: none;
   box-shadow: 0 0 10px rgba(102, 126, 154, 0.5);
   border-color: #667eea;

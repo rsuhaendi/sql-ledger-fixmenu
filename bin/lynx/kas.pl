@@ -1100,12 +1100,15 @@ sub period_customer_counts {
                       AND h2.status = 'Suspend'
                       AND h2.changed_at::date >= date '$sd'
                       AND h2.changed_at::date <= date '$ed')|) || 0;
-  # Aktif kembali = event Aktif yang sebelumnya berstatus Suspend, dan
-  # statusnya masih Aktif di akhir periode (yang di-suspend lagi tidak dihitung).
+  # Aktif kembali = event Aktif yang sebelumnya berstatus Suspend SEBELUM
+  # periode ini (masuk periode dalam keadaan suspend) dan statusnya masih
+  # Aktif di akhir periode. Suspend lalu aktif lagi di periode yang sama
+  # tidak dihitung: status awal dan akhir sama, tidak mengubah omset bersih.
   $row->{resume} = $dbh->selectrow_array(qq|
     WITH ev AS (
       SELECT customer_id, status, changed_at,
-             lag(status) OVER (PARTITION BY customer_id ORDER BY changed_at, id) AS prev_status
+             lag(status) OVER (PARTITION BY customer_id ORDER BY changed_at, id) AS prev_status,
+             lag(changed_at) OVER (PARTITION BY customer_id ORDER BY changed_at, id) AS prev_changed_at
         FROM customer_isp_status_history
     ), last AS (
       SELECT DISTINCT ON (customer_id) customer_id, status
@@ -1116,6 +1119,7 @@ sub period_customer_counts {
     SELECT COUNT(DISTINCT ev.customer_id) FROM ev
       JOIN last l ON (l.customer_id = ev.customer_id)
      WHERE ev.status = 'Aktif' AND ev.prev_status = 'Suspend'
+       AND ev.prev_changed_at::date < date '$sd'
        AND ev.changed_at::date >= date '$sd'
        AND ev.changed_at::date <= date '$ed'
        AND l.status = 'Aktif'|) || 0;
@@ -1759,7 +1763,8 @@ sub laporan_bulanan_print {
     }
 
     # Detail pelanggan yang aktif kembali periode ini (event Aktif terakhir
-    # per pelanggan yang sebelumnya berstatus Suspend).
+    # per pelanggan yang sebelumnya berstatus Suspend sebelum periode ini,
+    # sama dengan hitungan kolom Aktif kembali).
     my @resumecust = ();
     {
       my $sd = sql_date($sel->{sd});
@@ -1776,7 +1781,9 @@ sub laporan_bulanan_print {
                  ad.address
             FROM (
               SELECT h.*, lag(h.status) OVER (PARTITION BY h.customer_id
-                                             ORDER BY h.changed_at, h.id) AS prev_status
+                                             ORDER BY h.changed_at, h.id) AS prev_status,
+                                              lag(h.changed_at) OVER (PARTITION BY h.customer_id
+                                                           ORDER BY h.changed_at, h.id) AS prev_changed_at
                 FROM customer_isp_status_history h
             ) ev
             JOIN customer c ON (c.id = ev.customer_id)
@@ -1788,6 +1795,7 @@ sub laporan_bulanan_print {
               SELECT firstname FROM contact WHERE trans_id = c.id ORDER BY id LIMIT 1) ct ON true
             LEFT JOIN employee e ON (e.id = c.employee_id)
            WHERE ev.status = 'Aktif' AND ev.prev_status = 'Suspend'
+       AND ev.prev_changed_at::date < date '$sd'
              AND ev.changed_at::date >= date '$sd'
              AND ev.changed_at::date <= date '$ed'
              AND NOT EXISTS (

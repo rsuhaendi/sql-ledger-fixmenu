@@ -222,6 +222,9 @@ sub post_transaction {
   # memang tidak punya baris invoice).
   my $kasbon_amount;
   my @kasbon_keep_ctids;
+  my $kasbon_cash_ctid;
+  my $kasbon_cash_accno;
+  my $kasbon_ar_ctid;
 
   # check if id really exists
   if ($form->{id} *= 1) {
@@ -251,14 +254,41 @@ sub post_transaction {
              ORDER BY at.ctid|, { Slice => {} }, $form->{id}, $kasbon_amount);
           for my $r (@$keep) {
             my $is_ar = ((':' . ($r->{link} || '') . ':') =~ /:AR:/) ? 1 : 0;
-            if ($is_ar && $r->{amount} < 0) { push @kasbon_keep_ctids, $r->{ctid} }
-            elsif (!$is_ar && $r->{amount} > 0) { push @kasbon_keep_ctids, $r->{ctid} }
+            # Ambil baris paling awal untuk tiap jenis: pasangan
+            # pencairan asli dicatat pertama kali saat kasbon dibuat.
+            # Baris AR duplikat dari bug lama (ter-post ulang sebagai
+            # pembayaran) tidak boleh menggagalkan deteksi ini.
+            if ($is_ar && $r->{amount} < 0 && !$kasbon_ar_ctid) { $kasbon_ar_ctid = $r->{ctid} }
+            elsif (!$is_ar && $r->{amount} > 0 && !$kasbon_cash_ctid) { $kasbon_cash_ctid = $r->{ctid} }
           }
+          @kasbon_keep_ctids = ($kasbon_ar_ctid, $kasbon_cash_ctid) if $kasbon_ar_ctid && $kasbon_cash_ctid;
           if (@kasbon_keep_ctids == 2) {
             $invamount = $kasbon_amount;
             $fxinvamount = $kasbon_amount;
             $invnetamount = $kasbon_amount;
             $fxinvnetamount = $kasbon_amount;
+
+            # Baris kas/bank pencairan ikut terbaca di form edit AR
+            # sebagai baris pembayaran dengan paid = -pinjaman.
+            # Mengedit akunnya (mis. BCA -> Kas Rupiah) harus mengganti
+            # akun pada baris pencairan yang dipertahankan, bukan
+            # mem-post-nya ulang sebagai pembayaran baru, dan baris
+            # tersebut tidak dihitung sebagai paid.
+            my $fxpaid = 0;
+            for my $pi (1 .. $form->{paidaccounts}) {
+              next unless $paid{fxamount}{$pi};
+              if ($form->round_amount($paid{fxamount}{$pi}, $form->{precision})
+                  == $form->round_amount(-$kasbon_amount, $form->{precision})) {
+                my ($pcashaccno) = split /--/, $form->{"${ARAP}_paid_$pi"};
+                $kasbon_cash_accno = $pcashaccno if $pcashaccno;
+                $paid{fxamount}{$pi} = 0;
+                $paid{amount}{$pi} = 0;
+              } else {
+                $fxpaid += $paid{fxamount}{$pi};
+              }
+            }
+            $fxpaid = $form->round_amount($fxpaid, $form->{precision});
+            $paid = ($fxinvamount == $fxpaid) ? $invamount : $form->round_amount($fxpaid * $form->{exchangerate}, $form->{precision});
           } else {
             $kasbon_amount = undef;
             @kasbon_keep_ctids = ();
@@ -272,6 +302,16 @@ sub post_transaction {
         if ($_ eq 'acc_trans' && @kasbon_keep_ctids) {
           $query .= qq| AND ctid::text NOT IN (| . join(', ', map { $dbh->quote($_) } @kasbon_keep_ctids) . qq|)|;
         }
+        $dbh->do($query) || $form->dberror($query);
+      }
+
+      # Akun kas/bank pencairan kasbon mengikuti edit akun pada baris
+      # pembayaran semu di form (lihat blok kasbon di atas).
+      if ($kasbon_cash_ctid && $kasbon_cash_accno) {
+        $query = qq|UPDATE acc_trans
+                       SET chart_id = (SELECT id FROM chart WHERE accno = |
+                     . $dbh->quote($kasbon_cash_accno) . qq|)
+                     WHERE ctid::text = | . $dbh->quote($kasbon_cash_ctid);
         $dbh->do($query) || $form->dberror($query);
       }
     }

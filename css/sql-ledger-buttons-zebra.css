@@ -56,11 +56,9 @@ table.login {
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
   border: 1px solid #ddd;
   backdrop-filter: blur(10px);
-  transition: transform 0.3s ease;
 }
-table.login:hover {
-  transform: translateY(-5px);
-}
+/* Kotak login sengaja tidak bergerak saat hover (dulu naik 5px) agar
+   tidak pusing saat mouse diarahkan ke atasnya. */
 .login input {
   transition: all 0.3s ease;
 }
@@ -74,15 +72,8 @@ table.login:hover {
   border-color: #667eea;
 }
 
-/* Add a subtle animation to the login form */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-table.login {
-  animation: fadeIn 0.6s ease-out;
-}
+/* Animasi fade-in kotak login dihapus (membuat pusing); kotak langsung
+   tampil diam. Efek hover logo di bawah ini dipertahankan. */
 
 /* Add a subtle hover effect to the logo */
 .login img {

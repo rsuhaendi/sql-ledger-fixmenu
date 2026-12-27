@@ -1055,7 +1055,7 @@ sub delete_login {
 
 sub config_vars {
 
-  my @conf = qw(acs countrycode charset dateformat
+  my @conf = qw(acs countrycode charset cf_clock_anim dateformat
              dbconnect dbdriver dbhost dbname dboptions dbpasswd
 	     dbport dbuser menuwidth name email numberformat password
 	     outputformat printer sessionkey sid

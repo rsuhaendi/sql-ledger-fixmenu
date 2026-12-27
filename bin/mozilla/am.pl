@@ -3094,7 +3094,81 @@ pdf--PDF|;
   $form->{type} = "preferences";
 
   $selectencoding = User->encoding($myconfig{dbdriver});
-  
+
+  my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
+  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|off)$/;
+  my %cf_ck;
+  for my $v (qw(wave dots shuttle bar ring apt off)) { $cf_ck{$v} = ($cf_anim eq $v) ? ' checked' : ''; }
+
+  my $cf_prev_dots = "";
+  for my $i (0 .. 23) {
+    my $f = $i / 23;
+    $cf_prev_dots .= sprintf('<span class=cfprev-mdot style="background:#%02x%02x%02x; animation-delay:%.3fs"></span>',
+      int(109 + (31 - 109) * $f), int(163 + (115 - 163) * $f), int(126 + (64 - 126) * $f), $i * 0.08 - 2.4);
+  }
+
+  my $cf_prev_wave = q~<svg class=cfprev-wave viewBox="0 0 600 26" preserveAspectRatio="none"><defs><linearGradient id=cfprev_wgrad x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#6da37e"></stop><stop offset=1 stop-color="#1e6b3a"></stop></linearGradient></defs><path fill=none stroke="#9dbfa6" stroke-opacity=".55" stroke-width="1.8" stroke-linecap=round d="M-80 13 Q-60 19 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="-80 0" to="0 0" dur="5s" repeatCount="indefinite"></animateTransform></path><path fill=none stroke="url(#cfprev_wgrad)" stroke-width="2.2" stroke-linecap=round d="M-80 13 Q-60 3 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="0 0" to="-80 0" dur="3.2s" repeatCount="indefinite"></animateTransform></path></svg>~;
+
+  my $cf_prev_ring = q~<svg class=cfprev-ring viewBox="0 0 36 36"><circle cx=18 cy=18 r=15 fill=none stroke="#eed27a" stroke-width="3"></circle><circle cx=18 cy=18 r=15 fill=none stroke="#2f7d4f" stroke-width="3" stroke-linecap=round stroke-dasharray=94.25><animate attributeName="stroke-dashoffset" from="94.25" to="0" dur="6s" repeatCount="indefinite"></animate></circle></svg>~;
+
+  my $cf_prev_apt = '';
+  my $cf_g = 0;
+  for my $b ([5, 3], [7, 4], [5, 3], [8, 4], [5, 3]) {
+    my ($cols, $rows) = @$b;
+    $cf_prev_apt .= '<div class=cfprev-apt-bld style="grid-template-columns:repeat(' . $cols . ',6px)">';
+    for my $w (1 .. $cols * $rows) {
+      if (($cf_g * 37 + 11) % 5 < 2) {
+        if ($cf_g % 4 == 0) {
+          $cf_prev_apt .= '<span class="cfprev-apt-win cfprev-apt-lit"></span>';
+        } else {
+          $cf_prev_apt .= sprintf('<span class="cfprev-apt-win cfprev-apt-lit cfprev-apt-tw" style="animation-duration:%.2fs; animation-delay:%.2fs"></span>', 1.8 + (($cf_g % 5) * 0.45), -(($cf_g * 0.37) % 3));
+        }
+      } else {
+        $cf_prev_apt .= '<span class=cfprev-apt-win></span>';
+      }
+      $cf_g++;
+    }
+    $cf_prev_apt .= '</div>';
+  }
+
+  my $cf_prev_style = q~<style>
+@keyframes cfPrevDot { 0%,100% {opacity:.25; transform:scale(.75)} 35% {opacity:1; transform:scale(1.3)} 60% {opacity:.45; transform:scale(.9)} }
+@keyframes cfPrevShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
+@keyframes cfPrevBar { from {width:0} to {width:100%} }
+@keyframes cfPrevApt { 0%,100% {opacity:1} 50% {opacity:.45} }
+.cfprev-card {background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.cfprev-track {position:relative; height:4px; border-radius:999px; background:#eed27a; overflow:hidden; margin:5px 0}
+.cfprev-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent,#5f8f6e 35%,#5f8f6e 65%,transparent); animation:cfPrevShuttle 2.4s ease-in-out infinite alternate}
+.cfprev-bar {height:100%; border-radius:999px; background:#5f8f6e; animation:cfPrevBar 3s ease-in-out infinite alternate}
+.cfprev-dots {position:relative; display:flex; justify-content:space-between; align-items:center; margin:5px 0}
+.cfprev-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#eed27a}
+.cfprev-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; opacity:.35; animation:cfPrevDot 2.4s ease-in-out infinite; animation-fill-mode:both}
+.cfprev-wave {display:block; width:100%; height:24px}
+.cfprev-ringwrap {display:flex; justify-content:center; padding:2px 0}
+.cfprev-ring {width:34px; height:34px; transform:rotate(-90deg)}
+.cfprev-apt {display:flex; align-items:flex-end; justify-content:space-evenly; height:34px}
+.cfprev-apt-bld {display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:4px}
+.cfprev-apt-win {width:7px; height:5px; border-radius:1px; background:#77694a}
+.cfprev-apt-lit {background:#ffd34d; box-shadow:0 0 5px rgba(255,200,70,.85)}
+.cfprev-apt-tw {animation:cfPrevApt 2.8s ease-in-out infinite}
+.cfprev-off {border:1px dashed #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; color:#7a6a4a; font-size:11px; text-align:center}
+@media (prefers-reduced-motion: reduce) { .cfprev-shuttle, .cfprev-bar, .cfprev-mdot, .cfprev-apt-tw {animation:none} }
+</style>~;
+
+  my $cf_anim_section = qq~
+<table width=100% style="margin-top:10px; margin-bottom:10px">
+  <tr><th align=left colspan=3 style="padding:4px 2px; border-bottom:1px solid #999">Animasi Tengah Kartu Jam (halaman Kas)</th></tr>
+  <tr><td colspan=3 style="color:#666; padding:4px 2px">Pilih animasi, lihat pratinjau langsungnya di sini, lalu Simpan. Berlaku untuk akun Anda.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=wave$cf_ck{wave}> <b>Gelombang</b></label></td><td><div class=cfprev-card>$cf_prev_wave</div></td><td style="color:#666">Dua garis gelombang halus mengalir santai.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=dots$cf_ck{dots}> <b>Titik mengalir</b></label></td><td><div class=cfprev-card><div class=cfprev-dots>$cf_prev_dots</div></div></td><td style="color:#666">Gelombang titik hijau menuju jam.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=shuttle$cf_ck{shuttle}> <b>Bolak-balik</b></label></td><td><div class=cfprev-card><div class=cfprev-track><div class=cfprev-shuttle></div></div></div></td><td style="color:#666">Segmen loading bergerak maju mundur.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=bar$cf_ck{bar}> <b>Garis progres</b></label></td><td><div class=cfprev-card><div class=cfprev-track><div class=cfprev-bar></div></div></div></td><td style="color:#666">Mengisi pelan sesuai detik dalam satu menit.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=ring$cf_ck{ring}> <b>Cincin progres</b></label></td><td><div class=cfprev-card><div class=cfprev-ringwrap>$cf_prev_ring</div></div></td><td style="color:#666">Lengkung cincin menutup mengikuti menit.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=apt$cf_ck{apt}> <b>Lampu apartemen</b></label></td><td><div class=cfprev-card><div class=cfprev-apt>$cf_prev_apt</div></div></td><td style="color:#666">Jendela gedung berkelip seperti lampu apartemen.</td></tr>
+  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=off$cf_ck{off}> <b>Tanpa animasi</b></label></td><td><div class=cfprev-off>(ruang tengah kosong)</div></td><td style="color:#666">Paling tenang, hanya jam dan tanggal.</td></tr>
+</table>
+~;
+
   $form->header;
 
   print qq|
@@ -3179,6 +3253,11 @@ pdf--PDF|;
       </table>
     </td>
   <tr>
+    <td>
+      $cf_anim_section
+    </td>
+  </tr>
+  <tr>
     <td><hr size=3 noshade></td>
   </tr>
 </table>
@@ -3191,6 +3270,7 @@ pdf--PDF|;
   }
 
   print qq|
+$cf_prev_style
 <input type=submit class=submit name=action value="|.$locale->text('Save').qq|">|;
 
   if ($form->{menubar}) {
@@ -3244,6 +3324,7 @@ sub save_taxes {
 sub save_preferences {
 
   $form->{stylesheet} = $form->{usestylesheet};
+  $form->{cf_clock_anim} = 'wave' unless $form->{cf_clock_anim} =~ /^(wave|dots|shuttle|bar|ring|apt|off)$/;
 
   if ($form->{new_password} eq $form->{oldpassword}) {
     $form->{encrypted} = 1;

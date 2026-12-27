@@ -870,6 +870,144 @@ sub view {
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="+ Pengeluaran"></a>|;
 
+  # Jam hidup: baris memanjang penuh di atas 5 card ringkasan, gradien
+  # kuning transparan terpusat (tengah putih). Animasi tengah dipilih dari
+  # Preferences ($myconfig{cf_clock_anim}: wave|dots|shuttle|bar|ring|apt|off,
+  # default wave). Titik live berkedip pelan tanpa halo, angka detik
+  # berganti dengan tabular-nums anti-jitter.
+  my @cf_hari  = qw(Minggu Senin Selasa Rabu Kamis Jumat Sabtu);
+  my @cf_bulan = qw(Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember);
+  my @cf_now   = localtime;
+  my $cf_clock_date_init = sprintf("%s, %02d %s %04d",
+    $cf_hari[$cf_now[6]], $cf_now[3], $cf_bulan[$cf_now[4]], $cf_now[5] + 1900);
+  my $cf_clock_hh_init = sprintf("%02d", $cf_now[2]);
+  my $cf_clock_mm_init = sprintf("%02d", $cf_now[1]);
+  my $cf_clock_ss_init = sprintf("%02d", $cf_now[0]);
+  my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
+  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|off)$/;
+  my $cf_bar_init = sprintf("%.2f", $cf_now[0] * 100 / 60);
+  my $cf_ring_off_init = sprintf("%.2f", 94.25 * (1 - $cf_now[0] / 60));
+  my $cf_mid = '';
+  if ($cf_anim eq 'wave') {
+    $cf_mid = q~<svg id=cf_wave class=cf-wave viewBox="0 0 600 26" preserveAspectRatio="none"><defs><linearGradient id=cf_wgrad x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#6da37e"></stop><stop offset=1 stop-color="#1e6b3a"></stop></linearGradient></defs><path fill=none stroke="#9dbfa6" stroke-opacity=".55" stroke-width="1.8" stroke-linecap=round d="M-80 13 Q-60 19 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="-80 0" to="0 0" dur="5s" repeatCount="indefinite"></animateTransform></path><path fill=none stroke="url(#cf_wgrad)" stroke-width="2.2" stroke-linecap=round d="M-80 13 Q-60 3 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="0 0" to="-80 0" dur="3.2s" repeatCount="indefinite"></animateTransform></path></svg>~;
+  } elsif ($cf_anim eq 'dots') {
+    my $dots = '';
+    for my $i (0 .. 23) {
+      my $f = $i / 23;
+      $dots .= sprintf('<span class=cf-mdot style="background:#%02x%02x%02x; animation-delay:%.3fs"></span>',
+        int(109 + (31 - 109) * $f), int(163 + (115 - 163) * $f), int(126 + (64 - 126) * $f), $i * 0.08 - 2.4);
+    }
+    $cf_mid = '<div class=cf-mid-dots>' . $dots . '</div>';
+  } elsif ($cf_anim eq 'shuttle') {
+    $cf_mid = '<div class=cf-mid-track><div class=cf-mid-shuttle></div></div>';
+  } elsif ($cf_anim eq 'bar') {
+    $cf_mid = '<div class=cf-mid-track><div id=cf_bar class=cf-mid-fill style="width:' . $cf_bar_init . '%"></div></div>';
+  } elsif ($cf_anim eq 'apt') {
+    my $apt = '';
+    my $g = 0;
+    for my $b ([5, 3], [7, 4], [5, 3], [8, 4], [5, 3]) {
+      my ($cols, $rows) = @$b;
+      $apt .= '<div class=cf-apt-bld style="grid-template-columns:repeat(' . $cols . ',6px)">';
+      for my $w (1 .. $cols * $rows) {
+        if (($g * 37 + 11) % 5 < 2) {
+          if ($g % 4 == 0) {
+            $apt .= '<span class="cf-apt-win cf-apt-lit"></span>';
+          } else {
+            $apt .= sprintf('<span class="cf-apt-win cf-apt-lit cf-apt-tw" style="animation-duration:%.2fs; animation-delay:%.2fs"></span>', 1.8 + (($g % 5) * 0.45), -(($g * 0.37) % 3));
+          }
+        } else {
+          $apt .= '<span class=cf-apt-win></span>';
+        }
+        $g++;
+      }
+      $apt .= '</div>';
+    }
+    $cf_mid = '<div class=cf-mid-apt>' . $apt . '</div>';
+  } elsif ($cf_anim eq 'ring') {
+    $cf_mid = q~<div class=cf-mid-ring><svg class=cf-ring-svg viewBox="0 0 36 36"><circle class=cf-ring-bg cx=18 cy=18 r=15></circle><circle id=cf_ring class=cf-ring-fg cx=18 cy=18 r=15 stroke-dasharray=94.25 stroke-dashoffset=~ . $cf_ring_off_init . q~></circle></svg><span id=cf_ring_sec class=cf-ring-sec>~ . $cf_clock_ss_init . q~</span></div>~;
+  }
+  my $cf_clock = q~<style>
+@keyframes cfBlinkSoft { 0%,100% {opacity:1; transform:scale(1)} 50% {opacity:.3; transform:scale(.8)} }
+@keyframes cfDotWave { 0%,100% {opacity:.25; transform:scale(.75)} 35% {opacity:1; transform:scale(1.3)} 60% {opacity:.45; transform:scale(.9)} }
+@keyframes cfShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
+@keyframes cfAptTwinkle { 0%,100% {opacity:1} 50% {opacity:.45} }
+.cf-clock-bar {position:relative; overflow:hidden; display:flex; align-items:center; flex-wrap:wrap; background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:8px; padding:10px 14px; color:#222; box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.cf-clock-left {display:flex; align-items:center; min-width:0}
+.cf-live-dot {flex:none; width:8px; height:8px; margin-right:8px; border-radius:50%; background:#2e7d32; animation:cfBlinkSoft 1.5s ease-in-out infinite}
+.cf-clock-label {font-size:11px; font-weight:bold; letter-spacing:1.5px; text-transform:uppercase; color:#5a4a2f; white-space:nowrap}
+.cf-clock-date {margin-left:12px; font-size:12px; color:#7a6a4a; white-space:nowrap}
+.cf-clock-mid {flex:1 1 auto; min-width:48px; margin:0 22px; display:flex; align-items:center}
+.cf-wave {display:block; width:100%; height:26px}
+.cf-mid-dots {position:relative; display:flex; justify-content:space-between; align-items:center; width:100%}
+.cf-mid-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#eed27a}
+.cf-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; background:#2f7d4f; opacity:.35; animation:cfDotWave 2.4s ease-in-out infinite; animation-fill-mode:both}
+.cf-mid-track {position:relative; width:100%; height:4px; border-radius:999px; background:#eed27a; overflow:hidden}
+.cf-mid-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent,#5f8f6e 35%,#5f8f6e 65%,transparent); animation:cfShuttle 2.4s ease-in-out infinite alternate}
+.cf-mid-fill {height:100%; border-radius:999px; background:#5f8f6e}
+.cf-mid-ring {position:relative; width:36px; height:36px; margin:0 auto}
+.cf-ring-svg {display:block; width:36px; height:36px; transform:rotate(-90deg)}
+.cf-ring-bg {fill:none; stroke:#eed27a; stroke-width:3}
+.cf-ring-fg {fill:none; stroke:#2f7d4f; stroke-width:3; stroke-linecap:round}
+.cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#117a3d; font-variant-numeric:tabular-nums}
+.cf-mid-apt {display:flex; align-items:flex-end; justify-content:space-evenly; width:100%; height:34px}
+.cf-apt-bld {display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:4px}
+.cf-apt-win {width:7px; height:5px; border-radius:1px; background:#77694a}
+.cf-apt-lit {background:#ffd34d; box-shadow:0 0 5px rgba(255,200,70,.85)}
+.cf-apt-tw {animation:cfAptTwinkle 2.8s ease-in-out infinite}
+.cf-clock-time {margin-left:auto; font-size:22px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#117a3d; font-variant-numeric:tabular-nums; white-space:nowrap}
+.cf-clock-sec {font-size:14px; font-weight:600; color:#59856a}
+@media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} .cf-apt-bld:nth-child(n+3) {display:none} .cf-clock-time {font-size:19px} }
+@media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw {animation:none} }
+</style>
+<table width=100% border=0 cellpadding=0 cellspacing=0>
+  <tr><td style="padding:0 8px">
+    <div class=cf-clock-bar>
+      <div class=cf-clock-left><span class=cf-live-dot></span><span class=cf-clock-label>Waktu Saat ini</span><span class=cf-clock-date id=cf_clock_date>~ . $cf_clock_date_init . q~</span></div>
+      <div class=cf-clock-mid aria-hidden=true>~ . $cf_mid . q~</div>
+      <div class=cf-clock-time><span id=cf_clock_hh>~ . $cf_clock_hh_init . q~</span>:<span id=cf_clock_mm>~ . $cf_clock_mm_init . q~</span><span class=cf-clock-sec>:<span id=cf_clock_ss>~ . $cf_clock_ss_init . q~</span></span></div>
+    </div>
+  </td></tr>
+</table>
+<script>
+function cfSetProgress(d) {
+  var pct = (d.getSeconds() * 1000 + d.getMilliseconds()) / 60000;
+  var bar = document.getElementById('cf_bar');
+  if (bar) { bar.style.width = (pct * 100).toFixed(2) + '%'; }
+  var ring = document.getElementById('cf_ring');
+  if (ring) { ring.setAttribute('stroke-dashoffset', (94.25 * (1 - pct)).toFixed(2)); }
+}
+function cfClockUpdate() {
+  var hari = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  var bulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  var d = new Date();
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function set(id, v) { var el = document.getElementById(id); if (el) { el.textContent = v; } }
+  set('cf_clock_date', hari[d.getDay()] + ', ' + p2(d.getDate()) + ' ' + bulan[d.getMonth()] + ' ' + d.getFullYear());
+  set('cf_clock_hh', p2(d.getHours()));
+  set('cf_clock_mm', p2(d.getMinutes()));
+  set('cf_clock_ss', p2(d.getSeconds()));
+  set('cf_ring_sec', p2(d.getSeconds()));
+  cfSetProgress(d);
+}
+cfClockUpdate();
+if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  var cfWave = document.getElementById('cf_wave');
+  if (cfWave && cfWave.pauseAnimations) { cfWave.pauseAnimations(); }
+  setInterval(cfClockUpdate, 1000);
+} else if (window.requestAnimationFrame) {
+  var cfLastSS = -1;
+  (function cfLoop() {
+    var d = new Date();
+    if (d.getSeconds() !== cfLastSS) { cfLastSS = d.getSeconds(); cfClockUpdate(); }
+    else { cfSetProgress(d); }
+    window.requestAnimationFrame(cfLoop);
+  })();
+} else {
+  setInterval(cfClockUpdate, 250);
+}
+</script>
+~;
+
   $form->{title} = 'CashFlow';
   $form->header;
   print qq|
@@ -888,6 +1026,8 @@ sub view {
   <tr><th align=left>Proyeksi BHP/USO+PPN</th><th align=right>Accrual</th><th align=right>Cash</th></tr>
   <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_acc).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
 </table>
+
+$cf_clock
 
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>

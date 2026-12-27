@@ -915,7 +915,7 @@ sub view {
 .cf-clock-bar {position:relative; overflow:hidden; display:flex; align-items:center; flex-wrap:wrap; background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:8px; padding:6px 12px; color:#222}
 .cf-clock-left {display:flex; align-items:center; min-width:0}
 .cf-live-dot {flex:none; width:8px; height:8px; margin-right:8px; border-radius:50%; background:#ff9f2e; animation:cfBlinkSoft 1.5s ease-in-out infinite}
-.cf-clock-label {font-size:11px; font-weight:bold; letter-spacing:1.5px; text-transform:uppercase; color:#5a4a2f; white-space:nowrap}
+.cf-clock-label {font-size:9px; font-weight:bold; letter-spacing:1.5px; text-transform:uppercase; color:#5a4a2f; white-space:nowrap}
 .cf-clock-date {margin-left:12px; font-size:12px; color:#7a6a4a; white-space:nowrap}
 .cf-clock-mid {flex:1 1 auto; min-width:48px; margin:0 22px; display:flex; align-items:center}
 .cf-wave {display:block; width:100%; height:22px}

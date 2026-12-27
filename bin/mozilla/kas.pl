@@ -889,13 +889,13 @@ sub view {
   my $cf_ring_off_init = sprintf("%.2f", 94.25 * (1 - $cf_now[0] / 60));
   my $cf_mid = '';
   if ($cf_anim eq 'wave') {
-    $cf_mid = q~<svg id=cf_wave class=cf-wave viewBox="0 0 600 26" preserveAspectRatio="none"><defs><linearGradient id=cf_wgrad x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#6da37e"></stop><stop offset=1 stop-color="#1e6b3a"></stop></linearGradient></defs><path fill=none stroke="#9dbfa6" stroke-opacity=".55" stroke-width="1.8" stroke-linecap=round d="M-80 13 Q-60 19 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="-80 0" to="0 0" dur="5s" repeatCount="indefinite"></animateTransform></path><path fill=none stroke="url(#cf_wgrad)" stroke-width="2.2" stroke-linecap=round d="M-80 13 Q-60 3 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="0 0" to="-80 0" dur="3.2s" repeatCount="indefinite"></animateTransform></path></svg>~;
+    $cf_mid = q~<svg id=cf_wave class=cf-wave viewBox="0 0 600 26" preserveAspectRatio="none"><defs><linearGradient id=cf_wgrad x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#ffc078"></stop><stop offset=1 stop-color="#ff8f1f"></stop></linearGradient></defs><path fill=none stroke="#ffcc80" stroke-opacity=".55" stroke-width="1.8" stroke-linecap=round d="M-80 13 Q-60 19 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="-80 0" to="0 0" dur="5s" repeatCount="indefinite"></animateTransform></path><path fill=none stroke="url(#cf_wgrad)" stroke-width="2.2" stroke-linecap=round d="M-80 13 Q-60 3 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="0 0" to="-80 0" dur="3.2s" repeatCount="indefinite"></animateTransform></path></svg>~;
   } elsif ($cf_anim eq 'dots') {
     my $dots = '';
     for my $i (0 .. 23) {
       my $f = $i / 23;
       $dots .= sprintf('<span class=cf-mdot style="background:#%02x%02x%02x; animation-delay:%.3fs"></span>',
-        int(109 + (31 - 109) * $f), int(163 + (115 - 163) * $f), int(126 + (64 - 126) * $f), $i * 0.08 - 2.4);
+        255, int(204 + (143 - 204) * $f), int(128 + (31 - 128) * $f), $i * 0.08 - 2.4);
     }
     $cf_mid = '<div class=cf-mid-dots>' . $dots . '</div>';
   } elsif ($cf_anim eq 'shuttle') {
@@ -903,26 +903,7 @@ sub view {
   } elsif ($cf_anim eq 'bar') {
     $cf_mid = '<div class=cf-mid-track><div id=cf_bar class=cf-mid-fill style="width:' . $cf_bar_init . '%"></div></div>';
   } elsif ($cf_anim eq 'apt') {
-    my $apt = '';
-    my $g = 0;
-    for my $b ([2, 6], [3, 5], [2, 5], [3, 6], [2, 6], [3, 5]) {
-      my ($cols, $rows) = @$b;
-      $apt .= '<div class=cf-apt-bld style="grid-template-columns:repeat(' . $cols . ',6px)">';
-      for my $w (1 .. $cols * $rows) {
-        if (($g * 37 + 11) % 5 < 2) {
-          if ($g % 4 == 0) {
-            $apt .= '<span class="cf-apt-win cf-apt-lit"></span>';
-          } else {
-            $apt .= sprintf('<span class="cf-apt-win cf-apt-lit cf-apt-tw" style="animation-duration:%.2fs; animation-delay:%.2fs"></span>', 1.8 + (($g % 5) * 0.45), -(($g * 0.37) % 3));
-          }
-        } else {
-          $apt .= '<span class=cf-apt-win></span>';
-        }
-        $g++;
-      }
-      $apt .= '</div>';
-    }
-    $cf_mid = '<div class=cf-mid-apt>' . $apt . '</div>';
+    $cf_mid = q~<svg class=cf-apt-nsvg viewBox="0 0 600 40" preserveAspectRatio="xMidYMax meet"><rect class=cf-apt-sil x=0 y=39 width=600 height=1 opacity=.6></rect><path class=cf-apt-wire d="M19 11 Q118 24 216 9"></path><path class=cf-apt-wire d="M19 17 Q118 29 216 16"></path><path class=cf-apt-wire d="M217 9 Q300 21 392 10"></path><path class=cf-apt-wire d="M217 15 Q300 26 392 17"></path><rect class=cf-apt-sil x=17.5 y=7 width=3 height=33></rect><rect class=cf-apt-sil x=6 y=10 width=26 height=2.5></rect><rect class=cf-apt-sil x=10 y=16 width=18 height=2></rect><rect class=cf-apt-sil x=38 y=25 width=36 height=15></rect><polygon class=cf-apt-sil points="34,25 56,15 78,25"></polygon><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.6s;animation-delay:-.7s" x=43 y=29 width=5 height=4></rect><rect class=cf-apt-win x=55 y=29 width=5 height=4></rect><rect class=cf-apt-lit x=62 y=34 width=4 height=4></rect><rect class=cf-apt-sil x=88 y=27 width=3 height=13></rect><circle class=cf-apt-sil cx=89 cy=20 r=8></circle><circle class=cf-apt-sil cx=81 cy=24 r=6></circle><circle class=cf-apt-sil cx=97 cy=24 r=6></circle><rect class=cf-apt-sil x=112 y=9 width=46 height=31></rect><rect class=cf-apt-sil x=128 y=5 width=12 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.4s;animation-delay:-.3s" x=117 y=13 width=6 height=4></rect><rect class=cf-apt-win x=127 y=13 width=6 height=4></rect><rect class=cf-apt-lit x=137 y=13 width=6 height=4></rect><rect class=cf-apt-win x=147 y=13 width=6 height=4></rect><rect class=cf-apt-win x=117 y=20 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3.1s;animation-delay:-1.4s" x=127 y=20 width=6 height=4></rect><rect class=cf-apt-win x=137 y=20 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.2s;animation-delay:-2s" x=147 y=20 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3.4s;animation-delay:-.9s" x=117 y=27 width=6 height=4></rect><rect class=cf-apt-win x=127 y=27 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.7s;animation-delay:-2.3s" x=137 y=27 width=6 height=4></rect><rect class=cf-apt-win x=147 y=27 width=6 height=4></rect><rect class=cf-apt-win x=117 y=34 width=6 height=4></rect><rect class=cf-apt-lit x=127 y=34 width=6 height=4></rect><rect class=cf-apt-win x=137 y=34 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.9s;animation-delay:-1.7s" x=147 y=34 width=6 height=4></rect><rect class=cf-apt-sil x=168 y=17 width=32 height=23></rect><rect class=cf-apt-sil x=176 y=13 width=14 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.5s;animation-delay:-1s" x=173 y=21 width=6 height=4></rect><rect class=cf-apt-win x=182 y=21 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3.2s;animation-delay:-2.1s" x=191 y=21 width=6 height=4></rect><rect class=cf-apt-win x=173 y=28 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.3s;animation-delay:-.6s" x=182 y=28 width=6 height=4></rect><rect class=cf-apt-win x=191 y=28 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3s;animation-delay:-1.8s" x=173 y=34 width=6 height=4></rect><rect class=cf-apt-lit x=182 y=34 width=6 height=4></rect><rect class=cf-apt-win x=191 y=34 width=6 height=4></rect><rect class=cf-apt-sil x=214 y=5 width=3 height=35></rect><rect class=cf-apt-sil x=203 y=8 width=26 height=2.5></rect><rect class=cf-apt-sil x=207 y=14 width=18 height=2></rect><circle class=cf-apt-sil cx=249 cy=25 r=3></circle><rect class=cf-apt-sil x=247 y=28 width=4 height=7></rect><path fill=none stroke="#1d1a13" stroke-width=2 stroke-linecap=round d="M248 35 L245 40 M249 35 L252 40 M249 30 L253 34"></path><rect class=cf-apt-sil x=278 y=23 width=42 height=17></rect><polygon class=cf-apt-sil points="274,23 299,13 324,23"></polygon><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.8s;animation-delay:-1.2s" x=285 y=27 width=5 height=4></rect><rect class=cf-apt-win x=297 y=27 width=5 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.4s;animation-delay:-2s" x=309 y=27 width=5 height=4></rect><rect class=cf-apt-win x=291 y=34 width=4 height=4></rect><rect class=cf-apt-lit x=303 y=34 width=4 height=4></rect><path class=cf-apt-sil d="M338 39 L338 32 Q338 28 344 28 L352 28 L360 20 L376 20 L384 28 L392 29 Q398 30 398 34 L398 39 Z"></path><rect fill="#fff3c4" x=362 y=23 width=7 height=4 rx=1></rect><rect fill="#fff3c4" x=371 y=23 width=7 height=4 rx=1></rect><circle class=cf-apt-sil cx=352 cy=35.5 r=4.5></circle><circle class=cf-apt-sil cx=384 cy=35.5 r=4.5></circle><circle fill="#fff3c4" cx=352 cy=35.5 r=1.6></circle><circle fill="#fff3c4" cx=384 cy=35.5 r=1.6></circle><rect class=cf-apt-sil x=418 y=7 width=50 height=33></rect><rect class=cf-apt-sil x=436 y=3 width=12 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.6s;animation-delay:-1.3s" x=424 y=11 width=6 height=4></rect><rect class=cf-apt-win x=435 y=11 width=6 height=4></rect><rect class=cf-apt-lit x=446 y=11 width=6 height=4></rect><rect class=cf-apt-win x=457 y=11 width=6 height=4></rect><rect class=cf-apt-win x=424 y=18 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3.3s;animation-delay:-2.2s" x=435 y=18 width=6 height=4></rect><rect class=cf-apt-win x=446 y=18 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.4s;animation-delay:-.8s" x=457 y=18 width=6 height=4></rect><rect class=cf-apt-lit x=424 y=25 width=6 height=4></rect><rect class=cf-apt-win x=435 y=25 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.8s;animation-delay:-1.6s" x=446 y=25 width=6 height=4></rect><rect class=cf-apt-win x=457 y=25 width=6 height=4></rect><rect class=cf-apt-win x=424 y=32 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3s;animation-delay:-2.6s" x=435 y=32 width=6 height=4></rect><rect class=cf-apt-win x=446 y=32 width=6 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.5s;animation-delay:-1.1s" x=457 y=32 width=6 height=4></rect><circle class=cf-apt-sil cx=495 cy=36 r=4></circle><circle class=cf-apt-sil cx=516 cy=36 r=4></circle><circle fill="#fff3c4" cx=495 cy=36 r=1.3></circle><circle fill="#fff3c4" cx=516 cy=36 r=1.3></circle><path fill=none stroke="#1d1a13" stroke-width=2 stroke-linecap=round stroke-linejoin=round d="M495 36 L502 28 L510 28 L516 36 M502 28 L499 36 M511 28 L513 22 L517 22"></path><circle class=cf-apt-sil cx=503 cy=16 r=3></circle><path fill=none stroke="#1d1a13" stroke-width=3 stroke-linecap=round d="M503 19 L500 27"></path><path fill=none stroke="#1d1a13" stroke-width=2 stroke-linecap=round d="M502 21 L509 25 M500 27 L507 30"></path><circle class=cf-apt-sil cx=530 cy=27 r=2.6></circle><rect class=cf-apt-sil x=528.5 y=30 width=3 height=6></rect><path fill=none stroke="#1d1a13" stroke-width=1.8 stroke-linecap=round d="M530 36 L528 40 M530 36 L532 40"></path><rect class=cf-apt-sil x=548 y=28 width=3 height=12></rect><circle class=cf-apt-sil cx=549 cy=21 r=8></circle><circle class=cf-apt-sil cx=541 cy=25 r=6></circle><circle class=cf-apt-sil cx=557 cy=25 r=6></circle><rect class=cf-apt-sil x=575 y=20 width=21 height=20></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:2.7s;animation-delay:-1.5s" x=580 y=24 width=5 height=4></rect><rect class=cf-apt-win x=588 y=24 width=5 height=4></rect><rect class=cf-apt-win x=580 y=31 width=5 height=4></rect><rect class="cf-apt-lit cf-apt-tw" style="animation-duration:3.1s;animation-delay:-.5s" x=588 y=31 width=5 height=4></rect></svg>~;
   } elsif ($cf_anim eq 'ring') {
     $cf_mid = q~<div class=cf-mid-ring><svg class=cf-ring-svg viewBox="0 0 36 36"><circle class=cf-ring-bg cx=18 cy=18 r=15></circle><circle id=cf_ring class=cf-ring-fg cx=18 cy=18 r=15 stroke-dasharray=94.25 stroke-dashoffset=~ . $cf_ring_off_init . q~></circle></svg><span id=cf_ring_sec class=cf-ring-sec>~ . $cf_clock_ss_init . q~</span></div>~;
   }
@@ -939,26 +920,26 @@ sub view {
 .cf-clock-mid {flex:1 1 auto; min-width:48px; margin:0 22px; display:flex; align-items:center}
 .cf-wave {display:block; width:100%; height:26px}
 .cf-mid-dots {position:relative; display:flex; justify-content:space-between; align-items:center; width:100%}
-.cf-mid-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#eed27a}
-.cf-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; background:#2f7d4f; opacity:.35; animation:cfDotWave 2.4s ease-in-out infinite; animation-fill-mode:both}
+.cf-mid-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#ffcc80}
+.cf-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; background:#ffa63d; opacity:.35; animation:cfDotWave 2.4s ease-in-out infinite; animation-fill-mode:both}
 .cf-mid-track {position:relative; width:100%; height:4px; border-radius:999px; background:rgba(255,204,128,.38); overflow:hidden}
 .cf-mid-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent 0%,#ffcc80 15%,#ffcc80 85%,transparent 100%); animation:cfShuttle 2.4s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(255,170,60,.8))}
-.cf-mid-fill {height:100%; border-radius:999px; background:#5f8f6e}
+.cf-mid-fill {height:100%; border-radius:999px; background:#ff9f2e}
 .cf-mid-ring {position:relative; width:36px; height:36px; margin:0 auto}
 .cf-ring-svg {display:block; width:36px; height:36px; transform:rotate(-90deg)}
 .cf-ring-bg {fill:none; stroke:#eed27a; stroke-width:3}
-.cf-ring-fg {fill:none; stroke:#2f7d4f; stroke-width:3; stroke-linecap:round}
-.cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#117a3d; font-variant-numeric:tabular-nums}
-.cf-mid-apt {position:relative; display:flex; align-items:flex-end; justify-content:space-evenly; width:100%; height:34px}
-.cf-mid-apt:after {content:""; position:absolute; left:0; right:0; bottom:0; height:2px; border-radius:999px; background:#4b4433; opacity:.45}
-.cf-apt-bld {position:relative; z-index:1; display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:3px}
-.cf-apt-bld:nth-child(2):before, .cf-apt-bld:nth-child(5):before {content:""; position:absolute; top:-3px; left:50%; margin-left:-3px; width:6px; height:3px; border-radius:1px 1px 0 0; background:#4b4433}
-.cf-apt-win {width:5px; height:3px; border-radius:1px; background:#77694a}
-.cf-apt-lit {background:#ffd34d; box-shadow:0 0 5px rgba(255,200,70,.85)}
+.cf-ring-fg {fill:none; stroke:#ff9f2e; stroke-width:3; stroke-linecap:round}
+.cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#e07f1f; font-variant-numeric:tabular-nums}
+.cf-mid-apt {display:block; width:100%; height:38px}
+.cf-apt-nsvg {display:block; width:100%; height:38px}
+.cf-apt-sil {fill:#1d1a13}
+.cf-apt-wire {fill:none; stroke:#1d1a13; stroke-width:1.2; opacity:.75}
+.cf-apt-win {fill:#6e5f3d}
+.cf-apt-lit {fill:#ffd34d; filter:drop-shadow(0 0 3px rgba(255,200,70,.85))}
 .cf-apt-tw {animation:cfAptTwinkle 2.8s ease-in-out infinite}
 .cf-clock-time {margin-left:auto; font-size:22px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#117a3d; font-variant-numeric:tabular-nums; white-space:nowrap}
 .cf-clock-sec {font-size:14px; font-weight:600; color:#59856a}
-@media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} .cf-apt-bld:nth-child(n+3) {display:none} .cf-clock-time {font-size:19px} }
+@media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} .cf-clock-time {font-size:19px} }
 @media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw {animation:none} }
 </style>
 <table width=100% border=0 cellpadding=0 cellspacing=0>

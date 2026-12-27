@@ -2365,6 +2365,398 @@ sub hari_libur_save {
 }
 
 
+# Kalender absensi: kalender satu bulan / satu tahun dari data hari
+# libur (HR->holidays). Minggu libur, hari libur nasional dan hari ini
+# ditandai pada grid. Cetakan PDF memakai pola jadwal_piket_print
+# (template kalender.tex).
+sub kalender_month_name {
+  my ($m) = @_;
+
+  my @names = ('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+               'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember');
+
+  return ($m >= 1 && $m <= 12) ? $names[$m - 1] : '';
+}
+
+
+sub kalender_days_in_month {
+  my ($y, $m) = @_;
+
+  my @dim = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
+  return $dim[$m - 1] unless $m == 2;
+
+  my $leap = ($y % 400 == 0) || ($y % 4 == 0 && $y % 100 != 0);
+
+  return $leap ? 29 : 28;
+}
+
+
+sub kalender_params {
+  my $todaynum = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
+  my ($cy, $cm) = ($todaynum =~ /^(\d{4})(\d{2})\d{2}$/) ? ($1 + 0, $2 + 0) : (0, 0);
+
+  $form->{kalender_year} = $cy unless ($form->{kalender_year} || '') =~ /^\d{4}$/;
+  $form->{kalender_year} = $cy if $form->{kalender_year} < 2000 || $form->{kalender_year} > 2100;
+
+  $form->{kalender_month} = $cm unless ($form->{kalender_month} || '') =~ /^\d{1,2}$/;
+  $form->{kalender_month} += 0;
+  $form->{kalender_month} = $cm if $form->{kalender_month} < 1 || $form->{kalender_month} > 12;
+
+  $form->{kalender_mode} = 'tahun' if ($form->{kalender_mode} || '') eq 'tahun';
+  $form->{kalender_mode} = 'bulan' if ($form->{kalender_mode} || '') ne 'tahun';
+
+  return ($form->{kalender_year} + 0, $form->{kalender_month}, $form->{kalender_mode});
+}
+
+
+sub kalender_months {
+  my ($year, $month, $mode) = @_;
+
+  return map { [$year, $_] } (1 .. 12) if $mode eq 'tahun';
+
+  return ([$year, $month]);
+}
+
+
+sub kalender_holiday_hash {
+  my %hol;
+  for my $ref (@{ $form->{all_holiday} || [] }) {
+    $hol{$ref->{holidaydate}} = $ref->{description};
+  }
+
+  return \%hol;
+}
+
+
+sub kalender_todaynum {
+  return $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
+}
+
+
+sub kalender_html_month {
+  my ($y, $m, $holref, $todaynum) = @_;
+
+  my $title = &kalender_month_name($m)." $y";
+  my $html = qq|<p><b>$title</b></p>\n<table width=100% cellspacing=0 cellpadding=4 style="border-collapse:collapse">\n<tr class=listheading>|;
+  for my $dn (qw(Senin Selasa Rabu Kamis Jumat Sabtu Minggu)) {
+    my $style = ($dn eq 'Minggu') ? ' style="color:red"' : '';
+    $html .= qq|<th$style>$dn</th>|;
+  }
+  $html .= qq|</tr>\n|;
+
+  my $first = (&att_wday(sprintf("%04d%02d01", $y, $m)) + 6) % 7;
+  my $dim = &kalender_days_in_month($y, $m);
+  my $cells = 0;
+  $html .= "<tr>\n";
+  # Sel sebelum tanggal 1: tanggal bulan sebelumnya, miring abu-abu.
+  my $pdim = &kalender_days_in_month(($m == 1) ? $y - 1 : $y, ($m == 1) ? 12 : $m - 1);
+  for my $d (($pdim - $first + 1) .. $pdim) {
+    $html .= qq|<td style="border:1px solid #999;vertical-align:top;height:48px;color:#999;font-style:italic">$d</td>|;
+    $cells++;
+  }
+  for my $d (1 .. $dim) {
+    my $num = sprintf("%04d%02d%02d", $y, $m, $d);
+    my $wd = &att_wday($num);
+    my $ishol = exists $holref->{$num};
+    my $istoday = ($num eq $todaynum);
+    my $bg = '';
+    $bg = '#fdeaea' if $wd == 0 || $ishol;
+    $bg = '#fff3b0' if $istoday;
+    my $bgstyle = $bg ? "background:$bg;" : '';
+    my $numstyle = ($wd == 0 || $ishol) ? ' style="color:red"' : '';
+    $html .= qq|<td style="border:1px solid #999;vertical-align:top;height:48px;$bgstyle"><b$numstyle>$d</b>|;
+    $html .= "</td>\n";
+    $cells++;
+    if ($cells % 7 == 0 && $d < $dim) {
+      $html .= "</tr>\n<tr>\n";
+    }
+  }
+  if ($cells % 7) {
+    # Sel sesudah tanggal terakhir: tanggal bulan berikutnya, miring abu-abu.
+    for my $d (1 .. (7 - ($cells % 7))) {
+      $html .= qq|<td style="border:1px solid #999;vertical-align:top;height:48px;color:#999;font-style:italic">$d</td>|;
+    }
+  }
+  $html .= "</tr>\n</table>\n";
+
+  return $html;
+}
+
+
+sub kalender_holidays_in {
+  my ($from, $to) = @_;
+  my @list;
+  for my $ref (sort { $a->{holidaydate} cmp $b->{holidaydate} } @{ $form->{all_holiday} || [] }) {
+    push @list, $ref if $ref->{holidaydate} ge $from && $ref->{holidaydate} le $to;
+  }
+
+  return \@list;
+}
+
+
+# Keterangan hari libur per baris di bawah kalender bulan ini, seperti
+# kalender klasik. Mode tahunan: bulan tanpa libur tidak ditampilkan.
+sub kalender_holiday_lines {
+  my ($y, $m, $mode) = @_;
+
+  my $list = &kalender_holidays_in(sprintf("%04d%02d01", $y, $m),
+                                    sprintf("%04d%02d%02d", $y, $m, &kalender_days_in_month($y, $m)));
+  return "" if $mode eq 'tahun' && !@$list;
+
+  my $title = $locale->text('Hari Libur')." ".&kalender_month_name($m)." $y";
+  my $html = qq|<p><b>$title</b></p>\n|;
+  if (!@$list) {
+    return $html.qq|<p>|.$locale->text('Tidak ada hari libur nasional pada bulan ini.').qq|</p>\n|;
+  }
+
+  $html .= "<table>\n";
+  for my $ref (@$list) {
+    my $d = ($ref->{holidaydate} || '') =~ /^\d{8}$/ ? substr($ref->{holidaydate}, 6, 2) + 0 : '';
+    my $when = "$d ".&kalender_month_name($m);
+    $html .= qq|<tr><td nowrap valign=top>$when</td><td>:&nbsp;|.$form->quote($ref->{description}).qq|</td></tr>\n|;
+  }
+  $html .= "</table>\n";
+
+  return $html;
+}
+
+
+sub kalender {
+  my ($year, $month, $mode) = &kalender_params;
+
+  if ($form->{kalender_print}) {
+    &kalender_print;
+    return;
+  }
+
+  $form->{title} = $locale->text('Kalender');
+  $form->{db} = 'absensi';
+
+  HR->holidays(\%myconfig, \%$form);
+  my $holref = &kalender_holiday_hash;
+  my $todaynum = &kalender_todaynum;
+
+  my $month_options = "";
+  for my $m (1 .. 12) {
+    my $sel = ($m == $month) ? " selected" : "";
+    $month_options .= qq|<option value=$m$sel>| . &kalender_month_name($m) . qq|</option>\n|;
+  }
+  my $mode_bulan_sel = ($mode eq 'bulan') ? " selected" : "";
+  my $mode_tahun_sel = ($mode eq 'tahun') ? " selected" : "";
+
+  $form->helpref("kalender", $myconfig{countrycode});
+  $form->header;
+
+  print qq|
+<body>
+
+<form method=post name=main action=$form->{script} autocomplete="off">
+|;
+
+  $form->hide_form(qw(db path login));
+
+  $message_row = "";
+  if ($form->{message}) {
+    $message_row = qq|  <tr><td><b>$form->{message}</b></td></tr>\n|;
+  }
+
+  print qq|
+<table width=100%>
+  <tr>
+    <th class=listtop>$form->{helpref}$form->{title}</a></th>
+  </tr>
+  <tr height=5></tr>
+  $message_row
+  <tr>
+    <td>
+      <table>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Mode').qq|</th>
+          <td><select name=kalender_mode><option value=bulan$mode_bulan_sel>|.$locale->text('Satu Bulan').qq|</option><option value=tahun$mode_tahun_sel>|.$locale->text('Satu Tahun (12 Bulan)').qq|</option></select></td>
+        </tr>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Bulan').qq|</th>
+          <td><select name=kalender_month>$month_options</select></td>
+        </tr>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Tahun').qq|</th>
+          <td><input name=kalender_year size=4 value="|.$form->quote($form->{kalender_year}).qq|"></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td><hr size=3 noshade></td>
+  </tr>
+</table>
+
+<input type=hidden name=action value="kalender">
+<input class=submit type=submit value="|.$locale->text('Tampilkan').qq|">
+<input class=submit type=submit name=kalender_print value="|.$locale->text('Cetak PDF').qq|">
+<br><br>
+|;
+
+  print qq|<div><span style="color:red">■</span> |.$locale->text('Minggu dan hari libur nasional').qq| &nbsp; <span style="background:#fff3b0">■</span> |.$locale->text('Hari ini').qq| &nbsp; <span style="color:#999;font-style:italic">■</span> |.$locale->text('Tanggal bulan sebelum/sesudahnya').qq|</div><br>\n|;
+
+  for my $ym (&kalender_months($year, $month, $mode)) {
+    print &kalender_html_month($ym->[0], $ym->[1], $holref, $todaynum);
+    print &kalender_holiday_lines($ym->[0], $ym->[1], $mode);
+    print "<br>\n";
+  }
+
+  if ($form->{menubar}) {
+    require "$form->{path}/menu.pl";
+    &menubar;
+  }
+
+  print qq|
+</form>
+
+</body>
+</html>
+|;
+
+}
+
+
+sub kalender_tex_month {
+  my ($y, $m, $holref, $todaynum, $mode) = @_;
+
+  my $title = &kalender_month_name($m)." $y";
+  my $tex = "\\begin{center}{\\large\\bfseries $title}\\end{center}\n\\vspace{2mm}\n";
+  $tex .= "\\begin{tabular}{|" . ("p{\\dimexpr(\\textwidth-14\\tabcolsep-8\\arrayrulewidth)/7\\relax}|" x 7) . "}\n\\hline\n";
+  $tex .= "\\rowcolor{gray!15} \\textbf{Senin} & \\textbf{Selasa} & \\textbf{Rabu} & \\textbf{Kamis} & \\textbf{Jumat} & \\textbf{Sabtu} & {\\color{red}\\textbf{Minggu}} \\\\\n\\hline\n";
+
+  my $first = (&att_wday(sprintf("%04d%02d01", $y, $m)) + 6) % 7;
+  my $dim = &kalender_days_in_month($y, $m);
+  my @cells;
+  # Sel sebelum tanggal 1: tanggal bulan sebelumnya, miring abu-abu.
+  my $pdim = &kalender_days_in_month(($m == 1) ? $y - 1 : $y, ($m == 1) ? 12 : $m - 1);
+  for my $d (($pdim - $first + 1) .. $pdim) {
+    push @cells, "{\\color{gray}\\itshape $d}";
+  }
+  for my $d (1 .. $dim) {
+    my $num = sprintf("%04d%02d%02d", $y, $m, $d);
+    my $wd = &att_wday($num);
+    my $ishol = exists $holref->{$num};
+    my $istoday = ($num eq $todaynum);
+    my $cell = "";
+    $cell .= "\\cellcolor{yellow!30}" if $istoday;
+    $cell .= "\\cellcolor{red!10}" if $ishol && !$istoday;
+    $cell .= ($wd == 0 || $ishol) ? "{\\color{red}$d}" : $d;
+    push @cells, $cell;
+  }
+  # Sel sesudah tanggal terakhir: tanggal bulan berikutnya, miring abu-abu.
+  my $nd = 1;
+  while (@cells % 7) {
+    push @cells, "{\\color{gray}\\itshape $nd}";
+    $nd++;
+  }
+
+  while (@cells) {
+    my @week = splice(@cells, 0, 7);
+    $tex .= join(" & ", @week) . " \\\\\n\\hline\n";
+  }
+  $tex .= "\\end{tabular}\n\\par\n";
+
+  # Keterangan hari libur per baris di bawah kalender, seperti kalender
+  # klasik. Mode tahunan: bulan tanpa libur tidak ditampilkan.
+  my $list = &kalender_holidays_in(sprintf("%04d%02d01", $y, $m),
+                                    sprintf("%04d%02d%02d", $y, $m, &kalender_days_in_month($y, $m)));
+  if (@$list || ($mode || '') ne 'tahun') {
+    $tex .= "\\vspace{2mm}\n";
+    $tex .= "{\\small\\bfseries Hari Libur $title}\\\\[1mm]\n";
+    if (!@$list) {
+      $tex .= "{\\small Tidak ada hari libur nasional pada bulan ini.}\n";
+    } else {
+      for my $ref (@$list) {
+        my $d = ($ref->{holidaydate} || '') =~ /^\d{8}$/ ? substr($ref->{holidaydate}, 6, 2) + 0 : '';
+        $tex .= "{\\small $d ".&kalender_month_name($m)." : ".&piket_tex($ref->{description})."}\\\\\n";
+      }
+    }
+  }
+
+  return $tex;
+}
+
+
+# Kop surat untuk cetakan, diulang pada setiap halaman bulan (mode
+# tahunan 12 halaman). company/address/tel sudah di-escape piket_tex
+# dan logopath sudah disiapkan oleh kalender_print sebelum sub ini.
+sub kalender_tex_kop {
+
+  my $company = $form->{company} || '';
+  my $address = ($form->{address} || '') ? "\\\\$form->{address}" : "";
+  my $logo = ($form->{logopath} || '') ? "\\includegraphics[scale=0.3]{$form->{logopath}}" : "";
+  my $tel = ($form->{tel} || '') ? "Tel: & $form->{tel} \\\\" : "";
+
+  my $tex = "\\parbox{\\textwidth}{%\n";
+  $tex .= "  \\parbox[b]{.42\\textwidth}{$company$address}\n";
+  $tex .= "  \\parbox[b]{.2\\textwidth}{$logo}\\hfill\n";
+  $tex .= q|  \begin{tabular}[b]{rl@{}}| . $tel . q|\end{tabular}| . "\n";
+  $tex .= "}\n\n";
+  $tex .= "\\vspace{1mm}\n\\noindent\\rule{\\textwidth}{0.5pt}\n\n";
+  $tex .= "\\begin{center}\n{\\large\\bfseries KALENDER}\\\\[1mm]\n{\\small $form->{period}}\n\\end{center}\n\n";
+  $tex .= "\\vspace{3mm}\n";
+
+  return $tex;
+}
+
+
+sub kalender_print {
+
+  my ($year, $month, $mode) = &kalender_params;
+
+  HR->holidays(\%myconfig, \%$form);
+  my $holref = &kalender_holiday_hash;
+  my $todaynum = &kalender_todaynum;
+
+  $form->{period} = ($mode eq 'tahun')
+    ? "Tahun $year"
+    : &kalender_month_name($month)." $year";
+
+  # kop untuk cetakan (pola sama seperti rekap_absensi_print); diisi
+  # sebelum tabel dibangun karena kop diulang pada setiap halaman bulan.
+  my $dbh = $form->dbconnect(\%myconfig);
+  my %defaults = $form->get_defaults($dbh, \@{['company', 'address', 'tel']});
+  $dbh->disconnect;
+  for (keys %defaults) { $form->{$_} = $defaults{$_} }
+  for (qw(company address tel)) { $form->{$_} = &piket_tex($form->{$_}) }
+
+  # Logo untuk PDF (LaTeX berjalan di folder users/, pakai path absolut).
+  require Cwd;
+  my $logo = "";
+  for my $ext ($dvipdf ? qw(eps png) : qw(png eps)) {
+    my $f = "templates/$myconfig{templates}/logo.$ext";
+    if (-f $f) { $logo = Cwd::getcwd()."/$f"; last }
+  }
+  $form->{logopath} = $logo;
+
+  my @months = &kalender_months($year, $month, $mode);
+  my $tex = "";
+  for my $i (0 .. $#months) {
+    $tex .= "\\newpage\n" if $i > 0;
+    $tex .= &kalender_tex_kop;
+    $tex .= &kalender_tex_month($months[$i][0], $months[$i][1], $holref, $todaynum, $mode);
+    $tex .= "\\vspace{3mm}\n";
+  }
+  $form->{kalender_table} = $tex;
+
+  my @now = localtime;
+  $form->{printlabel} = "Dicetak";
+  $form->{dateprinted} = $form->current_date(\%myconfig)." ".sprintf("%02d:%02d", $now[2], $now[1]);
+
+  $form->{templates} = "$templates/$myconfig{templates}";
+  $form->{IN} = "kalender.tex";
+  $form->{format} = "pdf";
+  $form->{media} = "screen";
+  $form->{title} = $locale->text('Kalender');
+
+  $form->parse_template(\%myconfig, $userspath, $dvipdf, $xelatex);
+
+}
+
+
 sub delete_rekap {
 
   # Konfirmasi dulu, sama seperti hapus transaksi payslip

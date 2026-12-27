@@ -1,0 +1,25 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=18mm, bottom=15mm, left=15mm, right=15mm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\pagestyle{empty}
+\setlength{\tabcolsep}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{document}
+
+% Gaya sama dengan cetakan PDF bawaan SQL-Ledger.
+% Kop surat + judul dibangun per bulan oleh kalender_tex_kop di hr.pl
+% agar terulang pada setiap halaman mode tahunan; template ini hanya
+% menjadi pembungkus dokumen + footer.
+\fontfamily{cmss}\fontsize{10pt}{12pt}\selectfont
+
+<%kalender_table%>
+
+\vspace{5mm}
+\noindent\rule{\textwidth}{0.5pt}
+\begin{center}
+{\small <%printlabel%>: <%dateprinted%>}
+\end{center}
+
+\end{document}

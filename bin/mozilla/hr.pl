@@ -1289,6 +1289,30 @@ sub attendance_period {
 }
 
 
+# Batas akhir periode default (To) di Rekap Absensi: bila tanggal 25
+# tepat hari Minggu atau hari libur, To mundur 1 hari ke tanggal 24.
+# $pto dan holidaydate dari HR->holidays sama-sama format YYYYMMDD.
+# Tanggal selain 25 (mis. sudah 24 dari attendance_period) tidak diubah.
+sub attendance_period_to_adjust {
+  my ($pto, $all_holiday) = @_;
+
+  return $pto unless substr($pto, 6, 2) eq '25';
+
+  my ($ty, $tm, $td) = (substr($pto, 0, 4) + 0, substr($pto, 4, 2) + 0, substr($pto, 6, 2) + 0);
+
+  # 25 jatuh hari Minggu? (0 = Minggu, rumus Zeller seperti di atas)
+  my @t = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4);
+  my $zy = $tm < 3 ? $ty - 1 : $ty;
+  my $is_sunday = ((($zy + int($zy / 4) - int($zy / 100) + int($zy / 400) + $t[$tm - 1] + $td) % 7) == 0);
+
+  my $is_holiday = grep { ($_->{holidaydate} || '') eq $pto } @{ $all_holiday || [] };
+
+  return sprintf("%04d%02d24", $ty, $tm) if $is_sunday || $is_holiday;
+
+  $pto;
+}
+
+
 # JS tabel absensi: centang semua per kolom dan aturan antar checkbox
 # (Hadir/Lembur boleh bersamaan; Piket bukan Hadir; Absen meniadakan semua;
 # Lainnya flag tersendiri, tidak mengubah checkbox lain).
@@ -3025,9 +3049,14 @@ sub rekap_absensi {
   HR->attendance_report(\%myconfig, \%$form);
 
   # default periode: periode absensi berjalan (tanggal 26 s/d 25)
+  # bila tgl 25 batas akhir tepat hari Minggu/hari libur, To mundur ke 24
   if (!$form->{transdatefrom} && !$form->{transdateto}) {
     my $today = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
     my ($pfrom, $pto) = &attendance_period($today);
+    if (substr($pto, 6, 2) eq '25') {
+      HR->holidays(\%myconfig, \%$form);
+      $pto = &attendance_period_to_adjust($pto, $form->{all_holiday});
+    }
     $form->{transdatefrom} = $locale->date(\%myconfig, $pfrom);
     $form->{transdateto} = $locale->date(\%myconfig, $pto);
   }

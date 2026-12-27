@@ -3124,11 +3124,11 @@ pdf--PDF|;
 .cfprev-dots {position:relative; display:flex; justify-content:space-between; align-items:center; margin:5px 0}
 .cfprev-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#ffcc80}
 .cfprev-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; opacity:.35; animation:cfPrevDot 2.4s ease-in-out infinite; animation-fill-mode:both}
-.cfprev-wave {display:block; width:100%; height:24px}
+.cfprev-wave {display:block; width:100%; height:22px}
 .cfprev-ringwrap {display:flex; justify-content:center; padding:2px 0}
-.cfprev-ring {width:34px; height:34px; transform:rotate(-90deg)}
-.cfprev-apt {display:block; height:38px}
-.cfprev-apt-nsvg {display:block; width:100%; height:38px}
+.cfprev-ring {width:32px; height:32px; transform:rotate(-90deg)}
+.cfprev-apt {display:block; height:34px}
+.cfprev-apt-nsvg {display:block; width:100%; height:34px}
 .cfprev-apt-sil {fill:#1d1a13}
 .cfprev-apt-wire {fill:none; stroke:#1d1a13; stroke-width:1.2; opacity:.75}
 .cfprev-apt-win {fill:#6e5f3d}

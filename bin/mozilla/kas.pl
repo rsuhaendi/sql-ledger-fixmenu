@@ -912,34 +912,34 @@ sub view {
 @keyframes cfDotWave { 0%,100% {opacity:.25; transform:scale(.75)} 35% {opacity:1; transform:scale(1.3)} 60% {opacity:.45; transform:scale(.9)} }
 @keyframes cfShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
 @keyframes cfAptTwinkle { 0%,100% {opacity:1} 50% {opacity:.45} }
-.cf-clock-bar {position:relative; overflow:hidden; display:flex; align-items:center; flex-wrap:wrap; background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:8px; padding:10px 14px; color:#222; box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.cf-clock-bar {position:relative; overflow:hidden; display:flex; align-items:center; flex-wrap:wrap; background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:8px; padding:6px 12px; color:#222; box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .cf-clock-left {display:flex; align-items:center; min-width:0}
 .cf-live-dot {flex:none; width:8px; height:8px; margin-right:8px; border-radius:50%; background:#2e7d32; animation:cfBlinkSoft 1.5s ease-in-out infinite}
 .cf-clock-label {font-size:11px; font-weight:bold; letter-spacing:1.5px; text-transform:uppercase; color:#5a4a2f; white-space:nowrap}
 .cf-clock-date {margin-left:12px; font-size:12px; color:#7a6a4a; white-space:nowrap}
 .cf-clock-mid {flex:1 1 auto; min-width:48px; margin:0 22px; display:flex; align-items:center}
-.cf-wave {display:block; width:100%; height:26px}
+.cf-wave {display:block; width:100%; height:22px}
 .cf-mid-dots {position:relative; display:flex; justify-content:space-between; align-items:center; width:100%}
 .cf-mid-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#ffcc80}
 .cf-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; background:#ffa63d; opacity:.35; animation:cfDotWave 2.4s ease-in-out infinite; animation-fill-mode:both}
 .cf-mid-track {position:relative; width:100%; height:4px; border-radius:999px; background:rgba(255,204,128,.38); overflow:hidden}
 .cf-mid-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent 0%,#ffcc80 15%,#ffcc80 85%,transparent 100%); animation:cfShuttle 2.4s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(255,170,60,.8))}
 .cf-mid-fill {height:100%; border-radius:999px; background:#ff9f2e}
-.cf-mid-ring {position:relative; width:36px; height:36px; margin:0 auto}
-.cf-ring-svg {display:block; width:36px; height:36px; transform:rotate(-90deg)}
+.cf-mid-ring {position:relative; width:32px; height:32px; margin:0 auto}
+.cf-ring-svg {display:block; width:32px; height:32px; transform:rotate(-90deg)}
 .cf-ring-bg {fill:none; stroke:#eed27a; stroke-width:3}
 .cf-ring-fg {fill:none; stroke:#ff9f2e; stroke-width:3; stroke-linecap:round}
 .cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#e07f1f; font-variant-numeric:tabular-nums}
-.cf-mid-apt {display:block; width:100%; height:38px}
-.cf-apt-nsvg {display:block; width:100%; height:38px}
+.cf-mid-apt {display:block; width:100%; height:34px}
+.cf-apt-nsvg {display:block; width:100%; height:34px}
 .cf-apt-sil {fill:#1d1a13}
 .cf-apt-wire {fill:none; stroke:#1d1a13; stroke-width:1.2; opacity:.75}
 .cf-apt-win {fill:#6e5f3d}
 .cf-apt-lit {fill:#ffd34d; filter:drop-shadow(0 0 3px rgba(255,200,70,.85))}
 .cf-apt-tw {animation:cfAptTwinkle 2.8s ease-in-out infinite}
-.cf-clock-time {margin-left:auto; font-size:22px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#117a3d; font-variant-numeric:tabular-nums; white-space:nowrap}
-.cf-clock-sec {font-size:14px; font-weight:600; color:#59856a}
-@media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} .cf-clock-time {font-size:19px} }
+.cf-clock-time {margin-left:auto; font-size:18px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#117a3d; font-variant-numeric:tabular-nums; white-space:nowrap}
+.cf-clock-sec {font-size:12px; font-weight:600; color:#59856a}
+@media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} }
 @media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw {animation:none} }
 </style>
 <table width=100% border=0 cellpadding=0 cellspacing=0>

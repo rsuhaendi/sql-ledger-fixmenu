@@ -2583,6 +2583,23 @@ sub kalender {
   my $holref = &kalender_holiday_hash;
   my $todaynum = &kalender_todaynum;
 
+  # Tombol < > seperti CashFlow (kas.pl): bulan sebelum/sesudahnya
+  # pada mode bulan, tahun sebelum/sesudahnya pada mode tahun.
+  my ($nav_prev_y, $nav_prev_m, $nav_next_y, $nav_next_m, $kalender_nav_label);
+  if ($mode eq 'tahun') {
+    ($nav_prev_y, $nav_prev_m) = ($year - 1, $month);
+    ($nav_next_y, $nav_next_m) = ($year + 1, $month);
+    $kalender_nav_label = $year;
+  } else {
+    ($nav_prev_y, $nav_prev_m) = ($month == 1) ? ($year - 1, 12) : ($year, $month - 1);
+    ($nav_next_y, $nav_next_m) = ($month == 12) ? ($year + 1, 1) : ($year, $month + 1);
+    $kalender_nav_label = &kalender_month_name($month)." $year";
+  }
+  my $kalender_path = $form->escape($form->{path}, 1);
+  my $kalender_login = $form->escape($form->{login}, 1);
+  my $btn_prev_kalender = qq|<input class=submit type=button value="&lt;" onClick="window.location='$form->{script}?action=kalender&path=$kalender_path&login=$kalender_login&db=absensi&kalender_mode=$mode&kalender_month=$nav_prev_m&kalender_year=$nav_prev_y'">|;
+  my $btn_next_kalender = qq|<input class=submit type=button value="&gt;" onClick="window.location='$form->{script}?action=kalender&path=$kalender_path&login=$kalender_login&db=absensi&kalender_mode=$mode&kalender_month=$nav_next_m&kalender_year=$nav_next_y'">|;
+
   my $month_options = "";
   for my $m (1 .. 12) {
     my $sel = ($m == $month) ? " selected" : "";
@@ -2632,6 +2649,11 @@ sub kalender {
       </table>
     </td>
   </tr>
+  <tr height=5></tr>
+  <tr>
+    <td align=right nowrap>$btn_prev_kalender <b>$kalender_nav_label</b> $btn_next_kalender</td>
+  </tr>
+  <tr height=5></tr>
   <tr>
     <td><hr size=3 noshade></td>
   </tr>

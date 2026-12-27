@@ -3113,7 +3113,7 @@ pdf--PDF|;
 
   my $cf_prev_apt = '';
   my $cf_g = 0;
-  for my $b ([5, 3], [7, 4], [5, 3], [8, 4], [5, 3]) {
+  for my $b ([2, 6], [3, 5], [2, 5], [3, 6], [2, 6], [3, 5]) {
     my ($cols, $rows) = @$b;
     $cf_prev_apt .= '<div class=cfprev-apt-bld style="grid-template-columns:repeat(' . $cols . ',6px)">';
     for my $w (1 .. $cols * $rows) {
@@ -3146,9 +3146,11 @@ pdf--PDF|;
 .cfprev-wave {display:block; width:100%; height:24px}
 .cfprev-ringwrap {display:flex; justify-content:center; padding:2px 0}
 .cfprev-ring {width:34px; height:34px; transform:rotate(-90deg)}
-.cfprev-apt {display:flex; align-items:flex-end; justify-content:space-evenly; height:34px}
-.cfprev-apt-bld {display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:4px}
-.cfprev-apt-win {width:7px; height:5px; border-radius:1px; background:#77694a}
+.cfprev-apt {position:relative; display:flex; align-items:flex-end; justify-content:space-evenly; height:34px}
+.cfprev-apt:after {content:""; position:absolute; left:0; right:0; bottom:0; height:2px; border-radius:999px; background:#4b4433; opacity:.45}
+.cfprev-apt-bld {position:relative; z-index:1; display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:3px}
+.cfprev-apt-bld:nth-child(2):before, .cfprev-apt-bld:nth-child(5):before {content:""; position:absolute; top:-3px; left:50%; margin-left:-3px; width:6px; height:3px; border-radius:1px 1px 0 0; background:#4b4433}
+.cfprev-apt-win {width:5px; height:3px; border-radius:1px; background:#77694a}
 .cfprev-apt-lit {background:#ffd34d; box-shadow:0 0 5px rgba(255,200,70,.85)}
 .cfprev-apt-tw {animation:cfPrevApt 2.8s ease-in-out infinite}
 .cfprev-off {border:1px dashed #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; color:#7a6a4a; font-size:11px; text-align:center}

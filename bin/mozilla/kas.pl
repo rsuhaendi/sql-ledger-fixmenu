@@ -905,7 +905,7 @@ sub view {
   } elsif ($cf_anim eq 'apt') {
     my $apt = '';
     my $g = 0;
-    for my $b ([5, 3], [7, 4], [5, 3], [8, 4], [5, 3]) {
+    for my $b ([2, 6], [3, 5], [2, 5], [3, 6], [2, 6], [3, 5]) {
       my ($cols, $rows) = @$b;
       $apt .= '<div class=cf-apt-bld style="grid-template-columns:repeat(' . $cols . ',6px)">';
       for my $w (1 .. $cols * $rows) {
@@ -949,9 +949,11 @@ sub view {
 .cf-ring-bg {fill:none; stroke:#eed27a; stroke-width:3}
 .cf-ring-fg {fill:none; stroke:#2f7d4f; stroke-width:3; stroke-linecap:round}
 .cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#117a3d; font-variant-numeric:tabular-nums}
-.cf-mid-apt {display:flex; align-items:flex-end; justify-content:space-evenly; width:100%; height:34px}
-.cf-apt-bld {display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:4px}
-.cf-apt-win {width:7px; height:5px; border-radius:1px; background:#77694a}
+.cf-mid-apt {position:relative; display:flex; align-items:flex-end; justify-content:space-evenly; width:100%; height:34px}
+.cf-mid-apt:after {content:""; position:absolute; left:0; right:0; bottom:0; height:2px; border-radius:999px; background:#4b4433; opacity:.45}
+.cf-apt-bld {position:relative; z-index:1; display:grid; gap:2px; align-content:start; justify-content:center; background:#4b4433; border-radius:3px 3px 2px 2px; padding:3px}
+.cf-apt-bld:nth-child(2):before, .cf-apt-bld:nth-child(5):before {content:""; position:absolute; top:-3px; left:50%; margin-left:-3px; width:6px; height:3px; border-radius:1px 1px 0 0; background:#4b4433}
+.cf-apt-win {width:5px; height:3px; border-radius:1px; background:#77694a}
 .cf-apt-lit {background:#ffd34d; box-shadow:0 0 5px rgba(255,200,70,.85)}
 .cf-apt-tw {animation:cfAptTwinkle 2.8s ease-in-out infinite}
 .cf-clock-time {margin-left:auto; font-size:22px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#117a3d; font-variant-numeric:tabular-nums; white-space:nowrap}

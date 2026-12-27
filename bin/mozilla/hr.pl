@@ -2365,6 +2365,10 @@ sub hari_libur {
   $form->{libur_year} = $thisyear if $form->{libur_year} < 2000 || $form->{libur_year} > 2100;
   @{ $form->{all_holiday} } = grep { substr($_->{holidaydate} || '', 0, 4) eq sprintf("%04d", $form->{libur_year}) } @{ $form->{all_holiday} || [] };
 
+  # Jumlah baris di atas tabel, seperti Cash Receipts (cp.pl) / Absensi:
+  # bold di sudut kiri atas tabel, sesuai tahun yang ditampilkan.
+  my $libur_count = scalar @{ $form->{all_holiday} || [] };
+
   my $libur_prev_year = $form->{libur_year} - 1;
   my $libur_next_year = $form->{libur_year} + 1;
   my $libur_path = $form->escape($form->{path}, 1);
@@ -2424,6 +2428,9 @@ sub hari_libur {
   <tr>
     <td>
       <table width=100%>
+        <tr>
+          <td colspan=3 align=left><b>$libur_count</b></td>
+        </tr>
         <tr class=listheading>
           <th width=1% align=center><input name=allbox_holiday type=checkbox class=checkbox value=1 title="|.$locale->text('Centang semua').qq|" onChange="CheckAllHoliday(this)"></th>
           <th>|.$locale->text('Date').qq|</th>

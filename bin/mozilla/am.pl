@@ -3117,7 +3117,7 @@ pdf--PDF|;
 @keyframes cfPrevShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
 @keyframes cfPrevBar { from {width:0} to {width:100%} }
 @keyframes cfPrevApt { 0%,100% {opacity:1} 50% {opacity:.45} }
-.cfprev-card {background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.cfprev-card {background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%}
 .cfprev-track {position:relative; height:4px; border-radius:999px; background:rgba(255,204,128,.38); overflow:hidden; margin:5px 0}
 .cfprev-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent 0%,#ffcc80 15%,#ffcc80 85%,transparent 100%); animation:cfPrevShuttle 2.4s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(255,170,60,.8))}
 .cfprev-bar {height:100%; border-radius:999px; background:#ff9f2e; animation:cfPrevBar 3s ease-in-out infinite alternate}

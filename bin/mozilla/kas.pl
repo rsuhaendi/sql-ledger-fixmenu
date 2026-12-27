@@ -929,7 +929,7 @@ sub view {
 .cf-ring-svg {display:block; width:32px; height:32px; transform:rotate(-90deg)}
 .cf-ring-bg {fill:none; stroke:#eed27a; stroke-width:3}
 .cf-ring-fg {fill:none; stroke:#ff9f2e; stroke-width:3; stroke-linecap:round}
-.cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#c2610a; font-variant-numeric:tabular-nums}
+.cf-ring-sec {position:absolute; left:0; top:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#ff8f1f; font-variant-numeric:tabular-nums}
 .cf-mid-apt {display:block; width:100%; height:34px}
 .cf-apt-nsvg {display:block; width:100%; height:34px}
 .cf-apt-sil {fill:#1d1a13}
@@ -937,8 +937,8 @@ sub view {
 .cf-apt-win {fill:#6e5f3d}
 .cf-apt-lit {fill:#ffd34d; filter:drop-shadow(0 0 3px rgba(255,200,70,.85))}
 .cf-apt-tw {animation:cfAptTwinkle 2.8s ease-in-out infinite}
-.cf-clock-time {margin-left:auto; font-size:18px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#c2610a; font-variant-numeric:tabular-nums; white-space:nowrap}
-.cf-clock-sec {font-size:12px; font-weight:600; color:rgba(194,97,10,.72)}
+.cf-clock-time {margin-left:auto; font-size:18px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#ff8f1f; font-variant-numeric:tabular-nums; white-space:nowrap}
+.cf-clock-sec {font-size:12px; font-weight:600; color:rgba(255,143,31,.72)}
 @media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} }
 @media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw {animation:none} }
 </style>

@@ -1010,7 +1010,7 @@ if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').m
   <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_acc).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
 </table>
 
-<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
+<table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:0">
   <tr>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
       <div style="font-size:11px; color:#666; font-weight:bold">Revenue</div>

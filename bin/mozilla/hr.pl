@@ -2220,6 +2220,24 @@ sub jadwal_piket_delete {
 }
 
 
+sub hari_libur_js {
+
+  print qq|
+<script>
+<!--
+function CheckAllHoliday(el) {
+  for (var i = 1; i <= document.main.holiday_rows.value; i++) {
+    var cb = document.main.elements["holiday_delete_" + i];
+    if (cb) cb.checked = el.checked;
+  }
+}
+// -->
+</script>
+|;
+
+}
+
+
 sub hari_libur {
 
   $form->{title} = $locale->text('Hari Libur');
@@ -2227,10 +2245,28 @@ sub hari_libur {
 
   HR->holidays(\%myconfig, \%$form);
 
+  # Tampilan per tahun (seperti tombol < > di CashFlow/kas.pl): data
+  # semua tahun tetap tersimpan di tabel holiday, halaman ini hanya
+  # menampilkan tahun yang dipilih (default tahun berjalan).
+  my $todaynum = $form->datetonum(\%myconfig, $form->current_date(\%myconfig));
+  my $thisyear = ($todaynum =~ /^(\d{4})/) ? $1 + 0 : 1900 + (localtime)[5];
+  $form->{libur_year} = $thisyear unless ($form->{libur_year} || '') =~ /^\d{4}$/;
+  $form->{libur_year} += 0;
+  $form->{libur_year} = $thisyear if $form->{libur_year} < 2000 || $form->{libur_year} > 2100;
+  @{ $form->{all_holiday} } = grep { substr($_->{holidaydate} || '', 0, 4) eq sprintf("%04d", $form->{libur_year}) } @{ $form->{all_holiday} || [] };
+
+  my $libur_prev_year = $form->{libur_year} - 1;
+  my $libur_next_year = $form->{libur_year} + 1;
+  my $libur_path = $form->escape($form->{path}, 1);
+  my $libur_login = $form->escape($form->{login}, 1);
+  my $btn_prev_year = qq|<input class=submit type=button value="&lt;" onClick="window.location='$form->{script}?action=hari_libur&path=$libur_path&login=$libur_login&db=absensi&libur_year=$libur_prev_year'">|;
+  my $btn_next_year = qq|<input class=submit type=button value="&gt;" onClick="window.location='$form->{script}?action=hari_libur&path=$libur_path&login=$libur_login&db=absensi&libur_year=$libur_next_year'">|;
+
   $form->helpref("hari_libur", $myconfig{countrycode});
 
   $form->header;
   &calendar;
+  &hari_libur_js;
 
   print qq|
 <body>
@@ -2238,7 +2274,7 @@ sub hari_libur {
 <form method=post name=main action=$form->{script} autocomplete="off">
 |;
 
-  $form->hide_form(qw(db path login));
+  $form->hide_form(qw(db path login libur_year));
 
   $message_row = "";
   if ($form->{message}) {
@@ -2254,9 +2290,32 @@ sub hari_libur {
   $message_row
   <tr>
     <td>
+      <table>
+        <tr>
+          <th align=right nowrap>|.$locale->text('Tambah Hari Libur').qq|</th>
+          <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
+        </tr>
+        <tr>
+          <th align=right valign=top nowrap><b>Description</b></th>
+          <td><input name=holiday_description size=45><div style="margin-top:4px"><input class=submit type=submit name=hari_libur_add value="|.$locale->text('Tambah').qq|"></div></td>
+        </tr>
+        <tr>
+          <th align=right valign=top nowrap>|.$locale->text('Update dari Internet').qq|</th>
+          <td><input name=holiday_url size=45 value="|.$form->quote($form->{holiday_url}).qq|"><div style="margin-top:4px"><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"> <input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></div></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr height=5></tr>
+  <tr>
+    <td align=right nowrap>$btn_prev_year <b>$form->{libur_year}</b> $btn_next_year</td>
+  </tr>
+  <tr height=5></tr>
+  <tr>
+    <td>
       <table width=100%>
         <tr class=listheading>
-          <th width=1%>&nbsp;</th>
+          <th width=1% align=center><input name=allbox_holiday type=checkbox class=checkbox value=1 title="|.$locale->text('Centang semua').qq|" onChange="CheckAllHoliday(this)"></th>
           <th>|.$locale->text('Date').qq|</th>
           <th align=left>|.$locale->text('Description').qq|</th>
         </tr>
@@ -2279,7 +2338,7 @@ sub hari_libur {
   if (!$i) {
     print qq|
         <tr class=listrow0>
-          <td colspan=3>|.$locale->text('Belum ada data hari libur').qq|</td>
+          <td colspan=3>|.$locale->text('Belum ada data hari libur tahun')." $form->{libur_year}".qq|</td>
         </tr>
 |;
   }
@@ -2296,22 +2355,6 @@ sub hari_libur {
 <input type=hidden name=holiday_rows value="$i">
 <input type=hidden name=action value="hari_libur_add">
 <input class=submit type=submit name=hari_libur_save value="|.$locale->text('Hapus Terpilih').qq|">
-<div style="height:10px"></div>
-
-<table>
-  <tr>
-    <th align=right nowrap>|.$locale->text('Tambah Hari Libur').qq|</th>
-    <td><input name=holidaydate size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "holidaydate").qq|</td>
-  </tr>
-  <tr>
-    <th align=right valign=top nowrap><b>Description</b></th>
-    <td><input name=holiday_description size=45><div style="margin-top:4px"><input class=submit type=submit name=hari_libur_add value="|.$locale->text('Tambah').qq|"></div></td>
-  </tr>
-  <tr>
-    <th align=right valign=top nowrap>|.$locale->text('Update dari Internet').qq|</th>
-    <td><input name=holiday_url size=45 value="|.$form->quote($form->{holiday_url}).qq|"><div style="margin-top:4px"><input name=holiday_year size=5 value="|.$form->quote($form->{holiday_year} || ((localtime)[5] + 1900)).qq|"> <input class=submit type=submit name=hari_libur_update value="|.$locale->text('Update').qq|"></div></td>
-  </tr>
-</table>
 |;
 
   if ($form->{menubar}) {
@@ -2334,6 +2377,7 @@ sub hari_libur_add {
   if ($form->{hari_libur_update}) {
     my $count = HR->update_holidays(\%myconfig, \%$form);
     $form->{message} = "$count ".$locale->text('hari libur diperbarui dari internet');
+    $form->{libur_year} = $form->{holiday_year} + 0 if ($form->{holiday_year} || '') =~ /^\d{4}$/;
     &hari_libur;
     return;
   }
@@ -2344,6 +2388,9 @@ sub hari_libur_add {
   }
 
   HR->add_holiday(\%myconfig, \%$form);
+
+  my $addnum = $form->datetonum(\%myconfig, $form->{holidaydate});
+  $form->{libur_year} = substr($addnum, 0, 4) + 0 if ($addnum || '') =~ /^\d{4}/;
 
   $form->{message} = $locale->text('Hari libur sudah disimpan');
 

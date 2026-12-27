@@ -1747,13 +1747,9 @@ sub jadwal_piket {
       </table>
     </td>
   </tr>
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
 </table>
 
-<br>
-
+<hr size=3 noshade>
 <input type=hidden name=action value="jadwal_piket_generate">
 <input class=submit type=submit name=jadwal_piket_master_edit value="|.$locale->text('Edit Urutan Master').qq|">
 <input class=submit type=submit name=jadwal_piket_generate value="|.$locale->text('Acak Jadwal').qq|">

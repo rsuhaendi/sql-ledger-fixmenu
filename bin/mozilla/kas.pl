@@ -941,8 +941,8 @@ sub view {
 .cf-mid-dots {position:relative; display:flex; justify-content:space-between; align-items:center; width:100%}
 .cf-mid-dots:before {content:""; position:absolute; left:2px; right:2px; top:50%; height:2px; margin-top:-1px; border-radius:999px; background:#eed27a}
 .cf-mdot {position:relative; flex:none; width:7px; height:7px; border-radius:50%; background:#2f7d4f; opacity:.35; animation:cfDotWave 2.4s ease-in-out infinite; animation-fill-mode:both}
-.cf-mid-track {position:relative; width:100%; height:4px; border-radius:999px; background:#eed27a; overflow:hidden}
-.cf-mid-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent,#5f8f6e 35%,#5f8f6e 65%,transparent); animation:cfShuttle 2.4s ease-in-out infinite alternate}
+.cf-mid-track {position:relative; width:100%; height:4px; border-radius:999px; background:rgba(238,210,122,.35); overflow:hidden}
+.cf-mid-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent,#f6c945 30%,#ffd94d 55%,#f6c945 75%,transparent); animation:cfShuttle 2.4s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(250,200,60,.8))}
 .cf-mid-fill {height:100%; border-radius:999px; background:#5f8f6e}
 .cf-mid-ring {position:relative; width:36px; height:36px; margin:0 auto}
 .cf-ring-svg {display:block; width:36px; height:36px; transform:rotate(-90deg)}

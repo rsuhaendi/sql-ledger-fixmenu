@@ -870,7 +870,7 @@ sub view {
   my $btn_receive= qq|<a href="cp.pl?action=payments&type=receipt&path=$p&login=$lg"><input class=submit type=button value="+ Penerimaan"></a>|;
   my $btn_pay    = qq|<a href="ap.pl?action=add&path=$p&login=$lg"><input class=submit type=button value="+ Pengeluaran"></a>|;
 
-  # Jam hidup: baris memanjang penuh di atas 5 card ringkasan, gradien
+  # Jam hidup: baris memanjang penuh di bawah 5 card ringkasan, gradien
   # kuning transparan terpusat (tengah putih). Animasi tengah dipilih dari
   # Preferences ($myconfig{cf_clock_anim}: wave|dots|shuttle|bar|ring|apt|off,
   # default wave). Titik live berkedip pelan tanpa halo, angka detik
@@ -942,7 +942,7 @@ sub view {
 @media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} }
 @media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw {animation:none} }
 </style>
-<table width=100% border=0 cellpadding=0 cellspacing=0>
+<table width=100% border=0 cellpadding=0 cellspacing=0 style="margin-bottom:8px">
   <tr><td style="padding:0 8px">
     <div class=cf-clock-bar>
       <div class=cf-clock-left><span class=cf-live-dot></span><span class=cf-clock-label>Waktu Saat ini</span><span class=cf-clock-date id=cf_clock_date>~ . $cf_clock_date_init . q~</span></div>
@@ -1010,8 +1010,6 @@ if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').m
   <tr><td style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_acc).qq|</b></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($proj_total_1010).qq|</b></td></tr>
 </table>
 
-$cf_clock
-
 <table width=100% border=0 cellpadding=6 cellspacing=8 style="table-layout:fixed; margin-bottom:8px">
   <tr>
     <td style="border:1px solid #ddd; background:#f8f9fa; padding:10px; border-radius:8px">
@@ -1036,6 +1034,8 @@ $cf_clock
     </td>
   </tr>
 </table>
+
+$cf_clock
 
 <form method=post name=main action=$form->{script} autocomplete="off">
 <input type=hidden name=action value=save>

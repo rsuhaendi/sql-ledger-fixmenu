@@ -1687,6 +1687,7 @@ sub jadwal_piket {
 
   $form->header;
   &calendar;
+  &jadwal_piket_del_js;
 
   print qq|
 <body>
@@ -1769,13 +1770,22 @@ sub jadwal_piket {
 
   print qq|
 <br>
-<table width=100%>
-  <tr><th colspan=4 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
+
+<form method=post name=piketdel action=$form->{script}>
 |;
 
+  $form->hide_form(qw(db path login));
+
+  print qq|
+<table width=100%>
+  <tr><th colspan=5 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
+|;
+
+  my $k = 0;
   if (@{ $form->{all_piket_schedule} }) {
     print qq|
   <tr class=listheading>
+    <th width=1% align=center><input name=allbox_piketdel type=checkbox class=checkbox value=1 title="|.$locale->text('Centang semua').qq|" onChange="CheckAllPiketDel(this)"></th>
     <th>|.$locale->text('Period').qq|</th>
     <th>|.$locale->text('Jumlah').qq|</th>
     <th>|.$locale->text('Dibuat').qq|</th>
@@ -1783,7 +1793,7 @@ sub jadwal_piket {
   </tr>
 |;
 
-    my $k = 0;
+    $k = 0;
     for my $ref (@{ $form->{all_piket_schedule} }) {
       $k++;
       my $m = $k % 2;
@@ -1791,21 +1801,28 @@ sub jadwal_piket {
       my $pto = $locale->date(\%myconfig, $ref->{period_to});
       print qq|
   <tr class=listrow$m>
+    <td width=1% align=center nowrap><input name="piket_delete_$k" class=checkbox type=checkbox value=1><input type=hidden name="piket_id_$k" value="$ref->{id}"></td>
     <td nowrap>$pfrom - $pto</td>
     <td align=right>$ref->{rows}</td>
     <td nowrap>$ref->{created_at}</td>
-    <td><a href="$form->{script}?action=jadwal_piket_print&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}" target=_blank>|.$locale->text('Print').qq|</a> &nbsp; <a href="$form->{script}?action=jadwal_piket_delete&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}">|.$locale->text("Delete").qq|</a></td>
+    <td nowrap><a href="$form->{script}?action=jadwal_piket_print&id=$ref->{id}&path=$form->{path}&login=$form->{login}&db=$form->{db}" target=_blank><input class=submit type=button value="|.$locale->text('Print').qq|"></a></td>
   </tr>
 |;
     }
   } else {
     print qq|
-  <tr class=listrow0><td colspan=4>|.$locale->text('Belum ada jadwal piket tersimpan').qq|</td></tr>
+  <tr class=listrow0><td colspan=5>|.$locale->text('Belum ada jadwal piket tersimpan').qq|</td></tr>
 |;
   }
   print qq|
-  <tr class=listtotal><th colspan=4>&nbsp;</th></tr>
-</table>|;
+  <tr class=listtotal><th colspan=5>&nbsp;</th></tr>
+</table>
+
+<hr size=3 noshade>
+<input type=hidden name=piket_rows value="$k">
+<input class=submit type=submit name=jadwal_piket_delete_selected value="|.$locale->text('Hapus Terpilih').qq|">
+</form>
+|;
 
   print qq|
 
@@ -2180,6 +2197,88 @@ sub piket_tex {
 }
 
 
+sub jadwal_piket_delete_selected {
+
+  # Hapus jadwal tersimpan terpilih (checkbox), konfirmasi dulu
+  # seperti delete_rekap. Eksekusi hapus lewat sub yes.
+  if (!$form->{confirm_piket_selected}) {
+
+    my @ids;
+    my $i = 0;
+    while (defined $form->{"piket_id_" . ($i + 1)}) {
+      $i++;
+      push @ids, $form->{"piket_id_$i"} if $form->{"piket_delete_$i"};
+    }
+
+    if (!@ids) {
+      $form->{message} = $locale->text('Tidak ada data yang dihapus');
+      &jadwal_piket;
+      return;
+    }
+
+    # info periode tiap jadwal terpilih untuk halaman konfirmasi
+    my $list = "";
+    for my $id (@ids) {
+      $form->{id} = $id;
+      HR->piket_schedule_details(\%myconfig, \%$form);
+      my $pfrom = $locale->date(\%myconfig, $form->{transdatefrom});
+      my $pto = $locale->date(\%myconfig, $form->{transdateto});
+      $list .= qq|<li>|.$locale->text('Period').qq| : $pfrom - $pto<br>|.$locale->text('Dibuat').qq| : $form->{schedule_created}</li>\n|;
+    }
+
+    $form->{title} = $locale->text('Confirm!');
+
+    $form->header;
+
+    print qq|
+<body>
+
+<form method=post action=$form->{script}>
+|;
+
+    $form->{action} = "yes";
+    $form->{confirm_piket_selected} = 1;
+    $form->{piket_selected_rows} = scalar @ids;
+    for my $j (1 .. @ids) {
+      $form->{"piket_selected_id_$j"} = $ids[$j - 1];
+    }
+    $form->hide_form(qw(db path login confirm_piket_selected piket_selected_rows), map { "piket_selected_id_$_" } (1 .. @ids));
+
+    print qq|
+<h2 class=confirm>$form->{title}</h2>
+
+<h4>|.$locale->text('Are you sure you want to delete')." ".scalar(@ids)." ".$locale->text('selected schedules').qq|?</h4>
+
+<ul>
+$list</ul>
+
+<input name=action class=submit type=submit value="|.$locale->text('Yes').qq|">
+</form>
+
+</body>
+</html>
+|;
+
+    return;
+  }
+
+  my $deleted = 0;
+  for my $j (1 .. ($form->{piket_selected_rows} || 0)) {
+    my $id = $form->{"piket_selected_id_$j"} || '';
+    next unless $id =~ /^\d+$/;
+    $form->{id} = $id;
+    HR->delete_piket_schedule(\%myconfig, \%$form);
+    $deleted++;
+  }
+
+  $form->{message} = ($deleted)
+    ? $locale->text('Jadwal piket terpilih sudah dihapus')
+    : $locale->text('Tidak ada data yang dihapus');
+
+  &jadwal_piket;
+}
+
+
 sub jadwal_piket_delete {
 
   $form->{title} = $locale->text('Confirm!');
@@ -2215,6 +2314,24 @@ sub jadwal_piket_delete {
 
 </body>
 </html>
+|;
+
+}
+
+
+sub jadwal_piket_del_js {
+
+  print qq|
+<script>
+<!--
+function CheckAllPiketDel(el) {
+  for (var i = 1; i <= document.piketdel.piket_rows.value; i++) {
+    var cb = document.piketdel.elements["piket_delete_" + i];
+    if (cb) cb.checked = el.checked;
+  }
+}
+// -->
+</script>
 |;
 
 }
@@ -3567,6 +3684,12 @@ sub yes {
   # Tombol Yes pada konfirmasi hapus transaksi payroll terpilih
   if ($form->{confirm_payroll}) {
     &delete_payroll_selected;
+    return;
+  }
+
+  # Tombol Yes pada konfirmasi hapus jadwal piket terpilih (checkbox)
+  if ($form->{confirm_piket_selected}) {
+    &jadwal_piket_delete_selected;
     return;
   }
 

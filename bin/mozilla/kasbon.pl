@@ -154,6 +154,23 @@ sub add {
   my $default_ar = $form->{ar_account_id} || ($ar_accounts->[0]{id} || '');
   my $default_cash = $form->{cash_account_id} || ($cash_accounts->[0]{id} || '');
   my $employee_id = $form->{employee_id} || '';
+  my $employeename = $form->{employeename} || '';
+
+  # Enter di kotak Search: pilih hasil yang cocok supaya dropdown
+  # benar-benar hanya berisi employee sesuai kata kunci (pola sama
+  # seperti search customer di Cash Receipt/cp.pl).
+  if (($form->{employee_search} || '') eq '1' && $employeename) {
+    my $nf = lc $employeename;
+    my @keep = grep { index(lc($_->{name} || ''), $nf) >= 0 || index(lc($_->{employeenumber} || ''), $nf) >= 0 } @$employees;
+    if (@keep) {
+      my ($pick) = grep { lc($_->{name} || '') eq $nf } @keep;
+      $pick ||= $keep[0];
+      $employee_id = $pick->{id};
+    }
+  }
+  # Flag pencarian hanya berlaku untuk satu submit.
+  delete $form->{employee_search};
+
   my $description = $form->{description} || 'Kasbon';
   # Keterangan di baris paling atas bersifat otomatis (tidak bisa
   # diketik): bila masih pola default "Kasbon[- ...]", tampilkan
@@ -176,7 +193,19 @@ sub add {
   $kasbon_id_hidden = $editing_kasbon ? qq|<input type=hidden name=kasbon_id value="$editing_kasbon">\n| : '';
 
   $employee_options = "";
-  for my $e (@$employees) {
+  my @employee_list = @$employees;
+  if ($employeename) {
+    # Saring dropdown sesuai isian Search employee (pola cp.pl).
+    my $nf = lc $employeename;
+    @employee_list = grep { index(lc($_->{name} || ''), $nf) >= 0 || index(lc($_->{employeenumber} || ''), $nf) >= 0 } @employee_list;
+    # Pilihan aktif tetap ditampilkan walaupun tidak cocok dengan filter,
+    # agar nama dan data yang dimuat tidak tertukar.
+    if ($employee_id =~ /^\d+$/ && !grep { $_->{id} == $employee_id } @employee_list) {
+      my ($current) = grep { $_->{id} == $employee_id } @$employees;
+      unshift @employee_list, $current if $current;
+    }
+  }
+  for my $e (@employee_list) {
     my $sel = ($employee_id ne '' && $employee_id =~ /^\d+$/ && $employee_id == $e->{id}) ? ' selected' : '';
     my $label = $form->quote($e->{name} || '');
     $label .= $form->quote(" ($e->{employeenumber})") if $e->{employeenumber};
@@ -243,7 +272,11 @@ sub add {
         </tr>
         <tr>
           <th align=right nowrap>|.$locale->text('Employee').qq|</th>
-          <td><select name=employee_id>
+          <td><input type=hidden name=employee_search value=0><input name=employeename size=30 value="|.$form->quote($employeename).qq|" onChange="document.main.employee_search.value=1;document.main.submit()" onkeydown="if(event.keyCode==13){event.preventDefault();document.main.employee_search.value=1;document.main.submit();}"></td>
+        </tr>
+        <tr>
+          <th align=right nowrap>&nbsp;</th>
+          <td><select name=employee_id onChange="javascript:document.main.submit()">
             <option value="">-- |.$locale->text('pilih employee').qq| --</option>
             $employee_options
           </select></td>
@@ -317,6 +350,12 @@ sub kasbon_action {
     return;
   }
   if ($form->{kasbon_add}) {
+    &add;
+    return;
+  }
+  # Submit dari kotak Search/dropdown Employee (pola Cash Receipt):
+  # tampilkan ulang form dengan saringan/pilihan baru, jangan Post.
+  if (exists $form->{employee_search}) {
     &add;
     return;
   }

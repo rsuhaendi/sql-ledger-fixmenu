@@ -2206,11 +2206,7 @@ sub jadwal_piket_delete_selected {
       push @ids, $form->{"piket_id_$i"} if $form->{"piket_delete_$i"};
     }
 
-    if (!@ids) {
-      $form->{message} = $locale->text('Tidak ada data yang dihapus');
-      &jadwal_piket;
-      return;
-    }
+    $form->error($locale->text('Nothing selected!')) unless @ids;
 
     # info periode tiap jadwal terpilih untuk halaman konfirmasi
     my $list = "";
@@ -2513,6 +2509,12 @@ sub hari_libur_add {
 
 
 sub hari_libur_save {
+
+  my $count = 0;
+  for my $i (1 .. ($form->{holiday_rows} || 0)) {
+    $count++ if $form->{"holiday_delete_$i"};
+  }
+  $form->error($locale->text('Nothing selected!')) unless $count;
 
   my $deleted = HR->delete_holidays(\%myconfig, \%$form);
 
@@ -2951,11 +2953,7 @@ sub delete_rekap {
       $count++ if $form->{"rekap_delete_$i"};
     }
 
-    if (!$count) {
-      $form->{message} = $locale->text('Tidak ada data yang dihapus');
-      &rekap_absensi_report;
-      return;
-    }
+    $form->error($locale->text('Nothing selected!')) unless $count;
 
     $form->{title} = $locale->text('Confirm!');
 

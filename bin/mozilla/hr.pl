@@ -1815,6 +1815,7 @@ sub jadwal_piket {
 </table>
 
 <hr size=3 noshade>
+<input type=hidden name=action value="jadwal_piket_delete_selected">
 <input type=hidden name=piket_rows value="$k">
 <input class=submit type=submit name=jadwal_piket_delete_selected value="|.$locale->text('Hapus Terpilih').qq|">
 </form>
@@ -2510,12 +2511,6 @@ sub hari_libur_add {
 
 sub hari_libur_save {
 
-  my $count = 0;
-  for my $i (1 .. ($form->{holiday_rows} || 0)) {
-    $count++ if $form->{"holiday_delete_$i"};
-  }
-  $form->error($locale->text('Nothing selected!')) unless $count;
-
   my $deleted = HR->delete_holidays(\%myconfig, \%$form);
 
   $form->{message} = ($deleted)
@@ -2953,7 +2948,11 @@ sub delete_rekap {
       $count++ if $form->{"rekap_delete_$i"};
     }
 
-    $form->error($locale->text('Nothing selected!')) unless $count;
+    if (!$count) {
+      $form->{message} = $locale->text('Tidak ada data yang dihapus');
+      &rekap_absensi_report;
+      return;
+    }
 
     $form->{title} = $locale->text('Confirm!');
 

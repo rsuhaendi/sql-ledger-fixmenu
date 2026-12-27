@@ -1626,18 +1626,15 @@ sub absensi {
       </table>
     </td>
   </tr>
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
 </table>
+
+<hr size=3 noshade>
 |;
 
   # Rapat di bawah garis tabel, teks biasa (bukan miring).
   if ($past && grep { $row_has_data{$_->{id}} } @{ $form->{all_employee} }) {
     print qq|<div>|.$locale->text('Baris yang sudah tersimpan pada tanggal lampau tidak bisa diubah. Koreksi data melalui Rekap Absensi.').qq|</div>\n|;
   }
-
-  print qq|<br>\n|;
 
   if ($editable_rows) {
     %button = ('Update' => { ndx => 1, key => 'U', value => $locale->text('Update') },
@@ -3097,13 +3094,9 @@ sub rekap_absensi {
   print qq|
     </td>
   </tr>
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
 </table>
 
-<br>
-
+<hr size=3 noshade>
 <input type=submit class=submit name=action value="|.$locale->text('Continue').qq|">
 
 </form>
@@ -3342,12 +3335,9 @@ sub rekap_absensi_report {
       </table>
     </td>
   </tr>
-  <tr>
-    <td><hr size=3 noshade></td>
-  </tr>
 </table>
 
-<br>
+<hr size=3 noshade>
 
 |;
 

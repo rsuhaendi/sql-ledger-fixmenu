@@ -2665,6 +2665,9 @@ sub form_header {
 	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
 	 </td>
 	      </tr>
+	      <tr>
+		<td colspan=2><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Hari Tagih</b> baru + <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir (sistem menormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
+	      </tr>
 	      <script>
 	      function lockField(el,lock){
 		if(!el) return;

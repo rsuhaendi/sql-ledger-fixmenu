@@ -794,6 +794,14 @@ sub save {
       if ($next_cycle && $norm lt $next_cycle) {
         $form->error("Resume tagihan ($manual_iso) tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday).");
       }
+      # Tanpa reaktivasi (customer aktif, termasuk geser hari tagih):
+      # resume manual harus tepat siklus berikutnya yang belum ditagih.
+      # Melewatkannya satu bulan akan meninggalkan celah tagihan yang
+      # tidak pernah tertagih. Berhenti menagih sementara pakai Suspend
+      # (siklus selama Suspend memang sengaja dilewati saat reaktivasi).
+      if (!$resume_now && $next_cycle && $norm ne $next_cycle) {
+        $form->error("Resume tagihan ($manual_iso) harus tepat siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday) agar tidak ada celah tagihan. Untuk berhenti menagih sementara, gunakan Status Suspend.");
+      }
       $applied_resume = $norm;
     } elsif ($manual_changed) {
       $applied_resume = $manual_iso;

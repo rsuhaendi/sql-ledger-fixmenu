@@ -2720,7 +2720,7 @@ sub form_header {
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Hari Tagih</th>
-		<td><input name=billing_day size=3 value="$form->{billing_day}"> &nbsp;<span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
+		<td><input name=billing_day size=11 value="$form->{billing_day}"> &nbsp;<span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Invoice Terakhir</th>

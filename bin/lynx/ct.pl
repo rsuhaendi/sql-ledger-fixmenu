@@ -2577,7 +2577,7 @@ sub form_header {
 	|.($form->{db} eq 'customer' ? qq|
 	      <tr valign=top><td></td><td></td>
 		<th align=right nowrap valign=top>Resume Tagihan</th>
-		<td valign=top><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
+		<td valign=top><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"><br><span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
 	      </tr>
 	      <tr valign=top><td></td><td></td>
 		<th align=right nowrap valign=top>Tanggal Hari Tagih</th>

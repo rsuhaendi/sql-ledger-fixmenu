@@ -242,21 +242,24 @@ sub reactivation {
         SELECT coalesce(billing_day, date_part('day', startdate)::int, 1)
           FROM customer WHERE id = $id|);
       $bday ||= 1;
-      my ($next_cycle);
-      ($norm, $next_cycle) = $dbh->selectrow_array(qq|
+      my ($next_cycle, $floor_cycle);
+      ($norm, $next_cycle, $floor_cycle) = $dbh->selectrow_array(qq|
         SELECT (CASE WHEN billing_cycle_date(date '$iso', 0, $bday) >= date '$iso'
                      THEN billing_cycle_date(date '$iso', 0, $bday)
                      ELSE billing_cycle_date(date '$iso', 1, $bday) END)::text,
                CASE WHEN s.last_cycle IS NULL THEN NULL
                     WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
                     THEN billing_cycle_date(s.last_cycle, 0, $bday)::text
-                    ELSE billing_cycle_date(s.last_cycle, 1, $bday)::text END
+                    ELSE billing_cycle_date(s.last_cycle, 1, $bday)::text END,
+               billing_cycle_date(current_date, 0, $bday)::text
           FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
                   FROM ar a
                  WHERE a.customer_id = $id
                    AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s|);
       if ($next_cycle && $norm lt $next_cycle) {
         $err = "tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_cycle)";
+      } elsif ($floor_cycle && $norm lt $floor_cycle) {
+        $err = "tidak boleh sebelum siklus bulan berjalan ($floor_cycle) agar masa Suspend tidak tertagih susulan; kosongkan kolom Resume untuk usulan otomatis";
       }
     }
     if ($err) {

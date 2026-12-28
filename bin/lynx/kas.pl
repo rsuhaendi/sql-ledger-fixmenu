@@ -229,9 +229,15 @@ sub ar_billed {
         FROM customer c
         JOIN parts p ON (p.id = c.package_part_id)
        WHERE c.startdate IS NOT NULL
-    ), due AS (
-      SELECT b.*, GREATEST(b.base_cycle, COALESCE(b.billing_resume, b.base_cycle)) AS first_cycle
+    ), due0 AS (
+      SELECT b.*, GREATEST(b.base_cycle, COALESCE(b.billing_resume, b.base_cycle)) AS fc0
         FROM base b
+    ), due AS (
+      SELECT d0.*,
+             CASE WHEN billing_cycle_date(d0.fc0, 0, d0.billing_day) >= d0.fc0
+                  THEN billing_cycle_date(d0.fc0, 0, d0.billing_day)
+                  ELSE billing_cycle_date(d0.fc0, 1, d0.billing_day) END AS first_cycle
+        FROM due0 d0
     ), cycles AS (
       SELECT d.*,
              billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle

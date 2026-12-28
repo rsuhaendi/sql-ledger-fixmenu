@@ -2064,7 +2064,7 @@ function PiketStatusToggle(el) {
     </td>
   </tr>
   <tr>
-    <td>|.$locale->text('Pilihan kosong tidak menghilangkan baris: centang Masuk Semua (cetak baris kuning) atau Libur Semua (cetak baris merah) yang muncul di bawah dropdown kosong.').qq|</td>
+    <td><span style="font-size:smaller;color:#555">|.$locale->text('Pilihan kosong tidak menghilangkan baris: centang Masuk Semua (cetak baris kuning) atau Libur Semua (cetak baris merah) yang muncul di bawah dropdown kosong.').qq|</span></td>
   </tr>
   <tr>
     <td><hr size=3 noshade></td>

@@ -2711,7 +2711,7 @@ sub form_header {
 	<tr>
 	  $pricegroup
 	  <th align=right style="color:#999">|.$locale->text('Enddate').qq|</th>
-	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value=$form->{enddate} style="background-color:#eee;color:#999">|.&js_calendar("main", "enddate").qq|</td>
+	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value="$form->{enddate}" style="background-color:#eee;color:#999">|.&js_calendar("main", "enddate").qq|</td>
 	</tr>
 	|.($form->{db} eq 'customer' ? qq|
 	      <tr><td></td><td></td>

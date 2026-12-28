@@ -1767,10 +1767,13 @@ sub jadwal_piket {
 </form>
 |;
 
+  my $piket_count = scalar @{ $form->{all_piket_schedule} || [] };
+
   print qq|
 <br>
 <table width=100%>
   <tr><th colspan=4 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
+  <tr><td colspan=4 align=left><b>$piket_count</b></td></tr>
 |;
 
   if (@{ $form->{all_piket_schedule} }) {

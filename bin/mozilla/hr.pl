@@ -1793,9 +1793,12 @@ sub jadwal_piket {
 
   $form->hide_form(qw(db path login));
 
+  my $piket_count = scalar @{ $form->{all_piket_schedule} || [] };
+
   print qq|
 <table width=100%>
   <tr><th colspan=5 align=right>|.$locale->text("Jadwal Tersimpan").qq|</th></tr>
+  <tr><td colspan=5 align=left><b>$piket_count</b></td></tr>
 |;
 
   my $k = 0;

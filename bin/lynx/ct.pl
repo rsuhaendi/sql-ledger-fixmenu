@@ -2577,11 +2577,11 @@ sub form_header {
 	|.($form->{db} eq 'customer' ? qq|
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Resume Tagihan</th>
-		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
+		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Hari Tagih</th>
-		<td><input name=billing_day size=3 value="$form->{billing_day}"> &nbsp;<i style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</i></td>
+		<td><input name=billing_day size=3 value="$form->{billing_day}"> &nbsp;<span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Invoice Terakhir</th>
@@ -2692,7 +2692,7 @@ sub form_header {
     </td>
   </tr>
 |.($form->{db} eq 'customer' ? qq|  <tr>
-    <td><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
+    <td><small><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</small></td>
   </tr>| : '').qq|
   <tr>
     <td><hr size=3 noshade></td>

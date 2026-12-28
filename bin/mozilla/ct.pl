@@ -2645,7 +2645,8 @@ sub form_header {
 	      </tr>
 	      <tr>
 		<th align=right nowrap>Resume Tagihan</th>
-		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
+		<td nowrap><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
+		<td rowspan=4 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Hari Tagih</b> baru + <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir (otomatis dinormalisasi; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>Hari Tagih</th>
@@ -2720,7 +2721,6 @@ sub form_header {
 	  $currency
 	  <th align=right>|.$locale->text('Tanggal Registrasi').qq|</th>
 	  <td nowrap><input name=registrationdate size=11 class=date title="$myconfig{dateformat}" value="$form->{registrationdate}">|.&js_calendar("main", "registrationdate").qq|</td>
-	  <td rowspan=3 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Hari Tagih</b> baru + <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir (otomatis dinormalisasi; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
 	</tr>
 	<tr>
 	  <td></td><td></td>

@@ -216,11 +216,13 @@ sub reactivation {
 
   # Resume manual dari kolom Resume (format tanggal Preferences atau ISO).
   # Divalidasi semua dulu supaya tidak ada reaktivasi setengah jalan.
-  # Tanggal bebas dinormalisasi ke siklus aligned billing_day pada
-  # bulannya (mis. 2026-12-01 dengan billing_day 28 menjadi 2026-12-28):
-  # menyimpan tanggal mentah pernah membuat siklus 2026-12-01 yang dobel
-  # dengan siklus 2026-11-28. Normalisasi juga harus >= siklus aligned
-  # berikutnya yang belum ditagih.
+  # Tanggal bebas dinormalisasi ke siklus aligned billing_day pertama
+  # >= tanggal yang diketik (mis. 2026-12-01 dengan billing_day 28
+  # menjadi 2026-12-28; ketik 2026-12-30 menjadi 2027-01-28). Hari
+  # tagih TIDAK ikut tanggal yang diketik - resume hanya memilih
+  # siklus pertamanya. Menyimpan tanggal mentah pernah membuat siklus
+  # 2026-12-01 yang dobel dengan siklus 2026-11-28. Normalisasi juga
+  # harus >= siklus aligned berikutnya yang belum ditagih.
   my %resume_manual;
   for my $id (sort { $a <=> $b } keys %ids) {
     my $v = $form->{"resume_$id"} || '';
@@ -242,7 +244,9 @@ sub reactivation {
       $bday ||= 1;
       my ($next_cycle);
       ($norm, $next_cycle) = $dbh->selectrow_array(qq|
-        SELECT billing_cycle_date(date '$iso', 0, $bday)::text,
+        SELECT (CASE WHEN billing_cycle_date(date '$iso', 0, $bday) >= date '$iso'
+                     THEN billing_cycle_date(date '$iso', 0, $bday)
+                     ELSE billing_cycle_date(date '$iso', 1, $bday) END)::text,
                CASE WHEN s.last_cycle IS NULL THEN NULL
                     WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
                     THEN billing_cycle_date(s.last_cycle, 0, $bday)::text

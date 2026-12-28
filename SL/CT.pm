@@ -745,11 +745,12 @@ sub save {
     }
     # Resume tagihan:
     # - Nilai form yang diubah dari nilai lama: dinormalisasi ke siklus
-    #   aligned billing_day pada bulan tanggal tsb dan divalidasi tidak
-    #   sebelum siklus berikutnya yang belum ditagih. Tanggal bebas
-    #   (mis. 2026-12-01 padahal billing_day 28) tidak lagi disimpan
-    #   mentah: dulu jadi anchor siklus 2026-12-01 dan dobel dengan
-    #   siklus 2026-11-28.
+    #   aligned billing_day pertama >= tanggal tsb (hari tagih TIDAK
+    #   ikut berubah; tanggal resume hanya memilih siklus pertamanya)
+    #   dan divalidasi tidak sebelum siklus berikutnya yang belum
+    #   ditagih. Tanggal bebas (mis. 2026-12-01 padahal billing_day 28)
+    #   tidak lagi disimpan mentah: dulu jadi anchor siklus 2026-12-01
+    #   dan dobel dengan siklus 2026-11-28.
     # - Suspend -> Aktif dengan field resume kosong/tidak diubah:
     #   usulan aligned dihitung ulang (sama Reactivation), bukan resume
     #   lama dipakai lagi. Resume lama dari masa Suspend akan membuat
@@ -779,7 +780,9 @@ sub save {
         $bday = 31 if $bday > 31;
       }
       my ($norm, $next_cycle) = $dbh->selectrow_array(qq|
-        SELECT billing_cycle_date(date '$manual_iso', 0, $bday),
+        SELECT CASE WHEN billing_cycle_date(date '$manual_iso', 0, $bday) >= date '$manual_iso'
+                    THEN billing_cycle_date(date '$manual_iso', 0, $bday)
+                    ELSE billing_cycle_date(date '$manual_iso', 1, $bday) END,
                CASE WHEN s.last_cycle IS NULL THEN NULL
                     WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
                     THEN billing_cycle_date(s.last_cycle, 0, $bday)

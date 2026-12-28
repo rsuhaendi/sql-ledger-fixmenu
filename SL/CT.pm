@@ -799,6 +799,10 @@ sub save {
       # Melewatkannya satu bulan akan meninggalkan celah tagihan yang
       # tidak pernah tertagih. Berhenti menagih sementara pakai Suspend
       # (siklus selama Suspend memang sengaja dilewati saat reaktivasi).
+      # Celah ke periode sebelumnya tertutup: next_cycle selalu >
+      # siklus terakhir yang sudah ditagih, jadi tanggal siklus tidak
+      # pernah mundur. Geser hari tagih hanya mengubah tanggal siklus
+      # berikutnya ke depan, tidak pernah ke periode sebelumnya.
       if (!$resume_now && $next_cycle && $norm ne $next_cycle) {
         $form->error("Resume tagihan ($manual_iso) harus tepat siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday) agar tidak ada celah tagihan. Untuk berhenti menagih sementara, gunakan Status Suspend.");
       }

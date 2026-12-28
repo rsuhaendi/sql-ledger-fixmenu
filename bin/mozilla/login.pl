@@ -164,9 +164,32 @@ sub selectdataset {
   $form->header(1);
 
   print qq|
-<body class=login onload="document.forms[0].password.focus()" />
+<script language="javascript" type="text/javascript">
+<!--
+var agt = navigator.userAgent.toLowerCase();
+var is_major = parseInt(navigator.appVersion);
+var is_nav = ((agt.indexOf('mozilla') != -1) && (agt.indexOf('spoofer') == -1)
+           && (agt.indexOf('compatible') == -1) && (agt.indexOf('opera') == -1)
+	   && (agt.indexOf('webtv') == -1));
+var is_nav4lo = (is_nav && (is_major <= 4));
+
+function jsp() {
+  if (is_nav4lo)
+    document.forms[0].js.value = ""
+  else
+    document.forms[0].js.value = "1"
+}
+// End -->
+</script>
+
+<body class=login onload="jsp(); document.forms[0].password.focus()">
 
 <pre>
+
+
+
+
+
 
 </pre>
 
@@ -179,7 +202,7 @@ sub selectdataset {
 
 <p>
 
-<form method=post action=$form->{script}>
+<form method=post name=main action=$form->{script}>
 
 <input type=hidden name=beenthere value=1>
 
@@ -193,7 +216,7 @@ sub selectdataset {
 	      </tr> 
 	      <tr>
 		<th align=right>|.$locale->text('Password').qq|</th>
-		<td><input class=login type=password name=password size=30 value=$form->{password}></td>
+		<td><input class=login type=password name=password size=30 value="|.$form->quote($form->{password}).qq|"></td>
 	      </tr>
 	      <tr>
 		<th align=right>|.$locale->text('Company').qq|</th>

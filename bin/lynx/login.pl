@@ -149,9 +149,32 @@ sub selectdataset {
   $form->header(1);
 
   print qq|
-<body class=login onload="document.forms[0].password.focus()" />
+<script language="javascript" type="text/javascript">
+<!--
+var agt = navigator.userAgent.toLowerCase();
+var is_major = parseInt(navigator.appVersion);
+var is_nav = ((agt.indexOf('mozilla') != -1) && (agt.indexOf('spoofer') == -1)
+           && (agt.indexOf('compatible') == -1) && (agt.indexOf('opera') == -1)
+	   && (agt.indexOf('webtv') == -1));
+var is_nav4lo = (is_nav && (is_major <= 4));
+
+function jsp() {
+  if (is_nav4lo)
+    document.forms[0].js.value = ""
+  else
+    document.forms[0].js.value = "1"
+}
+// End -->
+</script>
+
+<body class=login onload="jsp(); document.forms[0].password.focus()">
 
 <pre>
+
+
+
+
+
 
 </pre>
 
@@ -164,21 +187,21 @@ sub selectdataset {
 
 <p>
 
-<form method=post action=$form->{script}>
+<form method=post name=main action=$form->{script}>
 
 <input type=hidden name=beenthere value=1>
 
       <table width=100%>
 	<tr>
 	  <td align=center>
-	    <table>
+	    <table style="background: #f8f9fa; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
 	      <tr>
 		<th align=right>|.$locale->text('Name').qq|</th>
 		<td>$form->{login}</td>
 	      </tr> 
 	      <tr>
 		<th align=right>|.$locale->text('Password').qq|</th>
-		<td><input class=login type=password name=password size=30 value=$form->{password}></td>
+		<td><input class=login type=password name=password size=30 style="padding: 12px; border-radius: 8px; border: 1px solid #ccc; width: 200px; font-size: 14px;" value="|.$form->quote($form->{password}).qq|"></td>
 	      </tr>
 	      <tr>
 		<th align=right>|.$locale->text('Company').qq|</th>
@@ -199,7 +222,7 @@ sub selectdataset {
 	      </tr>
 	    </table>
 	    <br>
-	    <input type=submit name=action value="|.$locale->text('Login').qq|">
+	    <input type=submit style="background: linear-gradient(to right, #4CAF50, #45a049); color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 15px; font-weight: bold; transition: all 0.3s ease;" name=action value="|.$locale->text('Login').qq|">
 	  </td>
 	</tr>
       </table>

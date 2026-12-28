@@ -2575,13 +2575,13 @@ sub form_header {
 	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value="$form->{enddate}" style="background-color:#eee;color:#999">|.&js_calendar("main", "enddate").qq|</td>
 	</tr>
 	|.($form->{db} eq 'customer' ? qq|
-	      <tr><td></td><td></td>
-		<th align=right nowrap>Resume Tagihan</th>
-		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
+	      <tr valign=top><td></td><td></td>
+		<th align=right nowrap valign=top>Resume Tagihan</th>
+		<td valign=top><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}"> &nbsp;<span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
 	      </tr>
-	      <tr><td></td><td></td>
-		<th align=right nowrap>Tanggal Hari Tagih</th>
-		<td><input name=billing_day size=3 value="$form->{billing_day}"><br><span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
+	      <tr valign=top><td></td><td></td>
+		<th align=right nowrap valign=top>Tanggal Hari Tagih</th>
+		<td valign=top><input name=billing_day size=3 value="$form->{billing_day}"><br><span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Invoice Terakhir</th>

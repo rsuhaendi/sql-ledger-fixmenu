@@ -237,10 +237,14 @@ sub ar_billed {
              billing_cycle_date(d.first_cycle, g.n, d.billing_day) AS cycle
         FROM due d
         CROSS JOIN LATERAL generate_series(
-          GREATEST(0, (date_part('year',  age(date '$start_sql', d.first_cycle)) * 12
-                     + date_part('month', age(date '$start_sql', d.first_cycle)))::int - 1),
-          GREATEST(0, (date_part('year',  age(date '$end_sql', d.first_cycle)) * 12
-                     + date_part('month', age(date '$end_sql', d.first_cycle)))::int)
+          GREATEST(0, ((date_part('year', date '$start_sql')::int * 12
+                      + date_part('month', date '$start_sql')::int)
+                     - (date_part('year', d.first_cycle)::int * 12
+                      + date_part('month', d.first_cycle)::int)) - 1),
+          GREATEST(0, (date_part('year', date '$end_sql')::int * 12
+                     + date_part('month', date '$end_sql')::int)
+                    - (date_part('year', d.first_cycle)::int * 12
+                     + date_part('month', d.first_cycle)::int))
         ) AS g(n)
     )
     SELECT COALESCE(SUM(s.sellprice), 0)

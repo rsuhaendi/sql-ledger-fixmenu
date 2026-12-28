@@ -147,8 +147,10 @@ my $due_query = q{
       FROM due d
       CROSS JOIN LATERAL generate_series(
         0,
-        GREATEST(0, (date_part('year',  age(current_date, d.first_cycle)) * 12
-                   + date_part('month', age(current_date, d.first_cycle)))::int)
+        GREATEST(0, (date_part('year', current_date)::int * 12
+                   + date_part('month', current_date)::int)
+                  - (date_part('year', d.first_cycle)::int * 12
+                   + date_part('month', d.first_cycle)::int))
       ) AS g(n)
   )
   SELECT s.*, to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,

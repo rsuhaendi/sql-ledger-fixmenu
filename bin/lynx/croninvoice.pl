@@ -240,9 +240,10 @@ sub generate {
     $tax_sth->finish;
     $one->{taxaccounts} = join ' ', @taxes;
 
-    # Guard: jangan dobel untuk customer+cycle yang sama
+    # Guard: jangan dobel untuk customer+cycle yang sama, termasuk invoice
+    # lama yang billing_cycle-nya kosong tetapi transdate-nya = siklus.
     my ($exists_now) = $dbh->selectrow_array(
-      qq|SELECT id FROM ar WHERE customer_id = $row->{customer_id} AND billing_cycle = date '$cycle' LIMIT 1|);
+      qq|SELECT id FROM ar WHERE customer_id = $row->{customer_id} AND (billing_cycle = date '$cycle' OR (billing_cycle IS NULL AND invoice = true AND transdate = date '$cycle')) LIMIT 1|);
     if ($exists_now) {
       push @logs, "SKIP $row->{name} $cycle: sudah ada invoice";
       next;
@@ -405,8 +406,10 @@ sub report {
         FROM due d
         CROSS JOIN LATERAL generate_series(
           0,
-          GREATEST(0, (date_part('year', age(current_date, d.first_cycle)) * 12
-                     + date_part('month', age(current_date, d.first_cycle)))::int)
+          GREATEST(0, (date_part('year', current_date)::int * 12
+                     + date_part('month', current_date)::int)
+                    - (date_part('year', d.first_cycle)::int * 12
+                     + date_part('month', d.first_cycle)::int))
         ) AS g(n)
     )
     SELECT s.customer_id, s.name, s.customernumber, s.address, s.site,

@@ -131,27 +131,34 @@ sub create_links {
       $form->{last_invamount} = $invamount;
       $form->{last_invpaid}   = $invpaid;
 
-      # Usulan resume (acuan abu-abu di form): awal siklus berikutnya setelah
-      # invoice terakhir, minimal awal bulan berjalan - rumus yang sama
-      # dengan halaman Reactivation.
+      # Usulan resume (acuan abu-abu di form): siklus aligned billing_day
+      # bulan berjalan, minimal siklus aligned pertama setelah invoice
+      # terakhir - rumus yang sama dengan halaman Reactivation. Siklus
+      # harus aligned ke billing_day (bukan startdate + 1 bulan kalender
+      # dari invoice terakhir): invoice terakhir di luar anchor (mis.
+      # 2026-12-01 padahal billing_day 28) tidak boleh menggeser resume
+      # ke bulan berikutnya (2027-01-01) sampai customer hilang dari
+      # antrian cron sebulan penuh.
       my ($suggest) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 CASE WHEN date_part('day', c.startdate)::int
-                           <= date_part('day', (date_trunc('month', current_date)
-                                                + interval '1 month - 1 day'))::int
-                      THEN make_date(date_part('year', current_date)::int,
-                                     date_part('month', current_date)::int,
-                                     date_part('day', c.startdate)::int)
-                      ELSE make_date(date_part('year', (date_trunc('month', current_date) - interval '1 day'))::int,
-                                     date_part('month', (date_trunc('month', current_date) - interval '1 day'))::int,
-                                     date_part('day', c.startdate)::int)
-                 END,
-                 (SELECT (max(coalesce(a.billing_cycle, a.transdate))
-                          + interval '1 month')::date
-                    FROM ar a
-                   WHERE a.customer_id = c.id
-                     AND (a.billing_cycle IS NOT NULL OR a.invoice = true)))
-          FROM customer c WHERE c.id = $form->{id}|);
+                 billing_cycle_date(current_date, 0,
+                   coalesce(c.billing_day, date_part('day', c.startdate)::int, 1)),
+                 CASE WHEN s.last_cycle IS NULL
+                      THEN billing_cycle_date(current_date, 0,
+                             coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
+                      WHEN billing_cycle_date(s.last_cycle, 0,
+                             coalesce(c.billing_day, date_part('day', c.startdate)::int, 1)) > s.last_cycle
+                      THEN billing_cycle_date(s.last_cycle, 0,
+                             coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
+                      ELSE billing_cycle_date(s.last_cycle, 1,
+                             coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
+                 END)
+          FROM customer c
+          CROSS JOIN (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
+                        FROM ar a
+                       WHERE a.customer_id = $form->{id}
+                         AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s
+         WHERE c.id = $form->{id}|);
       $form->{resume_suggest} = $suggest;
     }
     
@@ -736,11 +743,20 @@ sub save {
         $network_fields .= "              $f = ".$dbh->quote($val).qq|,\n|;
       }
     }
-    # Resume tagihan: nilai manual dari form (format Preferences/ISO), atau
-    # saat Suspend -> Aktif otomatis: awal siklus berikutnya setelah invoice
-    # terakhir (minimal awal bulan berjalan) - sama seperti halaman
-    # Reactivation. Kosong saat edit biasa = nilai lama tidak diubah.
+    # Resume tagihan:
+    # - Nilai form yang diubah dari nilai lama: dinormalisasi ke siklus
+    #   aligned billing_day pada bulan tanggal tsb dan divalidasi tidak
+    #   sebelum siklus berikutnya yang belum ditagih. Tanggal bebas
+    #   (mis. 2026-12-01 padahal billing_day 28) tidak lagi disimpan
+    #   mentah: dulu jadi anchor siklus 2026-12-01 dan dobel dengan
+    #   siklus 2026-11-28.
+    # - Suspend -> Aktif dengan field resume kosong/tidak diubah:
+    #   usulan aligned dihitung ulang (sama Reactivation), bukan resume
+    #   lama dipakai lagi. Resume lama dari masa Suspend akan membuat
+    #   antrian cron me-backfill siklus selama suspend.
+    # - Edit biasa tanpa mengubah resume: nilai lama tidak disentuh.
     my $cid2 = ($form->{id} || 0) * 1;
+    my $manual_iso = '';
     if ($form->{billing_resume} =~ /\S/) {
       my $num = $form->datetonum($myconfig, $form->{billing_resume});
       my $iso = ($num =~ /^\d{8}$/)
@@ -749,34 +765,56 @@ sub save {
       $form->error("Resume tagihan tidak valid: $form->{billing_resume}") unless $iso;
       my $valid = eval { $dbh->selectrow_array("SELECT date '$iso'") };
       $form->error("Resume tagihan tidak valid: $form->{billing_resume}") unless $valid;
-      my ($last) = $dbh->selectrow_array(qq|
-        SELECT max(coalesce(a.billing_cycle, a.transdate))
-          FROM ar a
-         WHERE a.customer_id = $cid2
-           AND (a.billing_cycle IS NOT NULL OR a.invoice = true)|);
-      if ($last && ($old_resume || '') ne $iso && $iso lt $last) {
-        $form->error("Resume tagihan ($iso) tidak boleh sebelum siklus terakhir yang sudah ditagih ($last).");
+      $manual_iso = $iso;
+    }
+    my $manual_changed = ($manual_iso && $manual_iso ne ($old_resume || ''));
+    if ($manual_changed && $cid2) {
+      my ($db_bday) = $dbh->selectrow_array(qq|
+        SELECT coalesce(billing_day, date_part('day', startdate)::int, 1)
+          FROM customer WHERE id = $cid2|);
+      my $bday = $db_bday || 1;
+      if (defined $form->{billing_day} && $form->{billing_day} =~ /\d+/) {
+        $bday = int($form->{billing_day});
+        $bday = 1 if $bday < 1;
+        $bday = 31 if $bday > 31;
       }
-      $applied_resume = $iso;
-    } elsif ($resume_now) {
+      my ($norm, $next_cycle) = $dbh->selectrow_array(qq|
+        SELECT billing_cycle_date(date '$manual_iso', 0, $bday),
+               CASE WHEN s.last_cycle IS NULL THEN NULL
+                    WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
+                    THEN billing_cycle_date(s.last_cycle, 0, $bday)
+                    ELSE billing_cycle_date(s.last_cycle, 1, $bday) END
+          FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
+                  FROM ar a
+                 WHERE a.customer_id = $cid2
+                   AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s|);
+      if ($next_cycle && $norm lt $next_cycle) {
+        $form->error("Resume tagihan ($manual_iso) tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday).");
+      }
+      $applied_resume = $norm;
+    } elsif ($manual_changed) {
+      $applied_resume = $manual_iso;
+    } elsif ($resume_now && $cid2) {
+      my ($db_bday) = $dbh->selectrow_array(qq|
+        SELECT coalesce(billing_day, date_part('day', startdate)::int, 1)
+          FROM customer WHERE id = $cid2|);
+      my $bday = $db_bday || 1;
+      if (defined $form->{billing_day} && $form->{billing_day} =~ /\d+/) {
+        $bday = int($form->{billing_day});
+        $bday = 1 if $bday < 1;
+        $bday = 31 if $bday > 31;
+      }
       ($applied_resume) = $dbh->selectrow_array(qq|
         SELECT GREATEST(
-                 CASE WHEN date_part('day', c.startdate)::int
-                           <= date_part('day', (date_trunc('month', current_date)
-                                                + interval '1 month - 1 day'))::int
-                      THEN make_date(date_part('year', current_date)::int,
-                                     date_part('month', current_date)::int,
-                                     date_part('day', c.startdate)::int)
-                      ELSE make_date(date_part('year', (date_trunc('month', current_date) - interval '1 day'))::int,
-                                     date_part('month', (date_trunc('month', current_date) - interval '1 day'))::int,
-                                     date_part('day', c.startdate)::int)
-                 END,
-                 (SELECT (max(coalesce(a.billing_cycle, a.transdate))
-                          + interval '1 month')::date
-                    FROM ar a
-                   WHERE a.customer_id = c.id
-                     AND (a.billing_cycle IS NOT NULL OR a.invoice = true)))
-          FROM customer c WHERE c.id = $cid2|);
+                 billing_cycle_date(current_date, 0, $bday),
+                 CASE WHEN s.last_cycle IS NULL THEN billing_cycle_date(current_date, 0, $bday)
+                      WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
+                      THEN billing_cycle_date(s.last_cycle, 0, $bday)
+                      ELSE billing_cycle_date(s.last_cycle, 1, $bday) END)
+          FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
+                  FROM ar a
+                 WHERE a.customer_id = $cid2
+                   AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s|);
     }
     $network_fields .= "              billing_resume = date ".$dbh->quote($applied_resume).",\n" if $applied_resume;
 

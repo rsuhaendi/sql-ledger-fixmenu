@@ -2643,28 +2643,6 @@ sub form_header {
 		<th align=right nowrap>|.$locale->text('Biaya Bulanan').qq|</th>
 		<td><input name=monthly_fee id=monthly_fee size=20 value="$form->{monthly_fee}" readonly tabindex="-1" style="background-color:#eee;border:1px solid #ccc;color:#555;pointer-events:none"></td>
 	      </tr>
-	      <tr>
-		<th align=right nowrap>Resume Tagihan</th>
-		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
-	      </tr>
-	      <tr>
-		<th align=right nowrap>Hari Tagih</th>
-		<td><input name=billing_day size=3 value="$form->{billing_day}"> &nbsp;<i style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</i></td>
-	      </tr>
-	      <tr>
-		<th align=right nowrap>Invoice Terakhir</th>
-		<td nowrap>|.$inv_info.qq|</td>
-	      </tr>
-	      <tr>
-	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
-	 <td>
-	   <select name=isp_status>
-	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
-	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
-	   </select>
-	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
-	 </td>
-	      </tr>
 	      <script>
 	      function lockField(el,lock){
 		if(!el) return;
@@ -2720,7 +2698,7 @@ sub form_header {
 	  $currency
 	  <th align=right>|.$locale->text('Tanggal Registrasi').qq|</th>
 	  <td nowrap><input name=registrationdate size=11 class=date title="$myconfig{dateformat}" value="$form->{registrationdate}">|.&js_calendar("main", "registrationdate").qq|</td>
-	  <td rowspan=3 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
+	  <td rowspan=7 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
 	</tr>
 	<tr>
 	  <td></td><td></td>
@@ -2736,6 +2714,29 @@ sub form_header {
 	  <th align=right>|.$locale->text('Enddate').qq|</th>
 	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value=$form->{enddate}>|.&js_calendar("main", "enddate").qq|</td>
 	</tr>
+	|.($form->{db} eq 'customer' ? qq|
+	      <tr><td></td><td></td>
+		<th align=right nowrap>Resume Tagihan</th>
+		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<i style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</i></td>
+	      </tr>
+	      <tr><td></td><td></td>
+		<th align=right nowrap>Hari Tagih</th>
+		<td><input name=billing_day size=3 value="$form->{billing_day}"> &nbsp;<i style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</i></td>
+	      </tr>
+	      <tr><td></td><td></td>
+		<th align=right nowrap>Invoice Terakhir</th>
+		<td nowrap>|.$inv_info.qq|</td>
+	      </tr>
+	      <tr><td></td><td></td>
+	 <th align=right nowrap>|.$locale->text('Status').qq|</th>
+	 <td>
+	   <select name=isp_status>
+	     <option value="Aktif"|.(($form->{isp_status} || '') eq 'Suspend' ? '' : ' selected').qq|>Aktif</option>
+	     <option value="Suspend"|.(($form->{isp_status} || '') eq 'Suspend' ? ' selected' : '').qq|>Suspend</option>
+	   </select>
+	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
+	 </td>
+	      </tr>| : '').qq|
 	<tr>
 	  <th align=right>|.$locale->text('Discount').qq|</th>
 	  <td><input name=discount class="inputright" size=4 value="$form->{discount}">

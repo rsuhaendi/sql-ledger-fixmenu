@@ -2550,9 +2550,6 @@ sub form_header {
 	   &nbsp;<b style="color:|.(($form->{isp_status} || '') eq 'Suspend' ? '#ff0000' : '#008000').qq|">|.(($form->{isp_status} || '') eq 'Suspend' ? '- - - - -| SUSPEND' : '- - - - -| AKTIF').qq|</b>
 	 </td>
 	      </tr>
-	      <tr>
-		<td colspan=2><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Hari Tagih</b> baru + <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir (sistem menormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
-	      </tr>
 	    </table>
 	  </td>
 	</tr>
@@ -2584,6 +2581,7 @@ sub form_header {
 	  $currency
 	  <th align=right>|.$locale->text('Tanggal Registrasi').qq|</th>
 	  <td nowrap><input name=registrationdate size=11 class=date title="$myconfig{dateformat}" value="$form->{registrationdate}">|.&js_calendar("main", "registrationdate").qq|</td>
+	  <td rowspan=3 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Hari Tagih</b> baru + <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir (otomatis dinormalisasi; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
 	</tr>
 	<tr>
 	  <td></td><td></td>

@@ -2719,8 +2719,8 @@ sub form_header {
 		<td><input name=billing_resume size=11 class=date title="$myconfig{dateformat}" value="$form->{billing_resume}" placeholder="$form->{resume_suggest}">|.&js_calendar("main", "billing_resume").qq| &nbsp;<span style="color:#555">kosong = siklus mengikuti startdate|.($form->{billing_resume} ? ' &middot; <span style="color:#888">cron baseline: '.$form->{resume_suggest}.'</span>' : ' (abu-abu = cron baseline)').qq|</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
-		<th align=right nowrap>Hari Tagih</th>
-		<td><input name=billing_day size=11 value="$form->{billing_day}"> &nbsp;<span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
+		<th align=right nowrap>Tanggal Hari Tagih</th>
+		<td><input name=billing_day size=3 value="$form->{billing_day}"><br><span style="color:#555">tanggal invoice tiap bulan (1-31, kosong = tanggal startdate)</span></td>
 	      </tr>
 	      <tr><td></td><td></td>
 		<th align=right nowrap>Invoice Terakhir</th>

@@ -2559,7 +2559,6 @@ sub form_header {
 	  $currency
 	  <th align=right>|.$locale->text('Tanggal Registrasi').qq|</th>
 	  <td nowrap><input name=registrationdate size=11 class=date title="$myconfig{dateformat}" value="$form->{registrationdate}">|.&js_calendar("main", "registrationdate").qq|</td>
-	  <td rowspan=7 valign=top style="width:300px;border-left:1px solid #ccc;padding-left:8px"><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
 	</tr>
 	<tr>
 	  <td></td><td></td>
@@ -2572,8 +2571,8 @@ sub form_header {
 	</tr>|).qq|
 	<tr>
 	  $pricegroup
-	  <th align=right>|.$locale->text('Enddate').qq|</th>
-	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value=$form->{enddate}>|.&js_calendar("main", "enddate").qq|</td>
+	  <th align=right style="color:#999">|.$locale->text('Enddate').qq|</th>
+	  <td nowrap><input name=enddate size=11 class=date title="$myconfig{dateformat}" value=$form->{enddate} style="background-color:#eee;color:#999">|.&js_calendar("main", "enddate").qq|</td>
 	</tr>
 	|.($form->{db} eq 'customer' ? qq|
 	      <tr><td></td><td></td>
@@ -2692,6 +2691,9 @@ sub form_header {
       </table>
     </td>
   </tr>
+|.($form->{db} eq 'customer' ? qq|  <tr>
+    <td><small><i><b style="color:#856404">Geser Hari Tagih (manual):</b> isi <b>Resume Tagihan</b> = siklus pertama anchor baru yang belum ditagih &gt;= invoice terakhir, lalu <b>Hari Tagih</b> baru (otomatis dinormalisasi ke hari tagih tsb; saat Aktif wajib tepat siklus berikutnya, tidak bisa lompat/mundur). Jangan ubah Cron Startdate. Cek hasil di AR &gt; Status Cron. Jeda tagih sementara pakai Status Suspend, bukan resume jauh.</i></small></td>
+  </tr>| : '').qq|
   <tr>
     <td><hr size=3 noshade></td>
   </tr>

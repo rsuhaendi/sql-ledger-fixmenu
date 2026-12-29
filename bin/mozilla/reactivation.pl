@@ -56,7 +56,7 @@ sub report {
            -- terakhir di luar anchor (mis. 2026-12-01, billing_day 28)
            -- akan menggeser usulan ke 2027-01-01 dan customer hilang
            -- dari antrian cron sampai siklus Januari.
-           GREATEST(
+           to_char(GREATEST(
              billing_cycle_date(current_date, 0,
                coalesce(c.billing_day, date_part('day', c.startdate)::int, 1)),
              CASE WHEN li.cycle_date IS NULL
@@ -68,7 +68,7 @@ sub report {
                          coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
                   ELSE billing_cycle_date(li.cycle_date, 1,
                          coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
-             END) AS resume_suggest,
+             END)::date, 'YYYY-MM-DD') AS resume_suggest,
            e.name AS salesperson,
            concat_ws(', ', NULLIF(addr.address1,''), NULLIF(addr.address2,''),
                           NULLIF(addr.city,''), NULLIF(addr.state,''),
@@ -76,7 +76,7 @@ sub report {
            ls.last_suspend_disp,
            ls.last_suspend_at,
            li.invnumber AS last_invnumber,
-           li.cycle_date AS last_invcycle,
+           to_char(li.cycle_date::date, 'YYYY-MM-DD') AS last_invcycle,
            li.amount AS last_invamount,
            li.paid AS last_invpaid
       FROM customer c

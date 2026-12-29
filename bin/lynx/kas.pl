@@ -130,9 +130,9 @@ sub overdue_days {
   return int(($t2 - $t1) / 86400);
 }
 
-# Tanggal invoice berikutnya (>= hari ini) untuk hari tagih tertentu.
+# Tanggal invoice berikutnya (>= hari ini dan >= billing_resume bila ada).
 sub next_invoice_date {
-  my ($bday, $today) = @_;
+  my ($bday, $today, $resume) = @_;
   return '' unless $bday && $today;
   my $y = int(substr($today, 0, 4));
   my $m = int(substr($today, 5, 2));
@@ -145,7 +145,7 @@ sub next_invoice_date {
     $last = 29 if ($mm == 2 && (($yy % 4 == 0 && $yy % 100 != 0) || $yy % 400 == 0));
     my $dd = ($bday > $last) ? $last : $bday;
     my $cand = sprintf('%04d-%02d-%02d', $yy, $mm, $dd);
-    return $cand if $cand ge $today;
+    return $cand if $cand ge $today && (!$resume || $cand ge $resume);
   }
   return '';
 }
@@ -571,10 +571,11 @@ sub view {
   # setelah invoice dibayar. Tanggal/akun diambil dari setoran deposit
   # terakhir (fallback: baris kelebihan bayar terakhir).
   my $dep_rows = $dbh->selectall_arrayref(qq|
-    SELECT d.name, d.billing_day, d.lastpaid, d.accno, d.acctdesc, n.deposit
+    SELECT d.name, d.billing_day, d.billing_resume, d.lastpaid, d.accno, d.acctdesc, n.deposit
       FROM (
         SELECT DISTINCT ON (c.id) c.id AS cid, c.name,
                coalesce(c.billing_day, date_part('day', c.startdate)::int) AS billing_day,
+               to_char(c.billing_resume, 'YYYY-MM-DD') AS billing_resume,
                a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
           FROM ar a JOIN customer c ON c.id = a.customer_id
           LEFT JOIN LATERAL (
@@ -609,7 +610,7 @@ sub view {
     $depdate = cf_date($depdate) if $depdate;
     my $akun = $d->{acctdesc} || $d->{accno} || '-';
     # Overdue seperti di cash receipts: hitung mundur ke invoice berikutnya.
-    my $nextinv = next_invoice_date($d->{billing_day}, $today_iso);
+    my $nextinv = next_invoice_date($d->{billing_day}, $today_iso, $d->{billing_resume});
     my $overdue = $nextinv ? overdue_days($nextinv, $today_iso) : '';
     $deposit_rows_html .= qq|<tr><td align=left>|.
       ($depdate ? $depdate.' - ' : '').

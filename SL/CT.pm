@@ -853,13 +853,13 @@ sub save {
       # terlewat sebulan. Hitung ulang resume ke siklus berikutnya
       # pada anchor baru agar rantainya tidak putus.
       ($applied_resume) = $dbh->selectrow_array(qq|
-        SELECT CASE WHEN s.last_cycle IS NULL THEN
+        SELECT to_char((CASE WHEN s.last_cycle IS NULL THEN
                       CASE WHEN billing_cycle_date(bc.base_cycle, 0, $form_bday) >= bc.base_cycle
                            THEN billing_cycle_date(bc.base_cycle, 0, $form_bday)
                            ELSE billing_cycle_date(bc.base_cycle, 1, $form_bday) END
                     WHEN billing_cycle_date(s.last_cycle, 0, $form_bday) > s.last_cycle
                     THEN billing_cycle_date(s.last_cycle, 0, $form_bday)
-                    ELSE billing_cycle_date(s.last_cycle, 1, $form_bday) END
+                    ELSE billing_cycle_date(s.last_cycle, 1, $form_bday) END)::date, 'YYYY-MM-DD')
           FROM (SELECT (startdate
                          + (CASE WHEN lower(coalesce(billing_type, '')) = 'prabayar'
                                  THEN interval '0 months' ELSE interval '1 month' END))::date AS base_cycle
@@ -879,12 +879,12 @@ sub save {
         $bday = 31 if $bday > 31;
       }
       ($applied_resume) = $dbh->selectrow_array(qq|
-        SELECT GREATEST(
+        SELECT to_char(GREATEST(
                  billing_cycle_date(current_date, 0, $bday),
                  CASE WHEN s.last_cycle IS NULL THEN billing_cycle_date(current_date, 0, $bday)
                       WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
                       THEN billing_cycle_date(s.last_cycle, 0, $bday)
-                      ELSE billing_cycle_date(s.last_cycle, 1, $bday) END)
+                      ELSE billing_cycle_date(s.last_cycle, 1, $bday) END)::date, 'YYYY-MM-DD')
           FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
                   FROM ar a
                  WHERE a.customer_id = $cid2

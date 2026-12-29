@@ -134,7 +134,7 @@ sub generate {
     # Ambil data customer/paket untuk siklus ini, pastikan masih due.
     my $row = $dbh->selectrow_hashref(qq{
       SELECT c.id AS customer_id, c.name, c.curr, c.employee_id, c.billing_type, c.taxincluded,
-             c.terms, c.isp_status, c.billing_resume,
+             c.terms, c.isp_status, to_char(c.billing_resume, 'YYYY-MM-DD') AS billing_resume,
              p.id AS part_id, p.description AS part_description, p.sellprice,
              a.id AS ar_id
         FROM customer c
@@ -422,7 +422,7 @@ sub report {
         ) AS g(n)
     )
     SELECT s.customer_id, s.name, s.customernumber, s.address, s.site,
-           s.salesperson, s.billing_type, s.isp_status, s.billing_resume,
+           s.salesperson, s.billing_type, s.isp_status, to_char(s.billing_resume, 'YYYY-MM-DD') AS billing_resume,
            s.employee_id, s.part_id, s.terms, s.curr, s.taxincluded,
            s.part_description, s.sellprice AS amount,
            to_char(s.cycle, 'YYYY-MM-DD') AS cycle_iso,

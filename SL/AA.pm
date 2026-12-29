@@ -1069,10 +1069,40 @@ sub transactions {
   my $where = "a.approved = '1'";
   if ($form->{"$form->{vc}_id"} *= 1) {
     $where .= qq| AND a.$form->{vc}_id = $form->{"$form->{vc}_id"}|;
+    # Pilihan Employee - Nama (Outstanding/Transactions): batasi ke
+    # kasbon/deposit milik karyawan itu pada customer generik Employee
+    # Loan (KSB-EMP), seperti filter karyawan di Cash Receipts.
+    if (($form->{vc} || '') eq 'customer'
+        && ($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0) {
+      my $loan_cnum_aa = eval { $dbh->selectrow_array("SELECT customernumber FROM customer WHERE id = ?", undef, $form->{"$form->{vc}_id"}) };
+      if (($loan_cnum_aa || '') eq 'KSB-EMP') {
+        my $leid_aa = $form->{loan_employee_id} * 1;
+        my $kasbon_exists_aa = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'| ) };
+        if ($kasbon_exists_aa) {
+          $where .= qq|
+                       AND (EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id AND k.employee_id = $leid_aa)
+                            OR (NOT EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id) AND coalesce(a.employee_id, 0) = $leid_aa))|;
+        }
+      }
+    }
   } else {
     if ($form->{$form->{vc}}) {
       $var = $form->like(lc $form->{$form->{vc}});
-      $where .= " AND lower(vc.name) LIKE '$var'";
+      if (($form->{vc} || '') eq 'customer') {
+        # Search nama karyawan juga mencocokkan kasbon miliknya pada
+        # customer generik Employee Loan, seperti di Cash Receipts.
+        my $kasbon_exists_n = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'| ) };
+        $where .= qq|
+                     AND (lower(vc.name) LIKE '$var'
+                          OR lower(e.name) LIKE '$var'|;
+        $where .= qq|
+                          OR EXISTS (SELECT 1 FROM kasbon ks WHERE ks.ar_id = a.id AND lower(ks.employee_name) LIKE '$var')|
+          if $kasbon_exists_n;
+        $where .= qq|
+                         )|;
+      } else {
+        $where .= " AND lower(vc.name) LIKE '$var'";
+      }
     }
     if ($form->{"$form->{vc}number"}) {
       $var = $form->like(lc $form->{"$form->{vc}number"});

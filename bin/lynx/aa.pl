@@ -1614,6 +1614,42 @@ sub yes {
 # Tombol "submit" di isian Search: proses filter tanpa pindah halaman.
 sub submit { &search }
 
+# Baris dropdown untuk karyawan berkasbon (Outstanding/Transactions):
+# format Employee - Nama--customer_id_generic--employee_id seperti di
+# Cash > Receipt tunggal, supaya kasbon karyawan bisa dicari/dipilih
+# dari filter customer pada Outstanding AR.
+sub loan_employee_list_aa {
+  my $out = "";
+  return $out unless ($form->{vc} || '') eq 'customer';
+  my $dbh = eval { $form->dbconnect(\%myconfig) };
+  return $out unless $dbh;
+  my $has_kasbon = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'| ) };
+  if ($has_kasbon) {
+    my $rows = eval { $dbh->selectall_arrayref(qq|
+      SELECT DISTINCT coalesce(k.employee_id, a.employee_id) AS eid,
+             coalesce(k.employee_name, e.name) AS ename,
+             c.id AS custid
+        FROM ar a
+        JOIN customer c ON c.id = a.customer_id
+        LEFT JOIN kasbon k ON k.ar_id = a.id
+        LEFT JOIN employee e ON e.id = coalesce(k.employee_id, a.employee_id)
+       WHERE c.customernumber = 'KSB-EMP'
+         AND a.approved = '1' AND a.onhold = '0'
+         AND coalesce(k.employee_id, a.employee_id, 0) > 0
+         AND (EXISTS (SELECT 1 FROM kasbon k2 WHERE k2.ar_id = a.id) OR a.amount != a.paid)
+       ORDER BY ename|, { Slice => {} }) };
+    if ($rows) {
+      for my $r (@$rows) {
+        next unless ($r->{ename} || '') ne '' && ($r->{eid} || 0) > 0;
+        $out .= qq|Employee - $r->{ename}--$r->{custid}--$r->{eid}\n|;
+      }
+    }
+  }
+  $dbh->disconnect;
+  $out;
+}
+
+
 sub search {
 
   # Default kolom yang dicentang di AR Transactions. AP sengaja tidak diubah.
@@ -1649,6 +1685,18 @@ sub search {
     for (@{ $form->{"all_$form->{vc}"} }) {
       next if $name_filter && index(lc($_->{name} || ''), $name_filter) < 0;
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
+    }
+    # Karyawan berkasbon ikut tampil di dropdown (termasuk saat difilter
+    # Search nama karyawan), seperti centang All/Kasbon di Cash Receipts.
+    if (($form->{vc} || '') eq 'customer') {
+      for my $loan_line (split /\n/, &loan_employee_list_aa) {
+        next unless $loan_line ne '';
+        my ($loan_label) = split /--/, $loan_line;
+        my $loan_bare = lc($loan_label || '');
+        $loan_bare =~ s/^employee - //;
+        next if $name_filter && index($loan_bare, $name_filter) < 0 && index(lc($loan_label || ''), $name_filter) < 0;
+        $form->{"select$form->{vc}"} .= qq|$loan_line\n|;
+      }
     }
     # Nilai terakhir yang sudah difilter (untuk JS Enter kedua -> Continue).
     my $cn_js = $form->{customername} || '';
@@ -2011,20 +2059,26 @@ sub search {
 sub transactions {
 
   if ($form->{$form->{vc}}) {
+    # Pilihan Employee - Nama--custid--empid: teruskan employee_id-nya
+    # agar AA->transactions membatasi hasil ke kasbon karyawan itu.
+    my (undef, undef, $loan_emp_sel) = split(/--/, $form->{$form->{vc}});
+    if (($loan_emp_sel || '') =~ /^\d+$/ && $loan_emp_sel > 0) {
+      $form->{loan_employee_id} = $loan_emp_sel * 1;
+    }
     ($form->{$form->{vc}}, $form->{"$form->{vc}_id"}) = split(/--/, $form->{$form->{vc}});
   }
-  
+
   AA->transactions(\%myconfig, \%$form);
 
   $href = "$form->{script}?action=transactions";
-  for (qw(direction oldsort till outstanding path login summary)) { $href .= qq|&$_=$form->{$_}| }
+  for (qw(direction oldsort till outstanding path login summary loan_employee_id)) { $href .= qq|&$_=$form->{$_}| }
   $href .= "&title=".$form->escape($form->{title});
   $href .= "&helpref=".$form->escape($form->{helpref});
 
   $form->sort_order();
   
   $callback = "$form->{script}?action=transactions";
-  for (qw(direction oldsort till outstanding path login summary)) { $callback .= qq|&$_=$form->{$_}| }
+  for (qw(direction oldsort till outstanding path login summary loan_employee_id)) { $callback .= qq|&$_=$form->{$_}| }
   $callback .= "&title=".$form->escape($form->{title},1);
   $callback .= "&helpref=".$form->escape($form->{helpref},1);
 

@@ -270,7 +270,12 @@ sub payment {
 # tertukar dengan customer biasa yang namanya sama.
 sub loan_employee_list {
   my $out = "";
-  return $out unless ($form->{vc} || '') eq 'customer';
+  # Juga untuk Cash > Payment (vendor, type=check): entri Employee - Nama
+  # ditambahkan di akhir daftar vendor saat All dicentang agar karyawan bisa
+  # dicari untuk membuat kasbon lewat checkbox Kasbon. Posting AP biasa
+  # tidak memakai entri ini (dijaga di post_payment).
+  return $out unless ($form->{vc} || '') eq 'customer'
+    || (($form->{type} || '') eq 'check' && ($form->{vc} || '') eq 'vendor');
   my $dbh = eval { $form->dbconnect(\%myconfig) };
   return $out unless $dbh;
   my $has_kasbon = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
@@ -1487,7 +1492,7 @@ sub update_payment {
       
       if (@{ $form->{"all_$form->{vc}"} }) {
         for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }
-        $form->{"select$form->{vc}"} .= &loan_employee_list if $form->{vc} eq 'customer';
+        $form->{"select$form->{vc}"} .= &loan_employee_list;
         $form->{"select$form->{vc}"} = $form->escape($form->{"select$form->{vc}"},1);
       }
       
@@ -2359,7 +2364,7 @@ sub post_payments {
 
 
 
-# Pembuatan kasbon lewat Cash > Receipt (jalur payment tunggal):
+# Pembuatan kasbon lewat Cash > Receipt/Payment (jalur payment tunggal):
 # Amount positif dengan checkbox Kasbon (atau negatif) dan Employee - Nama terpilih membuat kasbon baru
 # (jurnal sama seperti form Kasbon: debit piutang, kredit kas/bank,
 # baris di tabel kasbon) sehingga Daftar Kasbon langsung memuatnya.
@@ -2422,6 +2427,17 @@ sub post_kasbon_via_receipt {
     SELECT id, accno, description FROM chart
      WHERE charttype = 'A' AND accno = ?
        AND (link = 'AR' OR link LIKE 'AR:%' OR link LIKE '%:AR:%' OR link LIKE '%:AR')|, undef, $ar_accno) : undef;
+  if (!$ar_chart && ($form->{type} || '') eq 'check') {
+    # Cash > Payment: dropdown akun di form adalah AP/AP_paid, bukan AR.
+    # Akun piutang kasbon diambil dari chart ber-link AR (dataset ini hanya
+    # satu: 1200 Piutang); ORDER BY accno LIMIT 1 menjaga determinisme
+    # bila kelak ada lebih dari satu akun AR.
+    $ar_chart = $dbh->selectrow_hashref(qq|
+      SELECT id, accno, description FROM chart
+       WHERE charttype = 'A'
+         AND (link = 'AR' OR link LIKE 'AR:%' OR link LIKE '%:AR:%' OR link LIKE '%:AR')
+       ORDER BY accno LIMIT 1|);
+  }
   my $cash_chart = $cash_accno ? $dbh->selectrow_hashref(qq|
     SELECT id, accno, description FROM chart
      WHERE charttype = 'A' AND category = 'A' AND accno = ?
@@ -2512,11 +2528,22 @@ sub post_kasbon_via_receipt {
 
 sub post_payment {
 
-  # Jalur kasbon lewat Receipt: checkbox Kasbon dengan Employee - Nama
+  # Jalur kasbon lewat Receipt/Payment: checkbox Kasbon dengan Employee - Nama
   # terpilih membuat kasbon baru; tanpa konteks itu check_form menolak.
-  if (!$form->{batch} && ($form->{type} || '') eq 'receipt'
+  my (undef, undef, $sel_emp_post) = split /--/, ($form->{$form->{vc}} || '');
+  my $emp_selected_post = ((($sel_emp_post || '') =~ /^\d+$/ && $sel_emp_post > 0)
+    || (($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0));
+  if (!$form->{batch} && (($form->{type} || '') eq 'receipt' || ($form->{type} || '') eq 'check')
       && ($form->{kasbon_create}
+          || (($form->{type} || '') eq 'check' && $emp_selected_post)
           || $form->parse_amount(\%myconfig, $form->{amount}) < 0)) {
+    if (($form->{type} || '') eq 'check' && $emp_selected_post && !$form->{kasbon_create}
+        && $form->parse_amount(\%myconfig, $form->{amount}) >= 0) {
+      # Di Cash Payment entri Employee hanya untuk membuat kasbon: tanpa
+      # checkbox Kasbon jangan sampai terposting sebagai pembayaran AP
+      # ke vendor semu (id dropdown adalah customer Employee Loan).
+      $form->error('Di Cash > Payment, centang Kasbon untuk membuat kasbon dengan Employee - Nama terpilih. Untuk deposit/pelunasan kasbon gunakan Cash > Receipt.');
+    }
     &post_kasbon_via_receipt;
     return;
   }
@@ -2849,6 +2876,13 @@ sub check_openvc {
         $form->{"$form->{vc}_id"} = $new_id;
         AA->get_name(\%myconfig, \%$form);
         $form->{$form->{vc}} = $form->{"old$form->{vc}"} = $new_val;
+        if ((($new_emp || '') =~ /^\d+$/ && $new_emp > 0) && ($form->{vc} || '') eq 'vendor') {
+          # Entri Employee di Cash Payment: id pada dropdown adalah customer
+          # Employee Loan (KSB-EMP), bukan vendor; tampilkan nomor generiknya
+          # agar tidak tertukar dengan vendor lain.
+          $form->{vendornumber} = 'KSB-EMP';
+          $form->{loan_display_name} = $new_name;
+        }
       } else {
         &check_name($form->{vc});
       }

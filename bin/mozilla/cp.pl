@@ -724,7 +724,7 @@ javascript:window.history.forward(1);
     $kasbon_row = qq|
               <tr>
                 <th align=right nowrap>&nbsp;</th>
-                <td colspan=3><input type=checkbox class=checkbox name=kasbon value="1" $kasbon_checked> |.$locale->text('Kasbon').qq|</td>
+                <td colspan=3><input type=checkbox class=checkbox name=kasbon value="1" $kasbon_checked onChange="javascript:document.main.submit()"> |.$locale->text('Kasbon').qq|</td>
               </tr>
 |;
   }

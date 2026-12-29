@@ -1886,6 +1886,9 @@ javascript:window.history.forward(1);
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business paymentmethod printer));
   $form->hide_form(map { "select$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount", "$form->{vc}"));
+  # Jangan pakai bentuk kurung-kurawal-ternary langsung di string qq:
+  # itu referensi simbolik ke variabel $checked (kosong), bukan nilai ternary.
+  my $kasbon_create_checked = ($form->{kasbon_create} ? 'checked' : '');
 
   print qq|
 
@@ -1966,7 +1969,7 @@ javascript:window.history.forward(1);
               </tr>
               <tr>
                 <th align=right nowrap>&nbsp;</th>
-                <td colspan=3><input type=checkbox class=checkbox name=kasbon_create value="1" ${($form->{kasbon_create} ? 'checked' : '')}> |.$locale->text('Kasbon').qq|</td>
+                <td colspan=3><input type=checkbox class=checkbox name=kasbon_create value="1" $kasbon_create_checked> |.$locale->text('Kasbon').qq|</td>
               </tr>
               <tr>
                 <th align=right nowrap>|.$locale->text('Amount').qq|</th>

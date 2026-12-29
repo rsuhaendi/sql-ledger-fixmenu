@@ -3182,15 +3182,15 @@ pdf--PDF|;
 
   my $cf_anim_section = qq~
 <table width=100% style="margin-top:10px; margin-bottom:10px">
+  <tr>
+    <td nowrap valign=center><label><b>Card Jam Live</b></label></td>
+    <td colspan=2><label><input type=radio name=cf_clock_show value=Y$cf_show_y_ck> Tampilkan</label> <label><input type=radio name=cf_clock_show value=N$cf_show_n_ck> Sembunyikan</label> <span style="color:#666">di halaman CashFlow</span></td>
+  </tr>
   <tr><th align=left colspan=3 style="padding:4px 2px; border-bottom:1px solid #999">Animasi Tengah Kartu Jam (halaman Kas)</th></tr>
   <tr><td colspan=3 style="color:#666; padding:4px 2px">Pilih animasi dari dropdown, pratinjau langsungnya muncul di bawah, lalu Simpan. Berlaku untuk akun Anda.</td></tr>
   <tr>
     <td nowrap valign=center><label><b>Animasi</b></label></td>
     <td colspan=2><select name=cf_clock_anim id=cfAnimSelect onChange="cfAnimPreview(this.value)">$cf_anim_options</select></td>
-  </tr>
-  <tr>
-    <td nowrap valign=center><label><b>Card Jam Live</b></label></td>
-    <td colspan=2><label><input type=radio name=cf_clock_show value=Y$cf_show_y_ck> Tampilkan</label> <label><input type=radio name=cf_clock_show value=N$cf_show_n_ck> Sembunyikan</label> <span style="color:#666">di halaman CashFlow</span></td>
   </tr>
   <tr><td colspan=3 style="color:#666" id=cfAnimDesc>$cf_anim_desc_cur</td></tr>
   <tr><td colspan=3>$cf_anim_previews</td></tr>

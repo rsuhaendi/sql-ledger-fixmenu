@@ -587,6 +587,7 @@ sub view {
              LIMIT 1
           ) ch ON true
          WHERE a.approved = '1' AND a.paid > 0
+           AND coalesce(c.customernumber, '') <> 'KSB-EMP'
            AND (a.invoice = false OR a.paid > a.amount + 0.005)
          ORDER BY c.id,
                   CASE WHEN a.invoice = false THEN 0 ELSE 1 END,
@@ -595,7 +596,7 @@ sub view {
       JOIN (
         SELECT c.id AS cid, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
           FROM ar a JOIN customer c ON c.id = a.customer_id
-         WHERE a.approved = '1'
+         WHERE a.approved = '1' AND coalesce(c.customernumber, '') <> 'KSB-EMP'
          GROUP BY c.id
         HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
       ) n ON n.cid = d.cid
@@ -618,6 +619,74 @@ sub view {
       htmlescape($d->{name}).
       qq|</td><td align=right style="color:#0a7d12" title="Deposit">$overdue&nbsp;</td><td align=left>|.htmlescape($akun).
       qq|</td><td align=right>|.$fmt->($d->{deposit}).qq|</td></tr>|;
+}
+  # Deposit Employee: sisa deposit karyawan pada customer generik Employee
+  # Loan (KSB-EMP), per karyawan. Ditampilkan pada tabel tersendiri di
+  # atas Deposit Customer dengan nama karyawan saja (tanpa awalan
+  # Kasbon, karena ini tabel deposit). OverDue deposit HR dihitung
+  # + hari sejak deposit terakhir (hijau); deposit invoice customer
+  # biasa di atas tidak berubah. Total $customer_deposit_total tetap
+  # mencakup HR agar snapshot/outstanding tidak berubah.
+  my $hr_dep_rows = [];
+  if (eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) }) {
+    $hr_dep_rows = $dbh->selectall_arrayref(qq|
+    SELECT e.name, d.lastpaid, d.accno, d.acctdesc, n.deposit
+      FROM (
+        SELECT DISTINCT ON (coalesce(k.employee_id, a.employee_id))
+               coalesce(k.employee_id, a.employee_id) AS empkey,
+               a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          LEFT JOIN kasbon k ON k.ar_id = a.id
+          LEFT JOIN LATERAL (
+            SELECT ch2.accno, ch2.description
+              FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+             WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+             ORDER BY abs(ac2.amount) DESC
+             LIMIT 1
+          ) ch ON true
+         WHERE c.customernumber = 'KSB-EMP' AND a.approved = '1' AND a.paid > 0
+           AND (a.invoice = false OR a.paid > a.amount + 0.005)
+           AND coalesce(k.employee_id, a.employee_id, 0) > 0
+         ORDER BY coalesce(k.employee_id, a.employee_id),
+                  CASE WHEN a.invoice = false THEN 0 ELSE 1 END,
+                  a.datepaid DESC NULLS LAST
+      ) d
+      JOIN (
+        SELECT coalesce(k.employee_id, a.employee_id) AS empkey,
+               SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          LEFT JOIN kasbon k ON k.ar_id = a.id
+         WHERE c.customernumber = 'KSB-EMP' AND a.approved = '1'
+           AND coalesce(k.employee_id, a.employee_id, 0) > 0
+         GROUP BY coalesce(k.employee_id, a.employee_id)
+        HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
+      ) n ON n.empkey = d.empkey
+      JOIN employee e ON e.id = d.empkey
+     ORDER BY d.lastpaid DESC NULLS LAST, e.name|, { Slice => {} });
+  }
+  my $hr_dep_total = 0;
+  my $hr_deposit_rows_html = '';
+  for my $d (@$hr_dep_rows) {
+    $hr_dep_total += $d->{deposit};
+    my $depdate = $d->{lastpaid} || '';
+    $depdate =~ s/\D//g;
+    my $overdue = overdue_days(fmt_ymd($depdate), $today_iso);
+    $hr_deposit_rows_html .= qq|<tr><td align=left>|.
+      ($depdate ? cf_date($depdate).' - ' : '').
+      htmlescape($d->{name}).
+      qq|</td><td align=right style="color:#0a7d12" title="Deposit">$overdue&nbsp;</td><td align=left>|.htmlescape($d->{acctdesc} || $d->{accno} || '-').
+      qq|</td><td align=right>|.$fmt->($d->{deposit}).qq|</td></tr>|;
+  }
+  my $hr_dep_count = scalar @$hr_dep_rows;
+  my $hr_deposit_table_html = '';
+  if ($hr_dep_count) {
+    $hr_deposit_table_html = qq|
+    <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse; table-layout:fixed">
+      <colgroup><col style="width:55%"><col style="width:10%"><col style="width:17%"><col style="width:18%"></colgroup>
+      <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Employee</th></tr>
+      $hr_deposit_rows_html
+      <tr><td align=left colspan=3 style="border-top:1px solid #999"></td><td align=right style="border-top:1px solid #999"><b>|.$fmt->($hr_dep_total).qq|</b></td></tr>
+    </table>|;
   }
 
   # Ringkasan pelanggan aktif/suspend
@@ -634,7 +703,8 @@ sub view {
     'Rincian Outstanding AP:',
     'AP belum dibayar ('.$ap_open_count.' tagihan): '.$fmt->($ap_outstanding),
     'Komisi belum dibayar ('.$commission_count.' baris): '.$fmt->($commission_outstanding),
-    'Deposit customer ('.$deposit_customer_count.' customer): '.$fmt->($customer_deposit_total),
+    'Deposit Employee ('.$hr_dep_count.' karyawan): '.$fmt->($hr_dep_total),
+    'Deposit customer ('.($deposit_customer_count - ($hr_dep_count ? 1 : 0)).' customer): '.$fmt->($customer_deposit_total - $hr_dep_total),
     'Proyeksi PPN+BHP USO Accrual: '.$fmt->($proj_total_acc),
     'Total: '.$fmt->($outstanding_ap_acc),
   );
@@ -1101,6 +1171,7 @@ $base_hidden
     </table>
   </td>
   <td width=40% style="padding-left:16px">
+    $hr_deposit_table_html
     <table width=100% border=0 cellspacing=0 cellpadding=4 style="margin-bottom:8px; border-collapse:collapse; table-layout:fixed">
       <colgroup><col style="width:55%"><col style="width:10%"><col style="width:17%"><col style="width:18%"></colgroup>
       <tr><th colspan=4 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Customer</th></tr>
@@ -1614,6 +1685,7 @@ sub cashflow_print_data {
              LIMIT 1
           ) ch ON true
          WHERE a.approved = '1' AND a.paid > 0
+           AND coalesce(c.customernumber, '') <> 'KSB-EMP'
            AND (a.invoice = false OR a.paid > a.amount + 0.005) $asof_ar
          ORDER BY c.id,
                   CASE WHEN a.invoice = false THEN 0 ELSE 1 END,
@@ -1622,7 +1694,7 @@ sub cashflow_print_data {
       JOIN (
         SELECT c.id AS cid, SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
           FROM ar a JOIN customer c ON c.id = a.customer_id
-         WHERE a.approved = '1' $asof_ar
+         WHERE a.approved = '1' AND coalesce(c.customernumber, '') <> 'KSB-EMP' $asof_ar
          GROUP BY c.id
         HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
       ) n ON n.cid = d.cid
@@ -1636,6 +1708,53 @@ sub cashflow_print_data {
   }
   $d{dep_rows} = $dep_rows;
   $d{dep_total} = $dep_total;
+  # Deposit Employee historis: sama seperti halaman utama, per karyawan pada
+  # customer generik Employee Loan, dibatasi tanggal $asof.
+  $d{hr_dep_rows} = [];
+  $d{hr_dep_total} = 0;
+  if (eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) }) {
+    $d{hr_dep_rows} = $dbh->selectall_arrayref(qq|
+    SELECT e.name, d.lastpaid, d.accno, d.acctdesc, n.deposit
+      FROM (
+        SELECT DISTINCT ON (coalesce(k.employee_id, a.employee_id))
+               coalesce(k.employee_id, a.employee_id) AS empkey,
+               a.datepaid AS lastpaid, ch.accno, ch.description AS acctdesc
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          LEFT JOIN kasbon k ON k.ar_id = a.id
+          LEFT JOIN LATERAL (
+            SELECT ch2.accno, ch2.description
+              FROM acc_trans ac2 JOIN chart ch2 ON ch2.id = ac2.chart_id
+             WHERE ac2.trans_id = a.id AND ch2.accno LIKE '10%'
+             ORDER BY abs(ac2.amount) DESC
+             LIMIT 1
+          ) ch ON true
+         WHERE c.customernumber = 'KSB-EMP' AND a.approved = '1' AND a.paid > 0
+           AND (a.invoice = false OR a.paid > a.amount + 0.005)
+           AND coalesce(k.employee_id, a.employee_id, 0) > 0 $asof_ar
+         ORDER BY coalesce(k.employee_id, a.employee_id),
+                  CASE WHEN a.invoice = false THEN 0 ELSE 1 END,
+                  a.datepaid DESC NULLS LAST
+      ) d
+      JOIN (
+        SELECT coalesce(k.employee_id, a.employee_id) AS empkey,
+               SUM(GREATEST(a.paid - a.amount, 0)) AS deposit
+          FROM ar a JOIN customer c ON c.id = a.customer_id
+          LEFT JOIN kasbon k ON k.ar_id = a.id
+         WHERE c.customernumber = 'KSB-EMP' AND a.approved = '1'
+           AND coalesce(k.employee_id, a.employee_id, 0) > 0 $asof_ar
+         GROUP BY coalesce(k.employee_id, a.employee_id)
+        HAVING SUM(GREATEST(a.paid - a.amount, 0)) > 0.005
+      ) n ON n.empkey = d.empkey
+      JOIN employee e ON e.id = d.empkey
+     ORDER BY d.lastpaid DESC NULLS LAST, e.name|, { Slice => {} });
+    for my $dd (@{ $d->{hr_dep_rows} }) {
+      $d{hr_dep_total} += $dd->{deposit};
+      my $depdate = $dd->{lastpaid} || '';
+      $depdate =~ s/\D//g;
+      $dd->{dispdate} = $depdate ? cf_date($depdate) : '';
+    }
+  }
+
 
   $d{ar_omset} = $ar_omset;
   $d{ar_paid} = $ar_paid;
@@ -2046,7 +2165,19 @@ sub laporan_bulanan_print {
   $dep_html .= qq|<tr><td colspan=3 style="padding:0;border-top:1px solid #999"></td></tr>
 <tr><td colspan=2></td><td align=right><b>|.$fmt->($d->{dep_total}).qq|</b></td></tr>
 </table>|;
-  $form->{dep_table} = $dep_html;
+  my $hr_dep_html = '';
+  if (@{ $d->{hr_dep_rows} || [] }) {
+    $hr_dep_html = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
+  <tr><th colspan=3 align=left style="padding:4px 2px;border-bottom:1px solid #999">Deposit Employee</th></tr>|;
+    for my $dd (@{ $d->{hr_dep_rows} }) {
+      my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
+      $hr_dep_html .= qq|<tr><td align=left >|.($dd->{dispdate} ? htmlescape($dd->{dispdate}).' - ' : '').htmlescape($dd->{name}).qq|</td><td align=left >|.htmlescape($akun).qq|</td><td align=right >|.$fmt->($dd->{deposit}).qq|</td></tr>|;
+    }
+    $hr_dep_html .= qq|<tr><td colspan=3 style="padding:0;border-top:1px solid #999"></td></tr>
+<tr><td colspan=2></td><td align=right><b>|.$fmt->($d->{hr_dep_total}).qq|</b></td></tr>
+</table>|;
+  }
+  $form->{dep_table} = $hr_dep_html . $dep_html;
 
   $form->{komisi_table} = qq|<table width=100% border=0 cellpadding=3 style="border-collapse:collapse; margin-bottom:10px">
   <tr><th colspan=2 align=left style="padding:4px 2px;border-bottom:1px solid #999">Komisi Marketing</th></tr>
@@ -2250,6 +2381,21 @@ sub laporan_bulanan_print {
   }
   push @dep_tex, '\\hline';
   push @dep_tex, '\\multicolumn{2}{r}{} & '.$fmt->($d->{dep_total}).' \\\\';
+  my @hr_dep_tex;
+  if (@{ $d->{hr_dep_rows} || [] }) {
+    push @hr_dep_tex, '\\textbf{Deposit Employee}\\\\';
+    push @hr_dep_tex, '\\begin{tabular*}{\\textwidth}{@{\\extracolsep{\\fill}}llr@{}}';
+    push @hr_dep_tex, '\\hline';
+    for my $dd (@{ $d->{hr_dep_rows} }) {
+      my $akun = $dd->{acctdesc} || $dd->{accno} || '-';
+      my $nm = ($dd->{dispdate} ? $dd->{dispdate}.' - ' : '').$dd->{name};
+      push @hr_dep_tex, join(' & ', map { $tex_esc->($_) } ($nm, $akun, $fmt->($dd->{deposit}))).' \\\\';
+    }
+    push @hr_dep_tex, '\\hline';
+    push @hr_dep_tex, '\\multicolumn{2}{r}{} & '.$fmt->($d->{hr_dep_total}).' \\\\';
+    push @hr_dep_tex, '\\end{tabular*}';
+  }
+  $form->{hr_dep_tex} = join("\n", @hr_dep_tex);
   $form->{dep_tex} = join("\n", @dep_tex);
 
   $form->{status_tex} = $tex_esc->($d->{period_text}.'  Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});

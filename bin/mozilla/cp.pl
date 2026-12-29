@@ -917,8 +917,18 @@ sub invoices_due {
     } @row_order;
   } elsif ($sort_field eq 'name') {
     my $dir = ($sort_dir eq 'DESC') ? -1 : 1;
+    # Baris kasbon ditampilkan sebagai "Kasbon - Nama": urutkan memakai
+    # label tampilannya supaya semua baris Kasbon - ... berderet
+    # berkelompok dan mudah dicari, bukan tersebar menurut nama
+    # karyawan mentahnya di antara customer biasa.
+    my $name_key = sub {
+      my $n = $form->{"name_$_[0]"} || '';
+      my $is_loan_row = (($form->{vc} || '') eq 'customer' && $n ne ''
+        && ($form->{"loanempid_$_[0]"} || '') =~ /^\d+$/ && $form->{"loanempid_$_[0]"} > 0);
+      return lc($is_loan_row ? "Kasbon - $n" : $n);
+    };
     @row_order = sort {
-      (lc($form->{"name_$a"} || '') cmp lc($form->{"name_$b"} || '')) * $dir || ($a <=> $b)
+      ($name_key->($a) cmp $name_key->($b)) * $dir || ($a <=> $b)
     } @row_order;
   }
 

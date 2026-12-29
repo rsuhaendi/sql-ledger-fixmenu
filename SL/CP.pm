@@ -498,6 +498,21 @@ sub get_openinvoices {
                  AND lower(vc.name) LIKE '$name'|;
   }
 
+  # Checkbox Kasbon pada Cash > Receipts: bila tidak dicentang,
+  # transaksi kasbon disembunyikan dari daftar -- transaksi yang punya
+  # baris di tabel kasbon maupun transaksi customer generik Employee
+  # Loan (customernumber KSB-EMP). Tanpa kasbon_filter (alur lain,
+  # mis. tampilan detail satu customer) perilaku lama dipertahankan:
+  # kasbon tetap ikut ditampilkan.
+  if (($form->{payment} || '') eq 'payments' && $form->{vc} eq 'customer'
+      && exists $form->{kasbon_filter} && !$form->{kasbon}) {
+    my $kasbon_exists = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+    $where .= qq|
+                 AND NOT EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id)| if $kasbon_exists;
+    $where .= qq|
+                 AND coalesce(vc.customernumber, '') <> 'KSB-EMP'|;
+  }
+
   # Filter nominal invoice (Amount). Gunakan field khusus filter; field
   # amount pada halaman pembayaran berisi total yang dibayar dan tidak
   # boleh ikut menyaring daftar invoice.

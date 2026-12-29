@@ -624,7 +624,33 @@ javascript:window.history.forward(1);
 |;
 
   $form->hide_form(qw(defaultcurrency closedto vc type formname arap ARAP title payment batch batchid batchnumber batchdescription transdate edit voucherid employee cdt precision));
-  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount amountfilter));
+  # Checkbox Kasbon di atas baris Invoice Date (khusus Cash > Receipts):
+  # default tidak tercentang, jadi saat tombol Update ditekan
+  # transaksi kasbon (customer generik Employee Loan) disembunyikan
+  # dari daftar. Bila checkbox dicentang, kasbon ikut ditampilkan;
+  # bila tidak, CP::get_openinvoices menyembunyikan transaksi kasbon.
+  # kasbon_filter menandai form yang sudah menampilkan checkbox ini,
+  # supaya checkbox yang tidak dicentang (tidak ikut terkirim oleh
+  # browser) bisa dibedakan dari halaman yang belum pernah submit.
+  $kasbon_row = "";
+  if ($form->{type} eq 'receipt') {
+    if (!exists $form->{kasbon_filter}) {
+      $form->{kasbon} = "";
+      $form->{oldkasbon} = "";
+    }
+    $form->{kasbon_filter} = "1";
+    $form->{oldkasbon} = $form->{kasbon} if !exists $form->{oldkasbon};
+    my $kasbon_checked = ($form->{kasbon}) ? "checked" : "";
+    $kasbon_row = qq|
+              <tr>
+                <th align=right nowrap>&nbsp;</th>
+                <td colspan=3><input type=checkbox class=checkbox name=kasbon value="1" $kasbon_checked> |.$locale->text('Kasbon').qq|</td>
+              </tr>
+|;
+  }
+
+  $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount amountfilter kasbon));
+  $form->hide_form(qw(kasbon_filter)) if $form->{type} eq 'receipt';
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business language account paymentmethod printer));
   $form->hide_form(map { "select$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{ARAP}_discount"));
@@ -646,6 +672,7 @@ javascript:window.history.forward(1);
         <tr valign=top>
 	  <td>
 	    <table>
+	      $kasbon_row
 	      <tr>
 		<th align=right>|.$locale->text('Invoice Date').qq|</th>
 		<td>
@@ -1049,6 +1076,17 @@ sub update { &{"update_$form->{payment}"} }
 
 
 sub update_payments {
+  # Checkbox Kasbon: checkbox yang tidak dicentang tidak ikut terkirim
+  # oleh browser, jadi normalkan dari kasbon_filter (1 = tercentang,
+  # "" = tidak tercentang). Tanpa kasbon_filter pakai default:
+  # tidak tercentang, kasbon disembunyikan.
+  if (exists $form->{kasbon_filter}) {
+    $form->{kasbon} = ($form->{kasbon}) ? "1" : "";
+  } else {
+    $form->{kasbon} = "";
+  }
+
+
 
   for (1 .. $form->{rowcount}) {
     if ($form->{"detail_$_"}) {
@@ -1062,7 +1100,7 @@ sub update_payments {
 
   $form->{exchangerate} = $form->check_exchangerate(\%myconfig, $form->{currency}, $form->{datepaid});
   my $filters_changed = 0;
-  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amountfilter") {
+  for ("datepaid", "duedatefrom", "duedateto", "transdatefrom", "transdateto", "department", "business", "currency", "$form->{ARAP}", "$form->{ARAP}_paid", "paymentmethod", "customername", "amountfilter", "kasbon") {
     if ($form->{$_} ne $form->{"old$_"}) {
       $filters_changed = 1;
     }

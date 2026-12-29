@@ -790,15 +790,21 @@ sub save {
         $bday = 1 if $bday < 1;
         $bday = 31 if $bday > 31;
       }
+      # Tanggal wajib ISO YYYY-MM-DD via to_char, bukan ::text/date polos:
+      # keduanya dikembalikan DBD::Pg sebagai mm-dd-yyyy mengikuti
+      # DateStyle POSTGRES, US, sehingga lt/ne di Perl salah urutan
+      # lintas bulan/tahun (mis. '01-18-2027' lt '12-18-2026'): kasus
+      # Teh Nia saat reaktivasi via Edit Customer. ISO: urutan string =
+      # kronologis, dan tetap valid untuk date '...' di hilir.
       my ($norm, $next_cycle, $floor_cycle) = $dbh->selectrow_array(qq|
-        SELECT CASE WHEN billing_cycle_date(date '$manual_iso', 0, $bday) >= date '$manual_iso'
+        SELECT to_char((CASE WHEN billing_cycle_date(date '$manual_iso', 0, $bday) >= date '$manual_iso'
                     THEN billing_cycle_date(date '$manual_iso', 0, $bday)
-                    ELSE billing_cycle_date(date '$manual_iso', 1, $bday) END,
+                    ELSE billing_cycle_date(date '$manual_iso', 1, $bday) END)::date, 'YYYY-MM-DD'),
                CASE WHEN s.last_cycle IS NULL THEN NULL
                     WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
-                    THEN billing_cycle_date(s.last_cycle, 0, $bday)
-                    ELSE billing_cycle_date(s.last_cycle, 1, $bday) END,
-               billing_cycle_date(current_date, 0, $bday)::text
+                    THEN to_char(billing_cycle_date(s.last_cycle, 0, $bday)::date, 'YYYY-MM-DD')
+                    ELSE to_char(billing_cycle_date(s.last_cycle, 1, $bday)::date, 'YYYY-MM-DD') END,
+               to_char(billing_cycle_date(current_date, 0, $bday)::date, 'YYYY-MM-DD')
           FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
                   FROM ar a
                  WHERE a.customer_id = $cid2

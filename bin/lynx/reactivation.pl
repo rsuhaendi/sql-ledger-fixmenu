@@ -243,15 +243,21 @@ sub reactivation {
           FROM customer WHERE id = $id|);
       $bday ||= 1;
       my ($next_cycle, $floor_cycle);
+      # Tanggal wajib ISO YYYY-MM-DD via to_char, bukan ::text: DateStyle
+      # aplikasi (POSTGRES, US) membuat ::text berformat mm-dd-yyyy,
+      # sehingga perbandingan string Perl (lt) salah urutan lintas
+      # bulan/tahun - mis. '01-18-2027' lt '12-18-2026' dianggap true
+      # (kasus Teh Nia: usulan Jan-2027 ditolak sebagai "sebelum
+      # siklus bulan berjalan" Des-2026). ISO: urutan string = kronologis.
       ($norm, $next_cycle, $floor_cycle) = $dbh->selectrow_array(qq|
-        SELECT (CASE WHEN billing_cycle_date(date '$iso', 0, $bday) >= date '$iso'
+        SELECT to_char((CASE WHEN billing_cycle_date(date '$iso', 0, $bday) >= date '$iso'
                      THEN billing_cycle_date(date '$iso', 0, $bday)
-                     ELSE billing_cycle_date(date '$iso', 1, $bday) END)::text,
+                     ELSE billing_cycle_date(date '$iso', 1, $bday) END)::date, 'YYYY-MM-DD'),
                CASE WHEN s.last_cycle IS NULL THEN NULL
                     WHEN billing_cycle_date(s.last_cycle, 0, $bday) > s.last_cycle
-                    THEN billing_cycle_date(s.last_cycle, 0, $bday)::text
-                    ELSE billing_cycle_date(s.last_cycle, 1, $bday)::text END,
-               billing_cycle_date(current_date, 0, $bday)::text
+                    THEN to_char(billing_cycle_date(s.last_cycle, 0, $bday)::date, 'YYYY-MM-DD')
+                    ELSE to_char(billing_cycle_date(s.last_cycle, 1, $bday)::date, 'YYYY-MM-DD') END,
+               to_char(billing_cycle_date(current_date, 0, $bday)::date, 'YYYY-MM-DD')
           FROM (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
                   FROM ar a
                  WHERE a.customer_id = $id

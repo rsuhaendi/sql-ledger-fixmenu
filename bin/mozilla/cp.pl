@@ -264,8 +264,10 @@ sub payment {
 # (Cash > Receipt tunggal, saat All dicentang): format
 # Nama--customer_id_generic--employee_id supaya nama karyawan bisa
 # dicari/dipilih seperti customer biasa, tetapi pembayaran tetap
-# tercatat ke customer generik Employee Loan. Hanya karyawan dengan
-# kasbon terbuka (amount != paid) yang dimasukkan.
+# tercatat ke customer generik Employee Loan. Semua karyawan yang
+# pernah berkasbon dimasukkan, termasuk yang kasbonnya sudah lunas
+# (untuk input deposit); label diberi akhiran (Kasbon) supaya tidak
+# tertukar dengan customer biasa yang namanya sama.
 sub loan_employee_list {
   my $out = "";
   return $out unless ($form->{vc} || '') eq 'customer';
@@ -282,13 +284,14 @@ sub loan_employee_list {
         LEFT JOIN kasbon k ON k.ar_id = a.id
         LEFT JOIN employee e ON e.id = coalesce(k.employee_id, a.employee_id)
        WHERE c.customernumber = 'KSB-EMP'
-         AND a.amount != a.paid AND a.approved = '1' AND a.onhold = '0'
+         AND a.approved = '1' AND a.onhold = '0'
          AND coalesce(k.employee_id, a.employee_id, 0) > 0
+         AND (EXISTS (SELECT 1 FROM kasbon k2 WHERE k2.ar_id = a.id) OR a.amount != a.paid)
        ORDER BY ename|, { Slice => {} }) };
     if ($rows) {
       for my $r (@$rows) {
         next unless ($r->{ename} || '') ne '' && ($r->{eid} || 0) > 0;
-        $out .= qq|$r->{ename}--$r->{custid}--$r->{eid}\n|;
+        $out .= qq|$r->{ename} (Kasbon)--$r->{custid}--$r->{eid}\n|;
       }
     }
   }

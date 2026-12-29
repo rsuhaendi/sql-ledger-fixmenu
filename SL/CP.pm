@@ -456,10 +456,6 @@ sub get_openinvoices {
 
   # remove locks
   $form->remove_locks($myconfig, $dbh, $form->{arap});
-  # Kunci yang sudah kedaluwarsa dibersihkan di sini juga (bukan hanya
-  # saat create_lock) supaya query di bawah tidak menyembunyikan
-  # invoice karena kunci lama pengguna lain yang sudah tidak aktif.
-  $dbh->do(qq|DELETE FROM semaphore WHERE expires < '| . time . qq|'|);
   
   my $where = qq|WHERE a.$form->{vc}_id = $form->{"$form->{vc}_id"}
 	         AND a.amount != a.paid
@@ -474,17 +470,12 @@ sub get_openinvoices {
 
   my @sf = qw(transdate invnumber);
 
-  # Daftar bulk (Cash > Receipts/Payments) hanya menampilkan invoice:
-  # kunci semaphore tidak dipakai untuk menyaring daftar ini dan
-  # baris di bawah tidak dikunci. Mengunci semua invoice yang tampil
-  # membuat pengguna lain yang membuka halaman yang sama melihat
-  # daftar kosong saat menekan Update, selama kunci pemilik pertama
-  # belum kedaluwarsa. Penguncian tetap berlaku pada mode detail
-  # satu customer ('payment'), dan posting memakai FOR UPDATE.
   if ($form->{payment} eq 'payments') {
     $where = qq|WHERE a.amount != a.paid
                 AND a.approved = '1'
-		AND a.onhold = '0'|;
+		AND a.onhold = '0'
+		AND NOT a.id IN (SELECT id
+		                 FROM semaphore)|;
     @sf = qw(name transdate);
     if ($defaults{namesbynumber}) {
       @sf = ("$form->{vc}number", "transdate");
@@ -655,7 +646,7 @@ sub get_openinvoices {
         next if $total{$ref->{"$form->{vc}_id"}} < $ref->{threshold};
       }
     }
-    $form->create_lock($myconfig, $dbh, $ref->{id}, $form->{arap}) unless $form->{payment} eq 'payments';
+    $form->create_lock($myconfig, $dbh, $ref->{id}, $form->{arap});
     push @{ $form->{PR} }, $ref;
   }
     

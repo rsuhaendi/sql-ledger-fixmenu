@@ -1598,7 +1598,15 @@ sub update_payment {
     $form->{amount} = $amount_edited ? $postedamount : $amount;
   }
 
-  my $standalone_receipt = ($form->{type} eq 'receipt') && ! $ok;
+  # Cash Payment tanpa invoice AP (kasbon karyawan): pertahankan Amount
+  # yang diketik saat tombol Update ditekan, seperti Receipt standalone,
+  # bila checkbox Kasbon tercentang atau Employee - Nama terpilih. Tanpa
+  # konteks itu Amount tetap direset seperti perilaku Payment biasa.
+  my (undef, undef, $sel_emp_upd) = split /--/, ($form->{$form->{vc}} || '');
+  my $emp_selected_upd = ((($sel_emp_upd || '') =~ /^\d+$/ && $sel_emp_upd > 0)
+    || (($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0));
+  my $standalone_receipt = ((($form->{type} || '') eq 'receipt')
+    || ((($form->{type} || '') eq 'check') && ($form->{kasbon_create} || $emp_selected_upd))) && ! $ok;
 
   if ($standalone_receipt && $raw_amount =~ /\S/) {
     my $check = $raw_amount;
@@ -1619,7 +1627,7 @@ sub update_payment {
 
   if (! $ok) {
     if ($standalone_receipt) {
-      # Pembayaran Cash Receipt tanpa invoice/deposit: pertahankan & formatkan.
+      # Pembayaran tanpa invoice (Receipt deposit / Payment kasbon): pertahankan & formatkan.
       $form->{amount} = $postedamount;
       $form->{source} = "" unless $postedamount;
     } else {

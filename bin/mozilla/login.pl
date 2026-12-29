@@ -50,9 +50,14 @@ if ($form->{action}) {
 # supaya tombol mengikuti theme pilihan tanpa mengubah css/sql-ledger.css
 sub preferred_stylesheet {
   my $css = "sql-ledger-buttons-zebra.css";
+  my $want = $form->{login} || '';
   if (open(my $fh, "<", $memberfile)) {
+    my $section = '';
     while (my $line = <$fh>) {
-      if ($line =~ /^stylesheet=(\S+)/) {
+      if ($line =~ /^\[(.+)\]\s*$/) {
+        $section = $1;
+      } elsif ($want && ($section eq $want || $section =~ /^\Q$want\E@/)
+               && $line =~ /^stylesheet=(\S+)/) {
         $css = $1 if -f "css/$1";
         last;
       }

@@ -262,11 +262,11 @@ sub payment {
 
 # Baris dropdown Customer untuk karyawan yang pernah berkasbon
 # (Cash > Receipt tunggal, saat All dicentang): format
-# Kasbon - Nama--customer_id_generic--employee_id supaya nama karyawan bisa
+# Employee - Nama--customer_id_generic--employee_id supaya nama karyawan bisa
 # dicari/dipilih seperti customer biasa, tetapi pembayaran tetap
 # tercatat ke customer generik Employee Loan. Semua karyawan yang
 # pernah berkasbon dimasukkan, termasuk yang kasbonnya sudah lunas
-# (untuk input deposit); label diberi awalan Kasbon - supaya tidak
+# (untuk input deposit); label diberi awalan Employee - supaya tidak
 # tertukar dengan customer biasa yang namanya sama.
 sub loan_employee_list {
   my $out = "";
@@ -291,7 +291,7 @@ sub loan_employee_list {
     if ($rows) {
       for my $r (@$rows) {
         next unless ($r->{ename} || '') ne '' && ($r->{eid} || 0) > 0;
-        $out .= qq|Kasbon - $r->{ename}--$r->{custid}--$r->{eid}\n|;
+        $out .= qq|Employee - $r->{ename}--$r->{custid}--$r->{eid}\n|;
       }
     }
   }
@@ -326,7 +326,7 @@ sub prepare_payments_header {
       # Baris Employee Loan per karyawan: detail hanya kasbon karyawan ini.
       if (($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0) {
         $form->{loan_employee_id} = $form->{"loanempid_$i"};
-        $form->{loan_display_name} = 'Kasbon - ' . $form->{"name_$i"}
+        $form->{loan_display_name} = 'Employee - ' . $form->{"name_$i"}
           if ($form->{"name_$i"} || '') ne '';
       } else {
         delete $form->{loan_employee_id};

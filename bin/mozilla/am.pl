@@ -3928,6 +3928,8 @@ sub list_audit_log {
 
     my @lt = localtime($mtime);
     my $sdate = $myconfig{dateformat} || 'yyyy-mm-dd';
+    $sdate =~ s/yy$/yyyy/;
+    $sdate =~ s/yyyyyy/yyyy/;
     $sdate =~ s/yyyy/$lt[5] + 1900/e;
     $sdate =~ s/yy/sprintf('%02d', ($lt[5] + 1900) % 100)/e;
     $sdate =~ s/mm/sprintf('%02d', $lt[4] + 1)/e;

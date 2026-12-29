@@ -1533,8 +1533,13 @@ sub update_payment {
   if ($new_name_selected || $form->{redo}) {
     CP->get_openinvoices(\%myconfig, \%$form);
 
-    ($newvc) = split /--/, $form->{$form->{vc}};
-    $form->{"old$form->{vc}"} = qq|$newvc--$form->{"$form->{vc}_id"}|;
+    ($newvc, undef, $old_emp_suffix) = split /--/, $form->{$form->{vc}};
+    # Pertahankan suffix karyawan pada nilai Employee - Nama--custid--empid:
+    # tanpa ini oldcustomer selalu beda dari nilai dropdown pada submit
+    # berikutnya, sehingga setiap Update terdeteksi sebagai ganti
+    # customer dan centang baris invoice selalu dibersihkan.
+    $form->{"old$form->{vc}"} = qq|$newvc--$form->{"$form->{vc}_id"}|
+      . ((($old_emp_suffix || '') =~ /^\d+$/ && $old_emp_suffix > 0) ? "--$old_emp_suffix" : "");
     $form->{redo} = 1;
   }
 

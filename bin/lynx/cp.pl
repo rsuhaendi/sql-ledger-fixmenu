@@ -165,6 +165,15 @@ sub payment {
   # setup customer/vendor selection for open invoices
   if ($form->{all_vc}) {
     $form->all_vc(\%myconfig, $form->{vc}, $form->{ARAP}, undef, $form->{datepaid}, undef, undef, undef, 1);
+    # Samakan pilihan awal dengan opsi pertama yang ditampilkan browser:
+    # tanpa ini oldcustomer/oldvendor kosong sedangkan browser mengirim
+    # opsi pertama, sehingga submit pertama (mis. ganti akun bank)
+    # terdeteksi sebagai ganti customer dan akun bank ikut ter-reset.
+    if (!$form->{$form->{vc}} && @{ $form->{"all_$form->{vc}"} }) {
+      $form->{$form->{vc}} = qq|$form->{"all_$form->{vc}"}->[0]->{name}--$form->{"all_$form->{vc}"}->[0]->{id}|;
+      $form->{"old$form->{vc}"} = $form->{$form->{vc}};
+      $form->{"$form->{vc}_id"} = $form->{"all_$form->{vc}"}->[0]->{id};
+    }
   } else {
     CP->get_openvc(\%myconfig, \%$form);
     if ($myconfig{vclimit} > 0) {
@@ -1465,6 +1474,13 @@ sub update_payment {
       if (@{ $form->{"all_$form->{vc}"} }) {
         for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }
         $form->{"select$form->{vc}"} .= &loan_employee_list;
+        # Pilihan masih kosong: samakan dengan opsi pertama yang akan
+        # ditampilkan browser (hindari reset akun pada submit berikutnya).
+        if (!$form->{$form->{vc}}) {
+          $form->{$form->{vc}} = qq|$form->{"all_$form->{vc}"}->[0]->{name}--$form->{"all_$form->{vc}"}->[0]->{id}|;
+          $form->{"old$form->{vc}"} = $form->{$form->{vc}};
+          $form->{"$form->{vc}_id"} = $form->{"all_$form->{vc}"}->[0]->{id};
+        }
         $form->{"select$form->{vc}"} = $form->escape($form->{"select$form->{vc}"},1);
       }
       

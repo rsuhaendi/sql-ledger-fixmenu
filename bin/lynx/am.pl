@@ -3809,15 +3809,23 @@ sub list_audit_log {
     # dataset yang sedang dibuka (Reference pada entri login berisi IP).
     # Sesi dari dataset lain tidak dicari IP-nya di database ini.
     my $sip = '';
+    my $sempid = '';
+    my $sempno = '';
     my ($sbase, $sdataset) = split /@/, $slogin;
     if ($sdataset && $sdataset eq $myconfig{dbname} || !$sdataset) {
       eval {
         $main_dbh ||= $form->dbconnect(\%myconfig);
         my $qbase = $main_dbh->quote($sbase);
-        my ($sref) = ($sbase eq 'admin')
-          ? $main_dbh->selectrow_array(qq|SELECT reference FROM audittrail WHERE employee_id = 0 AND action = 'login' ORDER BY transdate DESC LIMIT 1|)
-          : $main_dbh->selectrow_array(qq|SELECT a.reference FROM audittrail a JOIN employee e ON (e.id = a.employee_id) WHERE e.login = $qbase AND a.action = 'login' ORDER BY a.transdate DESC LIMIT 1|);
-        $sip = $sref || '';
+        if ($sbase eq 'admin') {
+          my ($sref) = $main_dbh->selectrow_array(qq|SELECT reference FROM audittrail WHERE employee_id = 0 AND action = 'login' ORDER BY transdate DESC LIMIT 1|);
+          $sip = $sref || '';
+          $sempid = 0;
+        } else {
+          my ($eid, $eno, $sref) = $main_dbh->selectrow_array(qq|SELECT e.id, e.employeenumber, a.reference FROM audittrail a JOIN employee e ON (e.id = a.employee_id) WHERE e.login = $qbase AND a.action = 'login' ORDER BY a.transdate DESC LIMIT 1|);
+          $sempid = $eid || '';
+          $sempno = $eno || '';
+          $sip = $sref || '';
+        }
       };
     }
     push @session_rows, {
@@ -3825,12 +3833,13 @@ sub list_audit_log {
       transtime => $stime,
       tablename => '',
       reference => $sip,
-      trans_id => '',
+      trans_id => $sempid,
       formname => '',
       action => 'login',
       name => $form->quote($sname || $slogin),
-      employeenumber => '',
+      employeenumber => $sempno,
       login => $form->quote($slogin),
+      employee_id => $sempid,
     };
   }
   $main_dbh->disconnect if $main_dbh;
@@ -3900,6 +3909,17 @@ sub list_audit_log {
   foreach my $sref (@session_rows) {
 
     for (@column_index) { $column_data{$_} = "<td>$sref->{$_}&nbsp;</td>" }
+
+    # Nama employee bisa diklik ke data employee, sama seperti baris
+    # bawaan (admin dan user tanpa data employee tampil biasa).
+    if ($sref->{employee_id}) {
+      $href = "hr.pl?action=edit&db=employee&id=$sref->{employee_id}";
+      for (qw(path login)) {
+        $href .= "&$_=$form->{$_}";
+      }
+      $href .= "&callback=$callback";
+      $column_data{name} = qq|<td><a href=$href>$sref->{name}</td>|;
+    }
 
     $j++; $j %= 2;
 

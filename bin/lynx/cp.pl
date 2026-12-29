@@ -326,8 +326,11 @@ sub prepare_payments_header {
       # Baris Employee Loan per karyawan: detail hanya kasbon karyawan ini.
       if (($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0) {
         $form->{loan_employee_id} = $form->{"loanempid_$i"};
+        $form->{loan_display_name} = 'Kasbon - ' . $form->{"name_$i"}
+          if ($form->{"name_$i"} || '') ne '';
       } else {
         delete $form->{loan_employee_id};
+        delete $form->{loan_display_name};
       }
       $form->{"select$form->{vc}"} = $form->escape($form->{$form->{vc}},1);
 
@@ -458,6 +461,14 @@ sub row_overdue {
   my $today_iso = sprintf('%04d-%02d-%02d', $now[5] + 1900, $now[4] + 1, $now[3]);
   my $due_val = $form->parse_amount(\%myconfig, $form->{"due_$i"});
   if ($due_val < 0) {
+    # Khusus kasbon karyawan: tidak ada siklus billing, OverDue deposit
+    # dihitung + hari sejak tanggal deposit (paydate terakhir) dan tetap
+    # ditampilkan hijau sebagai Deposit. Cabang deposit invoice biasa
+    # (customer lain) di bawah ini tidak diubah sama sekali.
+    if (($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0) {
+      my $depdate = $form->{"paydate_$i"} || $lastinv;
+      return &overdue_days($depdate, $today_iso);
+    }
     my $nextinv = &next_invoice_date($form->{"startdate_$i"}, $today_iso);
     return &overdue_days($nextinv, $today_iso) if $nextinv;
     my $paydate = $form->{"paydate_$i"} || $today_iso;
@@ -1334,6 +1345,7 @@ sub update_payment {
 
   if ($new_name_selected) {
     delete $form->{loan_employee_id};
+    delete $form->{loan_display_name};
     for ("$form->{ARAP}", "$form->{ARAP}_paid", "department", "business", "paymentmethod") {
       $form->{$_} = $form->{"old$_"};
     }
@@ -1706,8 +1718,8 @@ sub payment_header {
     $allvc = "";
     $vcsearch = "";
 
-    $name = $form->{"$form->{vc}"};
-    $name =~ s/--.*//;
+    $name = $form->{loan_display_name} || $form->{"$form->{vc}"};
+    $name =~ s/--.*// if !$form->{loan_display_name};
     $vc .= qq|<td>|.$form->quote($name).qq|</td>
               </tr>
 	      <tr>
@@ -1849,7 +1861,7 @@ javascript:window.history.forward(1);
 
   $form->hide_form(qw(defaultcurrency closedto vc type ARAP arap title formname payment batch batchid batchnumber batchdescription transdate edit voucherid vouchernumber employee precision));
   $form->hide_form("$form->{vc}_id");
-  $form->hide_form(qw(loan_employee_id));
+  $form->hide_form(qw(loan_employee_id loan_display_name));
   $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount));
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business paymentmethod printer));

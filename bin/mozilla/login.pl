@@ -46,25 +46,13 @@ if ($form->{action}) {
 1;
 
 
-# halaman login memakai stylesheet dari Preferences (users/members),
-# supaya tombol mengikuti theme pilihan tanpa mengubah css/sql-ledger.css
+# halaman login selalu memakai stylesheet zebra (sama seperti lynx),
+# supaya tampilan awal dan tampilan pilih Company tidak berubah theme
 sub preferred_stylesheet {
-  my $css = "sql-ledger-buttons-zebra.css";
-  my $want = $form->{login} || '';
-  if (open(my $fh, "<", $memberfile)) {
-    my $section = '';
-    while (my $line = <$fh>) {
-      if ($line =~ /^\[(.+)\]\s*$/) {
-        $section = $1;
-      } elsif ($want && ($section eq $want || $section =~ /^\Q$want\E@/)
-               && $line =~ /^stylesheet=(\S+)/) {
-        $css = $1 if -f "css/$1";
-        last;
-      }
-    }
-    close $fh;
-  }
-  return $css;
+  # Kedua tampilan login (awal dan pilih Company) selalu memakai zebra
+  # yang sama agar tidak berubah di tengah jalan. Tema pilihan user
+  # (mis. slate milik admin) berlaku di dalam aplikasi setelah login.
+  return "sql-ledger-buttons-zebra.css";
 }
 
 

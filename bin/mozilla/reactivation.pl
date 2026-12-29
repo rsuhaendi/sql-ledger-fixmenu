@@ -22,6 +22,19 @@ sub fmt_date {
   return $form->format_date($df, "$y$m$d");
 }
 
+# Tanggal untuk PESAN (error/konfirmasi): mengikuti Preferences persis
+# apa adanya (bawaan mm-dd-yy), BUKAN ISO dan bukan format tabel.
+# Tiga representasi tanggal yang harus dibedakan:
+#  - internal/banding/SQL : ISO YYYY-MM-DD (urutan string = kronologis)
+#  - kolom Resume di tabel: fmt_date di atas (Preferences, yy -> yyyy)
+#  - pesan error/konfirmasi: fmt_pref ini (Preferences apa adanya)
+# datetonum menerima ketiganya (ISO, yyyy, yy) di bawah Preferences mana pun.
+sub fmt_pref {
+  my ($iso) = @_;
+  return '' unless $iso && $iso =~ /\d/;
+  return $form->format_date($myconfig{dateformat} || 'mm-dd-yy', $iso);
+}
+
 sub search   { &report }
 sub continue { &report }
 
@@ -263,9 +276,9 @@ sub reactivation {
                  WHERE a.customer_id = $id
                    AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s|);
       if ($next_cycle && $norm lt $next_cycle) {
-        $err = "tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_cycle)";
+        $err = "tidak boleh sebelum siklus berikutnya yang belum ditagih (".fmt_pref($next_cycle).")";
       } elsif ($floor_cycle && $norm lt $floor_cycle) {
-        $err = "tidak boleh sebelum siklus bulan berjalan ($floor_cycle) agar masa Suspend tidak tertagih susulan; kosongkan kolom Resume untuk usulan otomatis";
+        $err = "tidak boleh sebelum siklus bulan berjalan (".fmt_pref($floor_cycle).") agar masa Suspend tidak tertagih susulan; kosongkan kolom Resume untuk usulan otomatis";
       }
     }
     if ($err) {
@@ -285,7 +298,7 @@ sub reactivation {
     my $resume = $resume_manual{$id};
     unless ($resume) {
       ($resume) = $dbh->selectrow_array(qq|
-        SELECT GREATEST(
+        SELECT to_char(GREATEST(
                  billing_cycle_date(current_date, 0,
                    coalesce(c.billing_day, date_part('day', c.startdate)::int, 1)),
                  CASE WHEN s.last_cycle IS NULL
@@ -297,7 +310,7 @@ sub reactivation {
                              coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
                       ELSE billing_cycle_date(s.last_cycle, 1,
                              coalesce(c.billing_day, date_part('day', c.startdate)::int, 1))
-                 END)
+                 END)::date, 'YYYY-MM-DD')
           FROM customer c
           CROSS JOIN (SELECT max(coalesce(a.billing_cycle, a.transdate)) AS last_cycle
                         FROM ar a
@@ -320,7 +333,7 @@ sub reactivation {
                 (customer_id, status, changed_at, login, resume_date)
         VALUES ($id, 'Aktif', now(), |.$dbh->quote($login).qq|, date $quoted)|);
       $done++;
-      push @applied, "$names{$id}=$resume";
+      push @applied, "$names{$id}=".fmt_pref($resume);
     }
   }
 

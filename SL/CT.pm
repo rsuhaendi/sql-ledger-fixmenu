@@ -407,8 +407,14 @@ sub save {
   if ($form->{db} eq 'customer') {
     my $cid = ($form->{id} || 0) * 1;
     if ($cid) {
+      # billing_resume lama dinormalisasi ke ISO internal di sini: nilai
+      # mentah dari DB berformat mm-dd-yyyy (DateStyle), sedangkan
+      # $manual_iso dari form berformat YYYY-MM-DD - dibandingkan apa
+      # adanya keduanya tidak pernah sama (manual_changed selalu true
+      # pada Edit Customer tanpa perubahan resume). Tampilan form tidak
+      # diubah: get() tetap menampilkan nilai DB apa adanya.
       my ($old_status, $oppid, $omf, $ores) = $dbh->selectrow_array(
-        qq|SELECT coalesce(isp_status, 'Aktif'), package_part_id, monthly_fee, billing_resume FROM customer WHERE id = $cid|);
+        qq|SELECT coalesce(isp_status, 'Aktif'), package_part_id, monthly_fee, to_char(billing_resume, 'YYYY-MM-DD') FROM customer WHERE id = $cid|);
       $old_resume = $ores;
       $status_changed = 1 if (($old_status || '') ne $new_status);
       $resume_now = 1 if (($old_status || '') eq 'Suspend' && $new_status ne 'Suspend');
@@ -809,8 +815,15 @@ sub save {
                   FROM ar a
                  WHERE a.customer_id = $cid2
                    AND (a.billing_cycle IS NOT NULL OR a.invoice = true)) s|);
+      # Pesan error mengikuti Preferences (bawaan mm-dd-yy) persis,
+      # bukan ISO internal ($norm/$next_cycle/$floor_cycle/$manual_iso
+      # tetap ISO untuk lt/ne dan untuk date '...' ke SQL).
+      my $dateformat = $myconfig->{dateformat} || 'mm-dd-yy';
+      my $manual_disp = $form->format_date($dateformat, $manual_iso);
+      my $next_disp   = $next_cycle    ? $form->format_date($dateformat, $next_cycle)    : '';
+      my $floor_disp  = $floor_cycle   ? $form->format_date($dateformat, $floor_cycle)   : '';
       if ($next_cycle && $norm lt $next_cycle) {
-        $form->error("Resume tagihan ($manual_iso) tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday).");
+        $form->error("Resume tagihan ($manual_disp) tidak boleh sebelum siklus berikutnya yang belum ditagih ($next_disp, hari tagih $bday).");
       }
       # Tanpa reaktivasi (customer aktif, termasuk geser hari tagih):
       # resume manual harus tepat siklus berikutnya yang belum ditagih.
@@ -822,14 +835,14 @@ sub save {
       # pernah mundur. Geser hari tagih hanya mengubah tanggal siklus
       # berikutnya ke depan, tidak pernah ke periode sebelumnya.
       if (!$resume_now && $next_cycle && $norm ne $next_cycle) {
-        $form->error("Resume tagihan ($manual_iso) harus tepat siklus berikutnya yang belum ditagih ($next_cycle, hari tagih $bday) agar tidak ada celah tagihan. Untuk berhenti menagih sementara, gunakan Status Suspend.");
+        $form->error("Resume tagihan ($manual_disp) harus tepat siklus berikutnya yang belum ditagih ($next_disp, hari tagih $bday) agar tidak ada celah tagihan. Untuk berhenti menagih sementara, gunakan Status Suspend.");
       }
       # Reaktivasi: resume manual tidak boleh mundur ke bulan-bulan
       # selama Suspend (lantai = siklus aligned bulan berjalan), agar
       # masa Suspend tidak tertagih susulan. Kosongkan field untuk
       # usulan otomatis.
       if ($resume_now && $floor_cycle && $norm lt $floor_cycle) {
-        $form->error("Resume tagihan ($manual_iso) tidak boleh sebelum siklus bulan berjalan ($floor_cycle, hari tagih $bday) agar masa Suspend tidak tertagih susulan. Kosongkan kolom Resume untuk usulan otomatis.");
+        $form->error("Resume tagihan ($manual_disp) tidak boleh sebelum siklus bulan berjalan ($floor_disp, hari tagih $bday) agar masa Suspend tidak tertagih susulan. Kosongkan kolom Resume untuk usulan otomatis.");
       }
       $applied_resume = $norm;
     } elsif ($manual_changed) {

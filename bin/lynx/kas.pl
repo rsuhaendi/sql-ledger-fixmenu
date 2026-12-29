@@ -2104,6 +2104,7 @@ sub laporan_bulanan_print {
   }
   push @dep_tex, '\\hline';
   push @dep_tex, '\\multicolumn{2}{r}{} & '.$fmt->($d->{dep_total}).' \\\\';
+  $form->{hr_dep_tex} = '';
   $form->{dep_tex} = join("\n", @dep_tex);
 
   $form->{status_tex} = $tex_esc->($d->{period_text}.'  Status: '.$d->{status_live}.' ('.$fmt->($d->{diff_live}).')  GL: '.$fmt->($d->{book_live}).'  Fisik: '.$fmt->($d->{actual_total}).'  Oleh: '.$d->{entered_by});

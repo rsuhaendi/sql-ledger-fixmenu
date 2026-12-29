@@ -260,13 +260,13 @@ sub payment {
 }
 
 
-# Baris dropdown Customer untuk karyawan yang kasbonnya masih terbuka
+# Baris dropdown Customer untuk karyawan yang pernah berkasbon
 # (Cash > Receipt tunggal, saat All dicentang): format
-# Nama--customer_id_generic--employee_id supaya nama karyawan bisa
+# Kasbon - Nama--customer_id_generic--employee_id supaya nama karyawan bisa
 # dicari/dipilih seperti customer biasa, tetapi pembayaran tetap
 # tercatat ke customer generik Employee Loan. Semua karyawan yang
 # pernah berkasbon dimasukkan, termasuk yang kasbonnya sudah lunas
-# (untuk input deposit); label diberi akhiran (Kasbon) supaya tidak
+# (untuk input deposit); label diberi awalan Kasbon - supaya tidak
 # tertukar dengan customer biasa yang namanya sama.
 sub loan_employee_list {
   my $out = "";
@@ -291,7 +291,7 @@ sub loan_employee_list {
     if ($rows) {
       for my $r (@$rows) {
         next unless ($r->{ename} || '') ne '' && ($r->{eid} || 0) > 0;
-        $out .= qq|$r->{ename} (Kasbon)--$r->{custid}--$r->{eid}\n|;
+        $out .= qq|Kasbon - $r->{ename}--$r->{custid}--$r->{eid}\n|;
       }
     }
   }
@@ -927,11 +927,11 @@ sub invoices_due {
     $column_data{detail} = qq|<td align=center><input name="detail_$i" type=checkbox class=checkbox $form->{"detail_$i"} onChange="javascript:document.main.submit()"></td>|;
 
     $column_data{"$form->{vc}number"} = qq|<td>$form->{"$form->{vc}number_$i"}</td>|;
-    # Baris kasbon per karyawan ditandai (Kasbon), sama seperti di
+    # Baris kasbon per karyawan ditampilkan Kasbon - Nama, sama seperti di
     # dropdown Cash > Receipt tunggal. Hanya tampilan: nilai name_$i
     # asli tidak diubah supaya alur detail/pembayaran tidak berubah.
     my $disp_name = $form->{"name_$i"};
-    $disp_name .= ' (Kasbon)' if ($form->{vc} eq 'customer' && ($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0);
+    $disp_name = 'Kasbon - ' . $disp_name if ($form->{vc} eq 'customer' && $disp_name ne '' && ($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0);
     $column_data{name} = qq|<td>$disp_name</td>|;
     if ($form->{vc} eq 'customer') {
       $column_data{address} = qq|<td>$form->{"address_$i"}&nbsp;</td>|;

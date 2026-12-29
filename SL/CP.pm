@@ -642,6 +642,28 @@ sub get_openinvoices {
     $ksth->finish;
   }
 
+  # Alamat karyawan (tabel address, trans_id = employee.id) untuk baris
+  # kasbon: customer generik Employee Loan tidak punya alamat/site,
+  # jadi kolom Address di Receipts diisi dari alamat karyawan bila
+  # ada. Hanya baris address yang tidak dimiliki customer mana pun
+  # (trans_id tidak ada di customer) supaya tidak tertukar dengan
+  # alamat customer yang id-nya kebetulan sama.
+  my %employee_address;
+  if ($form->{vc} eq 'customer') {
+    my $asths = eval { $dbh->prepare(qq|
+      SELECT addr.trans_id,
+             concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address
+        FROM address addr
+        JOIN employee e ON e.id = addr.trans_id
+       WHERE NOT EXISTS (SELECT 1 FROM customer c WHERE c.id = addr.trans_id)|) };
+    if ($asths && eval { $asths->execute; 1 }) {
+      while (my ($eid2, $eaddr) = $asths->fetchrow_array) {
+        $employee_address{$eid2} = $eaddr if defined $eaddr && $eaddr ne '';
+      }
+      eval { $asths->finish };
+    }
+  }
+
   while ($ref = $sth->fetchrow_hashref(NAME_lc)) {
 
     if ($kasbon_employee{$ref->{id}}) {
@@ -660,6 +682,12 @@ sub get_openinvoices {
       }
     }
     $ref->{kasbon_employee_id} ||= 0;
+
+    # Isi alamat karyawan bila alamat customer generik kosong.
+    if ($form->{vc} eq 'customer' && ($ref->{address} || '') eq '') {
+      my $emp_for_addr = ($ref->{kasbon_employee_id} || $ref->{ar_employee_id} || 0) * 1;
+      $ref->{address} = $employee_address{$emp_for_addr} if $emp_for_addr && $employee_address{$emp_for_addr};
+    }
 
     $ref->{calcdiscount} = 0 if ! $ref->{cashdiscount};
     if ($ref->{calcdiscount}) {

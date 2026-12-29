@@ -1355,7 +1355,16 @@ sub update_payment {
     my @all = split /\r?\n/, $form->unescape($form->{"select$form->{vc}"});
     my @keep = grep { index(lc((split /--/, $_)[0]), $nf) >= 0 } @all;
     if (@keep && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
-      my ($pick) = grep { lc((split /--/, $_)[0]) eq $nf } @keep;
+      # Urutan pilihan hasil Search: karyawan yang namanya persis sama
+      # dengan kata kunci (diabaikan awalan "Employee - ") didahulukan,
+      # lalu nama persis, lalu entri Employee - Nama yang mengandung
+      # kata kunci, baru customer biasa. Tanpa ini pencarian "deni"
+      # selalu memilih customer pertama (Deden Deni) karena entri
+      # Employee ditambahkan di akhir daftar All.
+      my $bare_name = sub { my $n = lc((split /--/, $_[0])[0]); $n =~ s/^employee - //; $n };
+      my ($pick) = grep { $bare_name->($_) eq $nf && lc((split /--/, $_)[0]) =~ /^employee - / } @keep;
+      ($pick) ||= (grep { lc((split /--/, $_)[0]) eq $nf } @keep)[0];
+      ($pick) ||= (grep { lc((split /--/, $_)[0]) =~ /^employee - / } @keep)[0];
       $form->{$form->{vc}} = $pick || $keep[0];
       ($form->{"$form->{vc}_id"}) = $form->{$form->{vc}} =~ /--(\d+)(?:--\d+)?$/;
       $new_name_selected = 1;
@@ -1786,6 +1795,13 @@ sub payment_header {
         if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
           unshift @keep, $form->{$form->{vc}};
         }
+        # Entri Employee - Nama didahulukan dalam daftar hasil saringan
+        # agar terlihat di urutan atas (daftar All menaruhnya di akhir,
+        # setelah ratusan customer); urutan relatif dalam tiap kelompok
+        # tetap, pilihan aktif tidak berubah.
+        my @keep_emp = grep { lc((split /--/, $_)[0]) =~ /^employee - / } @keep;
+        my @keep_rest = grep { lc((split /--/, $_)[0]) !~ /^employee - / } @keep;
+        @keep = (@keep_emp, @keep_rest);
         $vc_list = join("\n", @keep);
       }
       $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($vc_list, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>

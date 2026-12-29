@@ -1763,6 +1763,13 @@ sub payment_header {
         if ($form->{$form->{vc}} && ! grep { $_ eq $form->{$form->{vc}} } @keep) {
           unshift @keep, $form->{$form->{vc}};
         }
+        # Entri Employee - Nama didahulukan dalam daftar hasil saringan
+        # agar terlihat di urutan atas (daftar All menaruhnya di akhir,
+        # setelah ratusan customer); urutan relatif dalam tiap kelompok
+        # tetap, pilihan aktif tidak berubah.
+        my @keep_emp = grep { lc((split /--/, $_)[0]) =~ /^employee - / } @keep;
+        my @keep_rest = grep { lc((split /--/, $_)[0]) !~ /^employee - / } @keep;
+        @keep = (@keep_emp, @keep_rest);
         $vc_list = join("\n", @keep);
       }
       $vc .= qq|<td><select name="$form->{vc}" onChange="javascript:document.main.submit()">|.$form->select_option($vc_list, $form->{$form->{vc}}, 1).qq|</select> $vcref</td>

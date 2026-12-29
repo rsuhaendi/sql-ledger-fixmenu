@@ -75,6 +75,7 @@ sub login_screen {
 
   # Teruskan endsession supaya cookie sesi benar-benar dihapus browser
   # setelah logout (tanpa ini Set-Cookie tertekan guard redirect internal).
+  $form->{nocache} = 1;
   $form->header($form->{endsession} ? 1 : 0);
 
   $focus = ($form->{login}) ? "password" : "login";
@@ -166,6 +167,7 @@ sub selectdataset {
   }
 
   delete $self->{sessioncookie};
+  $form->{nocache} = 1;
   $form->header(1);
 
   print qq|

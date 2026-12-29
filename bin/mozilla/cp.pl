@@ -2517,9 +2517,9 @@ sub post_kasbon_via_receipt {
     # Deposit karyawan yang sudah ada otomatis terpakai untuk kasbon ini:
     # sisa deposit (paid melebihi amount pada invoice Employee Loan milik
     # karyawan ini, urut tertua) dipindahkan ke kasbon baru -- deposit
-    # berkurang dan kasbon tercatat dibayar dari deposit. Jurnal
-    # pencairan tetap penuh; pemindahan antar-invoice Employee Loan ini
-    # hanya mengubah paid antar invoice terkait.
+    # berkurang dan kasbon tercatat dibayar dari deposit, disertai jurnal
+    # berpasangan di bawah agar paid versi jurnal (Outstanding) konsisten.
+    # Jurnal pencairan tetap penuh; kas keluar keseluruhan tetap penuh.
     my $dep_rows = $dbh->selectall_arrayref(qq|
       SELECT a.id, a.paid, a.amount
         FROM ar a
@@ -2531,12 +2531,14 @@ sub post_kasbon_via_receipt {
        ORDER BY a.transdate, a.id
        FOR UPDATE OF a|, { Slice => {} }, $cust_id, $loan_emp);
     my $applied = 0;
+    my @dep_takes;
     for my $d (@$dep_rows) {
       last if $applied >= $principal;
       my $excess = $d->{paid} - $d->{amount};
       my $take = ($excess < ($principal - $applied)) ? $excess : ($principal - $applied);
       next if $take <= 0;
       $dbh->do("UPDATE ar SET paid = paid - ? WHERE id = ?", undef, $take, $d->{id});
+      push @dep_takes, { id => $d->{id}, take => $take };
       $applied += $take;
     }
 
@@ -2565,6 +2567,23 @@ sub post_kasbon_via_receipt {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)|);
     $ksth->execute($ar_id, $loan_emp, $emp_name, $transdate, $duedate, $principal, $desc_full, $memo);
     $ksth->finish;
+
+    # Jurnal penerimaan kasbon dari deposit (berpasangan, tetap balance):
+    # kasbon dilunasi dari deposit (kredit Piutang pada kasbon, debit
+    # kas/bank) dan deposit dikembalikan (debit Piutang deposit, kredit
+    # kas/bank) -- kas keluar keseluruhan tetap sejumlah kasbon.
+    if ($applied > 0) {
+      my $asth = $dbh->prepare(qq|
+        INSERT INTO acc_trans (trans_id, chart_id, amount, transdate, memo, approved, fx_transaction)
+        VALUES (?, ?, ?, ?, ?, '1', '0')|);
+      for my $dt (@dep_takes) {
+        $asth->execute($ar_id, $ar_chart->{id}, $dt->{take}, $transdate, $desc_full);
+        $asth->execute($ar_id, $cash_chart->{id}, ($dt->{take} * -1), $transdate, $desc_full);
+        $asth->execute($dt->{id}, $ar_chart->{id}, ($dt->{take} * -1), $transdate, $desc_full);
+        $asth->execute($dt->{id}, $cash_chart->{id}, $dt->{take}, $transdate, $desc_full);
+      }
+      $asth->finish;
+    }
 
     my %audittrail = ( tablename => 'ar',
                        reference => $reference,

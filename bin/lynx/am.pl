@@ -3776,9 +3776,9 @@ sub list_audit_log {
   # Pengguna yang sedang login, dari penanda sesi users/<login>.active
   # yang diperbarui selama sesi dipakai (User::touch_session). Batas
   # kedaluwarsa mengikuti User::session_timeout (maksimum 30 menit),
-  # sama seperti aturan penolakan login baru di perangkat lain.
-  my $sessionrows = "";
-  my $sessionj = 0;
+  # sama seperti aturan penolakan login baru di perangkat lain. Baris
+  # ini hanya tampilan di tabel hasil: tidak ditulis ke audittrail.
+  my @session_rows = ();
   for my $actfile (glob("$userspath/*.active")) {
     my ($slogin) = $actfile =~ m{([^/]+)\.active$};
     next unless $slogin;
@@ -3794,21 +3794,27 @@ sub list_audit_log {
     }
     next unless (time - $mtime) < User::session_timeout($stimeout);
 
-    my ($sdataset) = $slogin =~ /@(.+)$/;
     my @lt = localtime($mtime);
-    my $sactive = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $lt[5] + 1900, $lt[4] + 1, $lt[3], $lt[2], $lt[1], $lt[0]);
-    $sessionj++; $sessionj %= 2;
-    $sessionrows .= qq|<tr class=listrow$sessionj><td>|.$form->quote($slogin).qq|</td><td>|.$form->quote($sname || $slogin).qq|</td><td>|.$form->quote($sdataset || '-').qq|</td><td>$sactive</td></tr>\n|;
-  }
-  $sessionrows = qq|<tr><td colspan=4>|.$locale->text('No users are currently logged in').qq|</td></tr>| unless $sessionrows;
+    my $sdate = $myconfig{dateformat} || 'yyyy-mm-dd';
+    $sdate =~ s/yyyy/$lt[5] + 1900/e;
+    $sdate =~ s/yy/sprintf('%02d', ($lt[5] + 1900) % 100)/e;
+    $sdate =~ s/mm/sprintf('%02d', $lt[4] + 1)/e;
+    $sdate =~ s/dd/sprintf('%02d', $lt[3])/e;
+    my $stime = sprintf('%02d:%02d:%02d', $lt[2], $lt[1], $lt[0]);
 
-  $active_users = qq|
-      <table>
-        <tr><th class=listheading colspan=4>|.$locale->text('Users Currently Logged In').qq|</th></tr>
-        <tr class=listheading><th>|.$locale->text('Login').qq|</th><th>|.$locale->text('Name').qq|</th><th>|.$locale->text('Dataset').qq|</th><th>|.$locale->text('Last Active').qq|</th></tr>
-        $sessionrows
-      </table>
-|;
+    push @session_rows, {
+      transdate => $sdate,
+      transtime => $stime,
+      tablename => '',
+      reference => '',
+      trans_id => '',
+      formname => '',
+      action => '<b>' . $locale->text('Currently logged in') . '</b>',
+      name => '<b>' . $form->quote($sname || $slogin) . '</b>',
+      employeenumber => '',
+      login => '<b>' . $form->quote($slogin) . '</b>',
+    };
+  }
 
 
   $form->{title} = $locale->text('Audit Log');
@@ -3829,7 +3835,6 @@ sub list_audit_log {
   <tr>
     <td>$option</td>
   </tr>
-  <tr><td>$active_users</td></tr>
   <tr>
     <td>
       <table width=100%>
@@ -3871,6 +3876,25 @@ sub list_audit_log {
 	      yearend => { gl => { module => 'gl' } },
 	    );
 
+  # Baris pengguna yang sedang login menyatu di tabel hasil yang sama,
+  # di atas baris audit trail, dengan Action khusus agar mudah dibedakan
+  # dari catatan audit yang tersimpan di database.
+  foreach my $sref (@session_rows) {
+
+    for (@column_index) { $column_data{$_} = "<td>$sref->{$_}&nbsp;</td>" }
+
+    $j++; $j %= 2;
+
+    print "
+        <tr class=listrow$j>";
+
+    for (@column_index) { print "\n$column_data{$_}" }
+
+    print qq|
+        </tr>
+|;
+
+  }
   foreach $ref (@{ $form->{ALL} }) {
 
     for (@column_index) { $column_data{$_} = "<td>$ref->{$_}&nbsp;</td>" }

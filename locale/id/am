@@ -150,6 +150,7 @@ $self{texts} = {
   'No users are currently logged in' => 'Tidak ada pengguna yang sedang login',
   'Dataset'                     => 'Dataset',
   'Last Active'                 => 'Terakhir Aktif',
+  'Currently logged in'         => 'Sedang login',
 };
 
 $self{subs} = {

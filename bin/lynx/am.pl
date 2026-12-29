@@ -3840,7 +3840,7 @@ sub list_audit_log {
       reference => $sip,
       trans_id => $sempid,
       formname => '',
-      action => 'login',
+      action => $locale->text('Currently logged in'),
       name => $form->quote($sname || $slogin),
       employeenumber => $sempno,
       login => $form->quote($slogin),
@@ -3910,7 +3910,8 @@ sub list_audit_log {
 	    );
 
   # Baris pengguna yang sedang login menyatu di tabel hasil yang sama,
-  # di atas baris audit trail, dengan Action 'login' seperti bawaan.
+  # di atas baris audit trail, dengan Action 'Currently logged in'
+  # agar berbeda dari entri login yang tersimpan di audit trail.
   foreach my $sref (@session_rows) {
 
     for (@column_index) { $column_data{$_} = "<td>$sref->{$_}&nbsp;</td>" }

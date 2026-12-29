@@ -3035,40 +3035,6 @@ sub config {
   for (@all) { $form->{selectstylesheet} .= "$_\n" }
   $form->{selectstylesheet} .= "\n";
 
-  # Warna awal pratinjau tema: ekstrak dari file stylesheet terpilih agar
-  # pane preview langsung berwarna benar sebelum dropdown diubah (JS).
-  my ($pv_body, $pv_top_bg, $pv_top_fg, $pv_head_bg, $pv_head_fg, $pv_row0, $pv_row1, $pv_menu)
-    = ('#ffffff', 'black', 'white', '#336666', 'white', '#ffe6e3', '#e8e6fa', '#FBFFE7');
-  if ($myconfig{stylesheet} && open(my $pfh, '<', "css/$myconfig{stylesheet}")) {
-    local $/;
-    my $pv_css = <$pfh>;
-    close $pfh;
-    my $pv_bg = sub {
-      my ($sel) = @_;
-      return '' unless $pv_css =~ /$sel\s*\{([^}]*)\}/s;
-      my $block = $1;
-      return $block =~ /background(?:-color)?\s*:\s*([^;}]+)/i ? $1 : '';
-    };
-    my $pv_fg = sub {
-      my ($sel) = @_;
-      return '' unless $pv_css =~ /$sel\s*\{([^}]*)\}/s;
-      my $block = $1;
-      return $block =~ /(?:^|;)\s*color\s*:\s*([^;}]+)/i ? $1 : '';
-    };
-    $pv_body    = $pv_bg->('body\.login') || $pv_bg->('body') || $pv_body;
-    $pv_top_bg  = $pv_bg->('\.listtop') || $pv_top_bg;
-    $pv_top_fg  = $pv_fg->('\.listtop') || $pv_top_fg;
-    $pv_head_bg = $pv_bg->('\.listheading') || $pv_head_bg;
-    $pv_head_fg = $pv_fg->('\.listheading') || $pv_head_fg;
-    $pv_row0    = $pv_bg->('\.listrow0') || $pv_row0;
-    $pv_row1    = $pv_bg->('\.listrow1') || $pv_row1;
-    $pv_menu    = $pv_bg->('body\.menu') || $pv_menu;
-    for my $pv_v (\$pv_body, \$pv_top_bg, \$pv_top_fg, $pv_head_bg, $pv_head_fg, $pv_row0, $pv_row1, $pv_menu) {
-      $$pv_v =~ s/["<>]//g;
-      $$pv_v =~ s/^\s+|\s+$//g;
-    }
-  }
-
   if (@{ $form->{all_printer} }) {
     $form->{selectprinter} = "\n";
     for (@{ $form->{all_printer} }) { $form->{selectprinter} .= "$_->{printer}\n" }
@@ -3131,8 +3097,6 @@ pdf--PDF|;
 
   my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
   $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|off)$/;
-  my %cf_ck;
-  for my $v (qw(wave dots shuttle bar ring apt off)) { $cf_ck{$v} = ($cf_anim eq $v) ? ' checked' : ''; }
 
   my $cf_prev_dots = "";
   for my $i (0 .. 23) {
@@ -3151,6 +3115,8 @@ pdf--PDF|;
 @keyframes cfPrevShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
 @keyframes cfPrevBar { from {width:0} to {width:100%} }
 @keyframes cfPrevApt { 0%,100% {opacity:1} 50% {opacity:.45} }
+@keyframes cfPrevShow { from {opacity:0; transform:translateY(8px) scale(.98)} to {opacity:1; transform:none} }
+.cfprev-show { animation:cfPrevShow .45s ease both; }
 .cfprev-card {background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%}
 .cfprev-track {position:relative; height:4px; border-radius:999px; background:rgba(255,204,128,.38); overflow:hidden; margin:5px 0}
 .cfprev-shuttle {position:absolute; left:0; top:0; width:22%; height:100%; border-radius:999px; background:linear-gradient(90deg,transparent 0%,#ffcc80 15%,#ffcc80 85%,transparent 100%); animation:cfPrevShuttle 2.4s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(255,170,60,.8))}
@@ -3169,21 +3135,55 @@ pdf--PDF|;
 .cfprev-apt-lit {fill:#ffd34d; filter:drop-shadow(0 0 3px rgba(255,200,70,.85))}
 .cfprev-apt-tw {animation:cfPrevApt 2.8s ease-in-out infinite}
 .cfprev-off {border:1px dashed #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; color:#7a6a4a; font-size:11px; text-align:center}
-@media (prefers-reduced-motion: reduce) { .cfprev-shuttle, .cfprev-bar, .cfprev-mdot, .cfprev-apt-tw {animation:none} }
+@media (prefers-reduced-motion: reduce) { .cfprev-shuttle, .cfprev-bar, .cfprev-mdot, .cfprev-apt-tw, .cfprev-show {animation:none} }
 </style>~;
+
+  my %cf_anim_label = (wave => 'Gelombang', dots => 'Titik mengalir', shuttle => 'Bolak-balik', bar => 'Garis progres', ring => 'Cincin progres', apt => 'Lampu apartemen', off => 'Tanpa animasi');
+  my %cf_anim_desc = (wave => 'Dua garis gelombang halus mengalir santai.', dots => 'Gelombang titik hijau menuju jam.', shuttle => 'Segmen loading bergerak maju mundur.', bar => 'Mengisi pelan sesuai detik dalam satu menit.', ring => 'Lengkung cincin menutup mengikuti menit.', apt => 'Jendela gedung berkelip seperti lampu apartemen.', off => 'Paling tenang, hanya jam dan tanggal.');
+  my %cf_prev_html = (
+    wave    => qq|<div class=cfprev-card>$cf_prev_wave</div>|,
+    dots    => qq|<div class=cfprev-card><div class=cfprev-dots>$cf_prev_dots</div></div>|,
+    shuttle => qq|<div class=cfprev-card><div class=cfprev-track><div class=cfprev-shuttle></div></div></div>|,
+    bar     => qq|<div class=cfprev-card><div class=cfprev-track><div class=cfprev-bar></div></div></div>|,
+    ring    => qq|<div class=cfprev-card><div class=cfprev-ringwrap>$cf_prev_ring</div></div>|,
+    apt     => qq|<div class=cfprev-card><div class=cfprev-apt>$cf_prev_apt</div></div>|,
+    off     => qq|<div class=cfprev-off>(ruang tengah kosong)</div>|,
+  );
+  my $cf_anim_options = '';
+  my $cf_anim_previews = '';
+  for my $v (qw(wave dots shuttle bar ring apt off)) {
+    my $sel = ($cf_anim eq $v) ? ' selected' : '';
+    $cf_anim_options .= qq|<option value=$v$sel>$cf_anim_label{$v}</option>|;
+    my $disp = ($cf_anim eq $v) ? 'block' : 'none';
+    $cf_anim_previews .= qq|<div id=cfPrev-$v style="display:$disp">$cf_prev_html{$v}</div>|;
+  }
+  my $cf_anim_desc_cur = $cf_anim_desc{$cf_anim} || $cf_anim_desc{wave};
 
   my $cf_anim_section = qq~
 <table width=100% style="margin-top:10px; margin-bottom:10px">
   <tr><th align=left colspan=3 style="padding:4px 2px; border-bottom:1px solid #999">Animasi Tengah Kartu Jam (halaman Kas)</th></tr>
-  <tr><td colspan=3 style="color:#666; padding:4px 2px">Pilih animasi, lihat pratinjau langsungnya di sini, lalu Simpan. Berlaku untuk akun Anda.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=wave$cf_ck{wave}> <b>Gelombang</b></label></td><td><div class=cfprev-card>$cf_prev_wave</div></td><td style="color:#666">Dua garis gelombang halus mengalir santai.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=dots$cf_ck{dots}> <b>Titik mengalir</b></label></td><td><div class=cfprev-card><div class=cfprev-dots>$cf_prev_dots</div></div></td><td style="color:#666">Gelombang titik hijau menuju jam.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=shuttle$cf_ck{shuttle}> <b>Bolak-balik</b></label></td><td><div class=cfprev-card><div class=cfprev-track><div class=cfprev-shuttle></div></div></div></td><td style="color:#666">Segmen loading bergerak maju mundur.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=bar$cf_ck{bar}> <b>Garis progres</b></label></td><td><div class=cfprev-card><div class=cfprev-track><div class=cfprev-bar></div></div></div></td><td style="color:#666">Mengisi pelan sesuai detik dalam satu menit.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=ring$cf_ck{ring}> <b>Cincin progres</b></label></td><td><div class=cfprev-card><div class=cfprev-ringwrap>$cf_prev_ring</div></div></td><td style="color:#666">Lengkung cincin menutup mengikuti menit.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=apt$cf_ck{apt}> <b>Lampu apartemen</b></label></td><td><div class=cfprev-card><div class=cfprev-apt>$cf_prev_apt</div></div></td><td style="color:#666">Jendela gedung berkelip seperti lampu apartemen.</td></tr>
-  <tr><td nowrap valign=center><label><input type=radio name=cf_clock_anim value=off$cf_ck{off}> <b>Tanpa animasi</b></label></td><td><div class=cfprev-off>(ruang tengah kosong)</div></td><td style="color:#666">Paling tenang, hanya jam dan tanggal.</td></tr>
+  <tr><td colspan=3 style="color:#666; padding:4px 2px">Pilih animasi dari dropdown, pratinjau langsungnya muncul di bawah, lalu Simpan. Berlaku untuk akun Anda.</td></tr>
+  <tr>
+    <td nowrap valign=center><label><b>Animasi</b></label></td>
+    <td><select name=cf_clock_anim id=cfAnimSelect onChange="cfAnimPreview(this.value)">$cf_anim_options</select></td>
+    <td style="color:#666" id=cfAnimDesc>$cf_anim_desc_cur</td>
+  </tr>
+  <tr><td colspan=3>$cf_anim_previews</td></tr>
 </table>
+<script>
+function cfAnimPreview(v) {
+  var ids = ['wave', 'dots', 'shuttle', 'bar', 'ring', 'apt', 'off'];
+  var descs = {wave: 'Dua garis gelombang halus mengalir santai.', dots: 'Gelombang titik hijau menuju jam.', shuttle: 'Segmen loading bergerak maju mundur.', bar: 'Mengisi pelan sesuai detik dalam satu menit.', ring: 'Lengkung cincin menutup mengikuti menit.', apt: 'Jendela gedung berkelip seperti lampu apartemen.', off: 'Paling tenang, hanya jam dan tanggal.'};
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById('cfPrev-' + ids[i]);
+    if (el) el.style.display = (ids[i] === v) ? 'block' : 'none';
+  }
+  var d = document.getElementById('cfAnimDesc');
+  if (d && descs[v]) d.textContent = descs[v];
+  var p = document.getElementById('cfPrev-' + v);
+  if (p) { p.classList.remove('cfprev-show'); void p.offsetWidth; p.classList.add('cfprev-show'); }
+}
+</script>
 ~;
 
   $form->header;
@@ -3193,56 +3193,9 @@ pdf--PDF|;
 <style>
 \@keyframes prefFadeUp { from {opacity:0; transform:translateY(16px)} to {opacity:1; transform:none} }
 .pref-anim-in { animation:prefFadeUp .55s ease both; }
-\@keyframes prefSoftPulse { 0%,100% {transform:scale(1)} 50% {transform:scale(1.035)} }
-#themePreview, #themePreview * { transition:background-color .45s ease, background .45s ease, color .45s ease, border-color .45s ease; }
-.theme-preview-card { border:1px solid #999; border-radius:6px; overflow:hidden; max-width:340px; box-shadow:0 4px 14px rgba(0,0,0,.18); transition:transform .35s ease, box-shadow .35s ease; }
-.theme-preview-card:hover { transform:translateY(-3px); box-shadow:0 10px 22px rgba(0,0,0,.22); }
-.theme-preview-btn { animation:prefSoftPulse 2.6s ease-in-out infinite; border-radius:3px; padding:2px 14px; }
-\@media (prefers-reduced-motion: reduce) { .pref-anim-in, .theme-preview-btn { animation:none; } }
+\\@media (prefers-reduced-motion: reduce) { .pref-anim-in { animation:none; } }
 </style>
-<script>
-function themePreviewColor(css, sel) {
-  var m = css.match(new RegExp(sel + '\\\\s*\\\\{([^}]*)\\\\}'));
-  if (!m) return '';
-  var b = m[1].match(/background(?:-color)?\\s*:\\s*([^;}]+)/i);
-  return b ? b[1].trim() : '';
-}
-function themePreviewFg(css, sel) {
-  var m = css.match(new RegExp(sel + '\\\\s*\\\\{([^}]*)\\\\}'));
-  if (!m) return '';
-  var b = m[1].match(/(?:^\|;)\\s*color\\s*:\\s*([^;}]+)/i);
-  return b ? b[1].trim() : '';
-}
-function themePreviewApply(css) {
-  var jobs = [
-    ['pvBody', themePreviewColor(css, 'body\\\\.login') \|\| themePreviewColor(css, 'body'), 'background'],
-    ['pvTop', themePreviewColor(css, '\\\\.listtop'), 'background'],
-    ['pvTop', themePreviewFg(css, '\\\\.listtop'), 'color'],
-    ['pvHead', themePreviewColor(css, '\\\\.listheading'), 'background'],
-    ['pvHead', themePreviewFg(css, '\\\\.listheading'), 'color'],
-    ['pvRow0', themePreviewColor(css, '\\\\.listrow0'), 'background'],
-    ['pvRow1', themePreviewColor(css, '\\\\.listrow1'), 'background'],
-    ['pvMenu', themePreviewColor(css, 'body\\\\.menu'), 'background'],
-    ['pvBtn', themePreviewColor(css, '\\\\.listheading'), 'background'],
-    ['pvBtn', themePreviewFg(css, '\\\\.listheading'), 'color']
-  ];
-  for (var i = 0; i < jobs.length; i++) {
-    var el = document.getElementById(jobs[i][0]);
-    if (el && jobs[i][1]) { el.style[jobs[i][2]] = jobs[i][1]; }
-  }
-}
-function themePreviewLoad(file) {
-  if (!file) return;
-  var label = document.getElementById('themePreviewName');
-  if (label) label.textContent = file;
-  var xhr = new XMLHttpRequest();
-  xhr.open('GET', 'css/' + file, true);
-  xhr.onreadystatechange = function() {
-    if (xhr.readyState === 4 && xhr.status === 200) themePreviewApply(xhr.responseText);
-  };
-  xhr.send(null);
-}
-</script>
+
 
 <form method=post action=$form->{script}>
 
@@ -3311,23 +3264,9 @@ function themePreviewLoad(file) {
 	      </tr>
 	      <tr>
 		<th align=right>|.$locale->text('Stylesheet').qq|</th>
-		<td><select name=usestylesheet id=themeSelect onChange="themePreviewLoad(this.value)">|
+		<td><select name=usestylesheet>|
 		.$form->select_option($form->{selectstylesheet}, $myconfig{stylesheet})
-		.qq|</select>
-		<div id=themePreview style="margin-top:8px">
-		  <div id=pvBody style="padding:8px;background:$pv_body">
-		    <div class=theme-preview-card>
-		      <div id=pvTop style="padding:4px 8px; font-weight:bold;background:$pv_top_bg;color:$pv_top_fg">|.$locale->text('Edit Preferences').qq| &mdash; <span id=themePreviewName>$myconfig{stylesheet}</span></div>
-		      <div id=pvHead style="padding:3px 8px; font-weight:bold;background:$pv_head_bg;color:$pv_head_fg">Heading</div>
-		      <div id=pvRow0 style="padding:3px 8px;background:$pv_row0">Row 1</div>
-		      <div id=pvRow1 style="padding:3px 8px;background:$pv_row1">Row 2</div>
-		      <div id=pvMenu style="padding:3px 8px;background:$pv_menu">Menu</div>
-		      <div style="padding:6px 8px"><span id=pvBtn class=theme-preview-btn style="background:$pv_head_bg;color:$pv_head_fg">Button</span></div>
-		    </div>
-		  </div>
-		</div>
-		<script>themePreviewLoad(document.getElementById('themeSelect').value);</script>
-		</td>
+		.qq|</select></td>
 	      </tr>
 	      $outputformat
 	      $printer

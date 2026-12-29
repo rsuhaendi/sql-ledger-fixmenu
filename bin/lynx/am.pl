@@ -3654,43 +3654,6 @@ sub audit_log {
   }
 
 	  
-  # Pengguna yang sedang login, dari penanda sesi users/<login>.active
-  # yang diperbarui selama sesi dipakai (User::touch_session). Batas
-  # kedaluwarsa mengikuti User::session_timeout (maksimum 30 menit),
-  # sama seperti aturan penolakan login baru di perangkat lain.
-  my $sessionrows = "";
-  my $sessionj = 0;
-  for my $actfile (glob("$userspath/*.active")) {
-    my ($slogin) = $actfile =~ m{([^/]+)\.active$};
-    next unless $slogin;
-    my $mtime = (stat $actfile)[9];
-    next unless $mtime;
-
-    my ($sname, $stimeout);
-    if (open(my $cfh, '<', "$userspath/$slogin.conf")) {
-      my $conf = do { local $/; <$cfh> };
-      close($cfh);
-      ($sname) = ($conf || '') =~ /\bname\s*=>\s*'([^']*)'/;
-      ($stimeout) = ($conf || '') =~ /\btimeout\s*=>\s*'(\d+)'/;
-    }
-    next unless (time - $mtime) < User::session_timeout($stimeout);
-
-    my ($sdataset) = $slogin =~ /@(.+)$/;
-    my @lt = localtime($mtime);
-    my $sactive = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $lt[5] + 1900, $lt[4] + 1, $lt[3], $lt[2], $lt[1], $lt[0]);
-    $sessionj++; $sessionj %= 2;
-    $sessionrows .= qq|<tr class=listrow$sessionj><td>|.$form->quote($slogin).qq|</td><td>|.$form->quote($sname || $slogin).qq|</td><td>|.$form->quote($sdataset || '-').qq|</td><td>$sactive</td></tr>\n|;
-  }
-  $sessionrows = qq|<tr><td colspan=4>|.$locale->text('No users are currently logged in').qq|</td></tr>| unless $sessionrows;
-
-  $active_users = qq|
-      <table>
-        <tr><th class=listheading colspan=4>|.$locale->text('Users Currently Logged In').qq|</th></tr>
-        <tr class=listheading><th>|.$locale->text('Login').qq|</th><th>|.$locale->text('Name').qq|</th><th>|.$locale->text('Dataset').qq|</th><th>|.$locale->text('Last Active').qq|</th></tr>
-        $sessionrows
-      </table>
-|;
-
 
   $form->{title} = $locale->text('Audit Log');
 
@@ -3708,7 +3671,6 @@ sub audit_log {
 <table width=100%>
   <tr><th class=listtop>$form->{helpref}$form->{title}</a></th></tr>
   <tr height="5"></tr>
-  <tr><td>$active_users</td></tr>
   <tr>
     <td>
       <table>
@@ -3811,6 +3773,44 @@ sub list_audit_log {
   $column_header{action} = qq|<th><a class=listheading href=$href&sort=action>|.$locale->text('Action').qq|</a></th>|;
   $column_header{login} = qq|<th><a class=listheading href=$href&sort=login>|.$locale->text('Login').qq|</a></th>|;
   
+  # Pengguna yang sedang login, dari penanda sesi users/<login>.active
+  # yang diperbarui selama sesi dipakai (User::touch_session). Batas
+  # kedaluwarsa mengikuti User::session_timeout (maksimum 30 menit),
+  # sama seperti aturan penolakan login baru di perangkat lain.
+  my $sessionrows = "";
+  my $sessionj = 0;
+  for my $actfile (glob("$userspath/*.active")) {
+    my ($slogin) = $actfile =~ m{([^/]+)\.active$};
+    next unless $slogin;
+    my $mtime = (stat $actfile)[9];
+    next unless $mtime;
+
+    my ($sname, $stimeout);
+    if (open(my $cfh, '<', "$userspath/$slogin.conf")) {
+      my $conf = do { local $/; <$cfh> };
+      close($cfh);
+      ($sname) = ($conf || '') =~ /\bname\s*=>\s*'([^']*)'/;
+      ($stimeout) = ($conf || '') =~ /\btimeout\s*=>\s*'(\d+)'/;
+    }
+    next unless (time - $mtime) < User::session_timeout($stimeout);
+
+    my ($sdataset) = $slogin =~ /@(.+)$/;
+    my @lt = localtime($mtime);
+    my $sactive = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $lt[5] + 1900, $lt[4] + 1, $lt[3], $lt[2], $lt[1], $lt[0]);
+    $sessionj++; $sessionj %= 2;
+    $sessionrows .= qq|<tr class=listrow$sessionj><td>|.$form->quote($slogin).qq|</td><td>|.$form->quote($sname || $slogin).qq|</td><td>|.$form->quote($sdataset || '-').qq|</td><td>$sactive</td></tr>\n|;
+  }
+  $sessionrows = qq|<tr><td colspan=4>|.$locale->text('No users are currently logged in').qq|</td></tr>| unless $sessionrows;
+
+  $active_users = qq|
+      <table>
+        <tr><th class=listheading colspan=4>|.$locale->text('Users Currently Logged In').qq|</th></tr>
+        <tr class=listheading><th>|.$locale->text('Login').qq|</th><th>|.$locale->text('Name').qq|</th><th>|.$locale->text('Dataset').qq|</th><th>|.$locale->text('Last Active').qq|</th></tr>
+        $sessionrows
+      </table>
+|;
+
+
   $form->{title} = $locale->text('Audit Log');
 
 
@@ -3829,6 +3829,7 @@ sub list_audit_log {
   <tr>
     <td>$option</td>
   </tr>
+  <tr><td>$active_users</td></tr>
   <tr>
     <td>
       <table width=100%>

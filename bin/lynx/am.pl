@@ -3779,6 +3779,7 @@ sub list_audit_log {
   # sama seperti aturan penolakan login baru di perangkat lain. Baris
   # ini hanya tampilan di tabel hasil: tidak ditulis ke audittrail.
   my @session_rows = ();
+  my $main_dbh;
   for my $actfile (glob("$userspath/*.active")) {
     my ($slogin) = $actfile =~ m{([^/]+)\.active$};
     next unless $slogin;
@@ -3802,19 +3803,35 @@ sub list_audit_log {
     $sdate =~ s/dd/sprintf('%02d', $lt[3])/e;
     my $stime = sprintf('%02d:%02d:%02d', $lt[2], $lt[1], $lt[0]);
 
+    # IP sesi dari entri login terakhir pengguna ini di audit trail
+    # dataset yang sedang dibuka (Reference pada entri login berisi IP).
+    # Sesi dari dataset lain tidak dicari IP-nya di database ini.
+    my $sip = '';
+    my ($sbase, $sdataset) = split /@/, $slogin;
+    if ($sdataset && $sdataset eq $myconfig{dbname} || !$sdataset) {
+      eval {
+        $main_dbh ||= $form->dbconnect(\%myconfig);
+        my $qbase = $main_dbh->quote($sbase);
+        my ($sref) = ($sbase eq 'admin')
+          ? $main_dbh->selectrow_array(qq|SELECT reference FROM audittrail WHERE employee_id = 0 AND action = 'login' ORDER BY transdate DESC LIMIT 1|)
+          : $main_dbh->selectrow_array(qq|SELECT a.reference FROM audittrail a JOIN employee e ON (e.id = a.employee_id) WHERE e.login = $qbase AND a.action = 'login' ORDER BY a.transdate DESC LIMIT 1|);
+        $sip = $sref || '';
+      };
+    }
     push @session_rows, {
       transdate => $sdate,
       transtime => $stime,
       tablename => '',
-      reference => '',
+      reference => $sip,
       trans_id => '',
       formname => '',
-      action => '<b>' . $locale->text('Currently logged in') . '</b>',
-      name => '<b>' . $form->quote($sname || $slogin) . '</b>',
+      action => $locale->text('Currently logged in'),
+      name => $form->quote($sname || $slogin),
       employeenumber => '',
-      login => '<b>' . $form->quote($slogin) . '</b>',
+      login => $form->quote($slogin),
     };
   }
+  $main_dbh->disconnect if $main_dbh;
 
 
   $form->{title} = $locale->text('Audit Log');
@@ -3922,6 +3939,11 @@ sub list_audit_log {
       $column_data{name} = qq|<td><a href=$href>$ref->{name}</td>|;
     }
     
+    # Login bawaan ditampilkan lengkap dengan datasetnya (mis. tia@db1),
+    # sama seperti baris pengguna yang sedang login di atas.
+    if ($column_data{login} && $ref->{login} && $ref->{login} !~ /@/) {
+      $column_data{login} = "<td>$ref->{login}\@$myconfig{dbname}&nbsp;</td>";
+    }
     $j++; $j %= 2;
 
     print "

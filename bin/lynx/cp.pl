@@ -333,14 +333,6 @@ sub prepare_payments_header {
         $form->{loan_employee_id} = $form->{"loanempid_$i"};
         $form->{loan_display_name} = 'Employee - ' . $form->{"name_$i"}
           if ($form->{"name_$i"} || '') ne '';
-        # Baris deposit karyawan (due negatif) dari daftar: halaman tunggal
-        # dipakai untuk menarik kasbon dari deposit, jadi checkbox Kasbon
-        # default tercentang. Baris kasbon belum lunas (due positif) adalah
-        # alur pelunasan -- checkbox tetap tidak tercentang agar Post
-        # membayar kasbon yang ada, bukan membuat kasbon baru.
-        if ($form->parse_amount(\%myconfig, $form->{"due_$i"} || '') < 0) {
-          $form->{kasbon_create} = '1';
-        }
       } else {
         delete $form->{loan_employee_id};
         delete $form->{loan_display_name};
@@ -1897,6 +1889,18 @@ javascript:window.history.forward(1);
   # Jangan pakai bentuk kurung-kurawal-ternary langsung di string qq:
   # itu referensi simbolik ke variabel $checked (kosong), bukan nilai ternary.
   my $kasbon_create_checked = ($form->{kasbon_create} ? 'checked' : '');
+  # Checkbox Kasbon hanya di Cash > Payment (type=check). Di Cash > Receipt
+  # tunggal checkbox ini tidak ditampilkan: pelunasan/deposit kasbon
+  # berjalan normal tanpa centang, dan pembuatan kasbon lewat Cash > Payment.
+  $kasbon_create_row = "";
+  if (($form->{type} || '') eq 'check') {
+    $kasbon_create_row = qq|
+              <tr>
+                <th align=right nowrap>&nbsp;</th>
+                <td colspan=3><input type=checkbox class=checkbox name=kasbon_create value="1" $kasbon_create_checked> |.$locale->text('Kasbon').qq|</td>
+              </tr>
+|;
+  }
 
   print qq|
 
@@ -1975,10 +1979,7 @@ javascript:window.history.forward(1);
                 <th align=right nowrap>|.$locale->text('Source').qq|</th>
                 <td colspan=3><input name=source value="|.$form->quote($form->{source}).qq|" size=11></td>
               </tr>
-              <tr>
-                <th align=right nowrap>&nbsp;</th>
-                <td colspan=3><input type=checkbox class=checkbox name=kasbon_create value="1" $kasbon_create_checked> |.$locale->text('Kasbon').qq|</td>
-              </tr>
+              $kasbon_create_row
               <tr>
                 <th align=right nowrap>|.$locale->text('Amount').qq|</th>
                 <td colspan=3><input name=amount class="inputright" size=11 value=|.$form->format_amount(\%myconfig, $form->{amount}, $form->{precision}).qq|></td>

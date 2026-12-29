@@ -146,6 +146,10 @@ $self{texts} = {
   'Zip/Postal Code'             => 'Kode Pos',
   'account cannot be set to any other type of account' => 'akun tidak dapat diset menjadi jenis akun lainnya',
   'done'                        => 'selesai',
+  'Users Currently Logged In'   => 'Pengguna yang Sedang Login',
+  'No users are currently logged in' => 'Tidak ada pengguna yang sedang login',
+  'Dataset'                     => 'Dataset',
+  'Last Active'                 => 'Terakhir Aktif',
 };
 
 $self{subs} = {

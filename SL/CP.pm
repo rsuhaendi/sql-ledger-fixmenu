@@ -464,7 +464,7 @@ sub get_openinvoices {
 		 AND NOT a.id IN (SELECT id
 		                  FROM semaphore)|;
 
-  my %defaults = $form->get_defaults($dbh, \@{[qw(namesbynumber cdt precision)]});
+  my %defaults = $form->get_defaults($dbh, \@{[qw(namesbynumber cdt precision audittrail)]});
 
   for (keys %defaults) { $form->{$_} = $defaults{$_} }
 
@@ -638,6 +638,7 @@ sub get_openinvoices {
   $sth->finish;
 
   $form->{PR} = ();
+  $lockcount = 0;
 
   foreach $ref (@transactions) {
     if ($form->{vc} eq 'vendor') {
@@ -647,9 +648,21 @@ sub get_openinvoices {
       }
     }
     $form->create_lock($myconfig, $dbh, $ref->{id}, $form->{arap});
+    $lockcount++;
     push @{ $form->{PR} }, $ref;
   }
-    
+
+  # Catat penguncian ini di audit trail (satu entri per panggilan, bukan
+  # per invoice; Reference berisi jumlah invoice yang terkunci) supaya
+  # admin dapat mengecek dari Audit Log siapa yang sedang membuka
+  # Receipts/Payments dan mengunci invoice. Tanpa entri ini aktivitas
+  # tersebut tidak terlihat sama sekali di audit trail.
+  if ($lockcount && $defaults{audittrail}) {
+    my (undef, $lock_employee_id) = $form->get_employee($dbh);
+    $lock_employee_id *= 1;
+    $dbh->do(qq|INSERT INTO audittrail (trans_id, tablename, reference, formname, action, employee_id) VALUES (0, '$form->{arap}', |.$dbh->quote("$lockcount").qq|, |.$dbh->quote($form->{formname} || '').qq|, 'lock', $lock_employee_id)|);
+  }
+
   $dbh->disconnect;
   
 }

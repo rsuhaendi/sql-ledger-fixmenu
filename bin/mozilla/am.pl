@@ -3165,9 +3165,9 @@ pdf--PDF|;
   <tr><td colspan=3 style="color:#666; padding:4px 2px">Pilih animasi dari dropdown, pratinjau langsungnya muncul di bawah, lalu Simpan. Berlaku untuk akun Anda.</td></tr>
   <tr>
     <td nowrap valign=center><label><b>Animasi</b></label></td>
-    <td><select name=cf_clock_anim id=cfAnimSelect onChange="cfAnimPreview(this.value)">$cf_anim_options</select></td>
-    <td style="color:#666" id=cfAnimDesc>$cf_anim_desc_cur</td>
+    <td colspan=2><select name=cf_clock_anim id=cfAnimSelect onChange="cfAnimPreview(this.value)">$cf_anim_options</select></td>
   </tr>
+  <tr><td colspan=3 style="color:#666" id=cfAnimDesc>$cf_anim_desc_cur</td></tr>
   <tr><td colspan=3>$cf_anim_previews</td></tr>
 </table>
 <script>

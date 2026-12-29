@@ -2339,7 +2339,163 @@ sub post_payments {
 
 
 
+# Pembuatan kasbon lewat Cash > Receipt (jalur payment tunggal):
+# Amount negatif dengan Employee - Nama terpilih membuat kasbon baru
+# (jurnal sama seperti form Kasbon: debit piutang, kredit kas/bank,
+# baris di tabel kasbon) sehingga Daftar Kasbon langsung memuatnya.
+# Tanpa pilihan karyawan yang terhubung ke customer generik Employee
+# Loan, Amount negatif tetap ditolak oleh check_form.
+sub post_kasbon_via_receipt {
+
+  my $principal = abs($form->parse_amount(\%myconfig, $form->{amount}) || 0);
+
+  my ($sel_name, $sel_custid, $sel_emp) = split /--/, ($form->{$form->{vc}} || '');
+  my $loan_emp = (($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0)
+    ? ($form->{loan_employee_id} * 1)
+    : (($sel_emp || '') =~ /^\d+$/ ? ($sel_emp * 1) : 0);
+  my $cust_id = (($sel_custid || '') =~ /^\d+$/ && $sel_custid > 0)
+    ? ($sel_custid * 1)
+    : (($form->{"$form->{vc}_id"} || '') =~ /^\d+$/ ? ($form->{"$form->{vc}_id"} * 1) : 0);
+
+  if ($principal <= 0 || $loan_emp <= 0 || $cust_id <= 0) {
+    $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih.');
+  }
+
+  my $dbh = $form->dbconnect(\%myconfig);
+
+  my $has_kasbon = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+  if (!$has_kasbon) {
+    $form->error('Tabel kasbon belum tersedia. Gunakan form Kasbon.');
+  }
+
+  my ($cnum) = $dbh->selectrow_array("SELECT customernumber FROM customer WHERE id = ?", undef, $cust_id);
+  if (($cnum || '') ne 'KSB-EMP') {
+    $form->error('Pilih Employee - Nama (customer Employee Loan) untuk membuat kasbon.');
+  }
+
+  my ($emp_name) = $dbh->selectrow_array("SELECT name FROM employee WHERE id = ?", undef, $loan_emp);
+  if (!$emp_name) {
+    $form->error('Karyawan kasbon tidak ditemukan.');
+  }
+
+  my $curr = $form->{currency} || $form->{defaultcurrency};
+  if ($curr ne ($form->{defaultcurrency} || $curr)) {
+    $form->error('Kasbon hanya untuk mata uang default; gunakan form Kasbon.');
+  }
+
+  my $num = $form->datetonum(\%myconfig, $form->{datepaid});
+  if ($num !~ /^\d{8}$/) {
+    $form->error('Tanggal tidak valid.');
+  }
+  my $transdate = sprintf('%04d-%02d-%02d', substr($num, 0, 4), substr($num, 4, 2), substr($num, 6, 2));
+  my $duedate = $transdate;
+  my $memo = $form->{memo} || '';
+  my $desc_full = "Kasbon - $emp_name";
+
+  my ($ar_accno) = split /--/, ($form->{$form->{ARAP}} || '');
+  my ($cash_accno) = split /--/, ($form->{"$form->{ARAP}_paid"} || '');
+
+  my $ar_chart = $ar_accno ? $dbh->selectrow_hashref(qq|
+    SELECT id, accno, description FROM chart
+     WHERE charttype = 'A' AND accno = ?
+       AND (link = 'AR' OR link LIKE 'AR:%' OR link LIKE '%:AR:%' OR link LIKE '%:AR')|, undef, $ar_accno) : undef;
+  my $cash_chart = $cash_accno ? $dbh->selectrow_hashref(qq|
+    SELECT id, accno, description FROM chart
+     WHERE charttype = 'A' AND category = 'A' AND accno = ?
+       AND (link = 'AR_paid' OR link LIKE 'AR_paid:%' OR link LIKE '%:AR_paid:%' OR link LIKE '%:AR_paid'
+            OR link = 'AP_paid' OR link LIKE 'AP_paid:%' OR link LIKE '%:AP_paid:%' OR link LIKE '%:AP_paid')|, undef, $cash_accno) : undef;
+  if (!$cash_chart && $cash_accno) {
+    $cash_chart = $dbh->selectrow_hashref(qq|
+      SELECT id, accno, description FROM chart
+       WHERE charttype = 'A' AND category = 'A' AND accno = ?
+         AND NOT (link = 'AR' OR link LIKE 'AR:%' OR link LIKE '%:AR:%' OR link LIKE '%:AR')|, undef, $cash_accno);
+  }
+  if (!$ar_chart) {
+    $form->error('Akun piutang (AR) tidak ditemukan atau bukan akun AR.');
+  }
+  if (!$cash_chart) {
+    $form->error('Akun kas/bank sumber dana tidak ditemukan.');
+  }
+  if ($ar_chart->{id} == $cash_chart->{id}) {
+    $form->error('Akun AR dan akun sumber dana tidak boleh sama.');
+  }
+
+  my $reference = '';
+  my $ok = eval {
+    $dbh->{AutoCommit} = 0;
+
+    my ($has_addr) = $dbh->selectrow_array("SELECT 1 FROM address WHERE trans_id = ?", undef, $cust_id);
+    $dbh->do("INSERT INTO address (trans_id, address1) VALUES (?, '')", undef, $cust_id) if !$has_addr;
+
+    my ($n) = $dbh->selectrow_array("SELECT COALESCE(MAX(id),0)+1 FROM kasbon");
+    $reference = sprintf('KSB-%05d', $n || 1);
+    while ($dbh->selectrow_array("SELECT 1 FROM ar WHERE invnumber = ?", undef, $reference)) {
+      $n++;
+      $reference = sprintf('KSB-%05d', $n);
+    }
+
+    my $sth = $dbh->prepare(qq|
+      INSERT INTO ar (invnumber, customer_id, transdate, duedate, amount, netamount,
+                      paid, datepaid, invoice, approved, employee_id, notes,
+                      description, curr, exchangerate, department_id)
+      VALUES (?, ?, ?, ?, ?,  ?, 0, NULL, '1', '1', ?, ?, ?, ?, 1, 0)
+      RETURNING id|);
+    $sth->execute($reference, $cust_id, $transdate, $duedate, $principal, $principal,
+                  $loan_emp, $memo, $desc_full, $curr);
+    my ($ar_id) = $sth->fetchrow_array;
+    $sth->finish;
+    die "Gagal membuat transaksi AR" if !$ar_id;
+
+    my $jsth = $dbh->prepare(qq|
+      INSERT INTO acc_trans (trans_id, chart_id, amount, transdate, memo, approved, fx_transaction)
+      VALUES (?, ?, ?, ?, ?, '1', '0')|);
+    $jsth->execute($ar_id, $ar_chart->{id}, ($principal * -1), $transdate, $desc_full);
+    $jsth->execute($ar_id, $cash_chart->{id}, $principal, $transdate, $desc_full);
+    $jsth->finish;
+
+    my $ksth = $dbh->prepare(qq|
+      INSERT INTO kasbon (ar_id, employee_id, employee_name, transdate, duedate, amount, description, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)|);
+    $ksth->execute($ar_id, $loan_emp, $emp_name, $transdate, $duedate, $principal, $desc_full, $memo);
+    $ksth->finish;
+
+    my %audittrail = ( tablename => 'ar',
+                       reference => $reference,
+                       formname => 'transaction',
+                       action => 'posted',
+                       id => $ar_id );
+    $form->audittrail($dbh, "", \%audittrail);
+
+    $form->remove_locks(\%myconfig, $dbh, ($form->{arap} || 'ar'))
+      if ($form->{payment} || '') eq 'payment';
+
+    $dbh->commit;
+    1;
+  };
+
+  if (!$ok) {
+    my $err = $@ || 'Unknown error';
+    $err =~ s/\s+/ /g;
+    eval { $dbh->rollback };
+    $dbh->disconnect;
+    $form->error("Gagal membuat kasbon: $err");
+  }
+
+  $dbh->disconnect;
+  $form->redirect("Kasbon berhasil disimpan (No. $reference). Tercatat di AR dan Daftar Kasbon.");
+
+}
+
+
 sub post_payment {
+
+  # Jalur kasbon lewat Receipt: Amount negatif dengan Employee - Nama
+  # terpilih membuat kasbon baru; tanpa konteks itu check_form menolak.
+  if (!$form->{batch} && ($form->{type} || '') eq 'receipt'
+      && $form->parse_amount(\%myconfig, $form->{amount}) < 0) {
+    &post_kasbon_via_receipt;
+    return;
+  }
 
   &check_form;
   
@@ -2610,7 +2766,7 @@ sub check_form {
   # halaman Receipt: ia hanya membuat invoice deposit ber-paid negatif
   # yang tidak terlihat di daftar mana pun. Kasbon baru dibuat lewat
   # form Kasbon (jumlah positif), deposit karyawan lewat Amount positif.
-  $form->error('Amount tidak boleh negatif. Untuk kasbon baru gunakan form Kasbon.') if $postedamount < 0;
+  $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih (tombol Post).') if $postedamount < 0;
   &allocate_amount($postedamount) if ($postedamount != $renderedamount);
   
   $amount = $form->parse_amount(\%myconfig, $form->{amount});
@@ -2629,7 +2785,7 @@ sub check_form {
     }
   }
 
-  $form->error('Amount tidak boleh negatif. Untuk kasbon baru gunakan form Kasbon.') if $amount < 0;
+  $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih (tombol Post).') if $amount < 0;
 
   if ($form->round_amount($amount, $form->{precision}) != 0) {
     push(@{ $form->{paid} }, $form->format_amount(\%myconfig, $amount, $form->{precision}));

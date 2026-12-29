@@ -494,8 +494,24 @@ sub get_openinvoices {
 	      AND a.transdate <= '$form->{transdateto}'| if $form->{transdateto};
   if ($form->{customername}) {
     my $name = $form->like(lc $form->{customername});
-    $where .= qq|
-                 AND lower(vc.name) LIKE '$name'|;
+    if ($form->{vc} eq 'customer') {
+      # Search juga mencocokkan nama karyawan: baris Employee Loan
+      # terpecah per karyawan, jadi mengetik nama karyawan (mis.
+      # "tia") harus tetap menampilkan baris karyawan itu, bukan
+      # tersaring habis karena nama customer generiknya tidak cocok.
+      my $kasbon_exists_s = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+      $where .= qq|
+                   AND (lower(vc.name) LIKE '$name'
+                        OR lower(e.name) LIKE '$name'|;
+      $where .= qq|
+                        OR EXISTS (SELECT 1 FROM kasbon ks WHERE ks.ar_id = a.id AND lower(ks.employee_name) LIKE '$name')|
+        if $kasbon_exists_s;
+      $where .= qq|
+                       )|;
+    } else {
+      $where .= qq|
+                   AND lower(vc.name) LIKE '$name'|;
+    }
   }
 
   # Checkbox Kasbon pada Cash > Receipts: bila tidak dicentang,

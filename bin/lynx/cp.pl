@@ -2580,6 +2580,11 @@ sub check_form {
   # Amount diedit: samakan Paid dengan Amount sebelum diposting/dicetak.
   my $postedamount = $form->parse_amount(\%myconfig, $form->{amount});
   my $renderedamount = $form->parse_amount(\%myconfig, $form->{oldamount});
+  # Amount negatif tidak pernah menjadi kasbon/deposit yang valid di
+  # halaman Receipt: ia hanya membuat invoice deposit ber-paid negatif
+  # yang tidak terlihat di daftar mana pun. Kasbon baru dibuat lewat
+  # form Kasbon (jumlah positif), deposit karyawan lewat Amount positif.
+  $form->error('Amount tidak boleh negatif. Untuk kasbon baru gunakan form Kasbon.') if $postedamount < 0;
   &allocate_amount($postedamount) if ($postedamount != $renderedamount);
   
   $amount = $form->parse_amount(\%myconfig, $form->{amount});
@@ -2597,6 +2602,8 @@ sub check_form {
       push(@{ $form->{invdate} }, $form->{"transdate_$i"});
     }
   }
+
+  $form->error('Amount tidak boleh negatif. Untuk kasbon baru gunakan form Kasbon.') if $amount < 0;
 
   if ($form->round_amount($amount, $form->{precision}) != 0) {
     push(@{ $form->{paid} }, $form->format_amount(\%myconfig, $amount, $form->{precision}));

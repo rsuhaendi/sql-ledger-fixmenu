@@ -43,15 +43,29 @@ sub overpayment {
   # yang dipilih, bukan operator yang menginput.
   my $dep_employee_id = (($form->{vc} || '') eq 'customer' && ($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0)
     ? ($form->{loan_employee_id} * 1) : undef;
-  # Login form berformat user@dataset, sedangkan employee.login hanya
-  # user-nya saja; tanpa memotong @dataset pencocokan selalu gagal
-  # dan employee_id deposit jatuh ke NULL/0.
+  # Untuk customer generik Employee Loan (kasbon), atribusi wajib dari
+  # karyawan yang dipilih (loan_employee_id di atas): kebanyakan
+  # karyawan kasbon tidak punya login (mis. Ginanjar), jadi fallback
+  # ke login operator tidak dipakai di sini -- tanpa pilihan karyawan
+  # deposit dibiarkan tanpa atribusi (NULL) agar terlihat sebagai
+  # Employee Loan dan operator memilih Kasbon - Nama dengan benar.
+  # Login hanya dipakai untuk deposit customer biasa (bawaan SL:
+  # salesperson = operator). Login form berformat user@dataset,
+  # sedangkan employee.login hanya user-nya saja, jadi @dataset
+  # dipotong dulu agar pencocokan tidak selalu gagal.
+  my $is_kasbon_customer = 0;
+  if (!$dep_employee_id && ($form->{vc} || '') eq 'customer' && ($form->{customer_id} || '') =~ /^\d+$/ && $form->{customer_id} > 0) {
+    my ($cnum) = eval { $dbh->selectrow_array("SELECT customernumber FROM customer WHERE id = ?", undef, $form->{customer_id} * 1) };
+    $is_kasbon_customer = (($cnum || '') eq 'KSB-EMP');
+  }
   my $op_login = $form->{login} || '';
   $op_login =~ s/@.*//s;
   $op_login =~ s/'/''/g;
   my $emp_expr = $dep_employee_id
     ? $dep_employee_id
-    : qq|(SELECT id FROM employee WHERE login = '$op_login')|;
+    : $is_kasbon_customer
+      ? 'NULL'
+      : qq|(SELECT id FROM employee WHERE login = '$op_login')|;
   $query = qq|INSERT INTO $form->{arap} (invnumber, employee_id, approved)
 	      VALUES ('$uid', $emp_expr, '$approved')|;
   $dbh->do($query) || $form->dberror($query);

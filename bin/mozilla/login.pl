@@ -217,7 +217,7 @@ function jsp() {
 	    <table>
 	      <tr>
 		<th align=right>|.$locale->text('Name').qq|</th>
-		<td>$form->{login}</td>
+		<td><input class=login size=30 readonly value="|.$form->quote($form->{login}).qq|"></td>
 	      </tr> 
 	      <tr>
 		<th align=right>|.$locale->text('Password').qq|</th>
@@ -230,11 +230,11 @@ function jsp() {
 		$form->hide_form(qw(js path));
 	      
 		$checked = "checked";
+		my $company_sep = "";
 		for (sort { lc $login{$a} cmp lc $login{$b} } keys %{ $login }) {
-		  print qq|
-		  <br><input class=login type=radio name=login value=$_ $checked>$login->{$_}
-		  |;
+		  print qq|$company_sep<input class=login type=radio name=login value=$_ $checked> $login->{$_}|;
 		  $checked = "";
+		  $company_sep = "<br>";
 		}
 
 		print qq|

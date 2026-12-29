@@ -333,6 +333,14 @@ sub prepare_payments_header {
         $form->{loan_employee_id} = $form->{"loanempid_$i"};
         $form->{loan_display_name} = 'Employee - ' . $form->{"name_$i"}
           if ($form->{"name_$i"} || '') ne '';
+        # Baris deposit karyawan (due negatif) dari daftar: halaman tunggal
+        # dipakai untuk menarik kasbon dari deposit, jadi checkbox Kasbon
+        # default tercentang. Baris kasbon belum lunas (due positif) adalah
+        # alur pelunasan -- checkbox tetap tidak tercentang agar Post
+        # membayar kasbon yang ada, bukan membuat kasbon baru.
+        if ($form->parse_amount(\%myconfig, $form->{"due_$i"} || '') < 0) {
+          $form->{kasbon_create} = '1';
+        }
       } else {
         delete $form->{loan_employee_id};
         delete $form->{loan_display_name};

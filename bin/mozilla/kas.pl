@@ -1766,7 +1766,7 @@ sub cashflow_print_data {
       ) n ON n.empkey = d.empkey
       JOIN employee e ON e.id = d.empkey
      ORDER BY d.lastpaid DESC NULLS LAST, e.name|, { Slice => {} });
-    for my $dd (@{ $d->{hr_dep_rows} }) {
+    for my $dd (@{ $d{hr_dep_rows} }) {
       $d{hr_dep_total} += $dd->{deposit};
       my $depdate = $dd->{lastpaid} || '';
       $depdate =~ s/\D//g;
@@ -1824,7 +1824,7 @@ sub save_cashflow_period {
     VALUES (date '$p_start', date '$p_end', 'system', true,
             |.($d->{ar_omset} || 0).qq|, |.($d->{ar_paid} || 0).qq|, $prog_num,
             |.($d->{outstanding_ar} || 0).qq|, |.($d->{outstanding_ap_acc} || 0).qq|,
-            |.($d->{dep_total} || 0).qq|, |.($d->{proj_total_acc} || 0).qq|,
+            |.(($d->{dep_total} || 0) + ($d->{hr_dep_total} || 0)).qq|, |.($d->{proj_total_acc} || 0).qq|,
             |.($d->{proj_total_1010} || 0).qq|, |.($d->{balancing} || 0).qq|,
             |.($d->{tot_akhir} || 0).qq|)
     ON CONFLICT (period_start, period_end) WHERE auto DO NOTHING|);

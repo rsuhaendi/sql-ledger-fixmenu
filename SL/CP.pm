@@ -1168,11 +1168,14 @@ sub post_payment {
       }
 
       # update AR/AP transaction
+      # Transaksi deposit/prepayment (invoice=false) mempertahankan bank_id
+      # asalnya (akun setor deposit) dan tidak ditimpa akun pembayaran
+      # aplikasi/pelunasan belakangan.
       $query = qq|UPDATE $form->{arap} set
                   amount = $trans{$form->{"id_$i"}}{amount},
 		  paid = $amount,
 		  datepaid = '$form->{datepaid}',
-		  bank_id = (SELECT id FROM chart WHERE accno = '$paymentaccno'),
+		  bank_id = CASE WHEN invoice THEN (SELECT id FROM chart WHERE accno = '$paymentaccno') ELSE bank_id END,
 		  paymentmethod_id = $paymentmethod_id
 		  WHERE id = $form->{"id_$i"}|;
       $dbh->do($query) || $form->dberror($query);

@@ -3845,6 +3845,11 @@ sub audit_log {
 
 sub list_audit_log {
 
+  # Default: terbaru di atas, agar entri hari ini langsung terlihat
+  # di bawah baris sesi tanpa harus menggulir seluruh tabel;
+  # pilihan urut eksplisit dari header kolom tetap dipakai.
+  $form->{direction} = 'DESC' unless $form->{direction};
+
   AM->audit_log(\%myconfig, \%$form);
 
   $form->helpref("audit_trail", $myconfig{countrycode});

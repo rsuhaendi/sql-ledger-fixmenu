@@ -355,6 +355,12 @@ sub prepare_payments_header {
 
   $form->{$form->{vc}} = qq|$form->{"$form->{vc}"}--$form->{"$form->{vc}_id"}|;
 
+  # Nama pada baris daftar bisa nama karyawan (pecahan Employee Loan),
+  # sedangkan get_name mengembalikan nama generik. Samakan oldcustomer
+  # dengan nilai yang ditampilkan supaya tidak terdeteksi sebagai
+  # pergantian customer (yang akan menghapus filter karyawan detail).
+  $form->{"old$form->{vc}"} = $form->{$form->{vc}};
+
   $form->{exchangerate} = $exchangerate;
   $form->{rowcount} = 0;
 
@@ -921,7 +927,12 @@ sub invoices_due {
     $column_data{detail} = qq|<td align=center><input name="detail_$i" type=checkbox class=checkbox $form->{"detail_$i"} onChange="javascript:document.main.submit()"></td>|;
 
     $column_data{"$form->{vc}number"} = qq|<td>$form->{"$form->{vc}number_$i"}</td>|;
-    $column_data{name} = qq|<td>$form->{"name_$i"}</td>|;
+    # Baris kasbon per karyawan ditandai (Kasbon), sama seperti di
+    # dropdown Cash > Receipt tunggal. Hanya tampilan: nilai name_$i
+    # asli tidak diubah supaya alur detail/pembayaran tidak berubah.
+    my $disp_name = $form->{"name_$i"};
+    $disp_name .= ' (Kasbon)' if ($form->{vc} eq 'customer' && ($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0);
+    $column_data{name} = qq|<td>$disp_name</td>|;
     if ($form->{vc} eq 'customer') {
       $column_data{address} = qq|<td>$form->{"address_$i"}&nbsp;</td>|;
       $column_data{site} = qq|<td>$form->{"site_$i"}&nbsp;</td>|;

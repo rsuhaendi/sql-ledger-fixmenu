@@ -43,9 +43,15 @@ sub overpayment {
   # yang dipilih, bukan operator yang menginput.
   my $dep_employee_id = (($form->{vc} || '') eq 'customer' && ($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0)
     ? ($form->{loan_employee_id} * 1) : undef;
+  # Login form berformat user@dataset, sedangkan employee.login hanya
+  # user-nya saja; tanpa memotong @dataset pencocokan selalu gagal
+  # dan employee_id deposit jatuh ke NULL/0.
+  my $op_login = $form->{login} || '';
+  $op_login =~ s/@.*//s;
+  $op_login =~ s/'/''/g;
   my $emp_expr = $dep_employee_id
     ? $dep_employee_id
-    : qq|(SELECT id FROM employee WHERE login = '$form->{login}')|;
+    : qq|(SELECT id FROM employee WHERE login = '$op_login')|;
   $query = qq|INSERT INTO $form->{arap} (invnumber, employee_id, approved)
 	      VALUES ('$uid', $emp_expr, '$approved')|;
   $dbh->do($query) || $form->dberror($query);

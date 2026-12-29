@@ -461,42 +461,13 @@ sub post {
       $reference = sprintf('KSB-%05d', $n || 1);
     }
 
-    # Deposit karyawan yang sudah ada otomatis terpakai untuk kasbon ini:
-    # sisa deposit (paid melebihi amount pada invoice Employee Loan milik
-    # karyawan ini, urut tertua) dipindahkan ke kasbon baru -- deposit
-    # berkurang dan kasbon tercatat dibayar dari deposit, disertai jurnal
-    # berpasangan di bawah agar paid versi jurnal (Outstanding) konsisten.
-    # Jurnal pencairan tetap penuh; kas keluar keseluruhan tetap penuh.
-    my $dep_rows = $dbh->selectall_arrayref(qq|
-      SELECT a.id, a.paid, a.amount
-        FROM ar a
-        JOIN customer c ON c.id = a.customer_id
-        LEFT JOIN kasbon k ON k.ar_id = a.id
-       WHERE c.id = ? AND c.customernumber = 'KSB-EMP' AND a.approved = '1'
-         AND coalesce(k.employee_id, a.employee_id, 0) = ?
-         AND a.paid - a.amount > 0.005
-       ORDER BY a.transdate, a.id
-       FOR UPDATE OF a|, { Slice => {} }, $customer_id, $employee_id);
-    my $applied = 0;
-    my @dep_takes;
-    for my $d (@$dep_rows) {
-      last if $applied >= $amount;
-      my $excess = $d->{paid} - $d->{amount};
-      my $take = ($excess < ($amount - $applied)) ? $excess : ($amount - $applied);
-      next if $take <= 0;
-      $dbh->do("UPDATE ar SET paid = paid - ? WHERE id = ?", undef, $take, $d->{id});
-      push @dep_takes, { id => $d->{id}, take => $take };
-      $applied += $take;
-    }
-
     my $sth = $dbh->prepare(qq|
       INSERT INTO ar (invnumber, customer_id, transdate, duedate, amount, netamount,
                       paid, datepaid, invoice, approved, employee_id, notes,
                       description, curr, exchangerate, department_id)
-      VALUES (?, ?, ?, ?, ?,  ?, ?, ?, '1', '1', ?, ?, ?, ?, 1, 0)
+      VALUES (?, ?, ?, ?, ?,  ?, 0, NULL, '1', '1', ?, ?, ?, ?, 1, 0)
       RETURNING id|);
     $sth->execute($reference, $customer_id, $transdate, $duedate, $amount, $amount,
-                  $applied, ($applied > 0 ? $transdate : undef),
                   $employee_id, $notes, $desc_full, $curr);
     my ($ar_id) = $sth->fetchrow_array;
     $sth->finish;
@@ -519,23 +490,6 @@ sub post {
                    $amount, $desc_full, $notes);
     my ($kasbon_id) = $sth3->fetchrow_array;
     $sth3->finish;
-
-    # Jurnal penerimaan kasbon dari deposit (berpasangan, tetap balance):
-    # kasbon dilunasi dari deposit (kredit Piutang pada kasbon, debit
-    # kas/bank) dan deposit dikembalikan (debit Piutang deposit, kredit
-    # kas/bank) -- kas keluar keseluruhan tetap sejumlah kasbon.
-    if ($applied > 0) {
-      my $asth = $dbh->prepare(qq|
-        INSERT INTO acc_trans (trans_id, chart_id, amount, transdate, memo, approved, fx_transaction)
-        VALUES (?, ?, ?, ?, ?, '1', '0')|);
-      for my $dt (@dep_takes) {
-        $asth->execute($ar_id, $ar->{id}, $dt->{take}, $transdate, $desc_full);
-        $asth->execute($ar_id, $cash->{id}, ($dt->{take} * -1), $transdate, $desc_full);
-        $asth->execute($dt->{id}, $ar->{id}, ($dt->{take} * -1), $transdate, $desc_full);
-        $asth->execute($dt->{id}, $cash->{id}, $dt->{take}, $transdate, $desc_full);
-      }
-      $asth->finish;
-    }
 
     my %audittrail = ( tablename => 'ar',
                        reference => $reference,

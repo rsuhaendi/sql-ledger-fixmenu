@@ -1971,6 +1971,10 @@ javascript:window.history.forward(1);
                 <td colspan=3><input name=source value="|.$form->quote($form->{source}).qq|" size=11></td>
               </tr>
               <tr>
+                <th align=right nowrap>&nbsp;</th>
+                <td colspan=3><input type=checkbox class=checkbox name=kasbon_create value="1" ${($form->{kasbon_create} ? 'checked' : '')}> |.$locale->text('Kasbon').qq|</td>
+              </tr>
+              <tr>
                 <th align=right nowrap>|.$locale->text('Amount').qq|</th>
                 <td colspan=3><input name=amount class="inputright" size=11 value=|.$form->format_amount(\%myconfig, $form->{amount}, $form->{precision}).qq|></td>
                 <input type=hidden name=oldamount value=|.$form->round_amount($form->{amount}, $form->{precision}).qq|>
@@ -2340,7 +2344,7 @@ sub post_payments {
 
 
 # Pembuatan kasbon lewat Cash > Receipt (jalur payment tunggal):
-# Amount negatif dengan Employee - Nama terpilih membuat kasbon baru
+# Amount positif dengan checkbox Kasbon (atau negatif) dan Employee - Nama terpilih membuat kasbon baru
 # (jurnal sama seperti form Kasbon: debit piutang, kredit kas/bank,
 # baris di tabel kasbon) sehingga Daftar Kasbon langsung memuatnya.
 # Tanpa pilihan karyawan yang terhubung ke customer generik Employee
@@ -2357,8 +2361,11 @@ sub post_kasbon_via_receipt {
     ? ($sel_custid * 1)
     : (($form->{"$form->{vc}_id"} || '') =~ /^\d+$/ ? ($form->{"$form->{vc}_id"} * 1) : 0);
 
-  if ($principal <= 0 || $loan_emp <= 0 || $cust_id <= 0) {
-    $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih.');
+  if ($principal <= 0) {
+    $form->error('Jumlah kasbon harus lebih dari 0.');
+  }
+  if ($loan_emp <= 0 || $cust_id <= 0) {
+    $form->error('Pilih Employee - Nama (customer Employee Loan) untuk membuat kasbon.');
   }
 
   my $dbh = $form->dbconnect(\%myconfig);
@@ -2489,10 +2496,11 @@ sub post_kasbon_via_receipt {
 
 sub post_payment {
 
-  # Jalur kasbon lewat Receipt: Amount negatif dengan Employee - Nama
+  # Jalur kasbon lewat Receipt: checkbox Kasbon dengan Employee - Nama
   # terpilih membuat kasbon baru; tanpa konteks itu check_form menolak.
   if (!$form->{batch} && ($form->{type} || '') eq 'receipt'
-      && $form->parse_amount(\%myconfig, $form->{amount}) < 0) {
+      && ($form->{kasbon_create}
+          || $form->parse_amount(\%myconfig, $form->{amount}) < 0)) {
     &post_kasbon_via_receipt;
     return;
   }
@@ -2766,7 +2774,7 @@ sub check_form {
   # halaman Receipt: ia hanya membuat invoice deposit ber-paid negatif
   # yang tidak terlihat di daftar mana pun. Kasbon baru dibuat lewat
   # form Kasbon (jumlah positif), deposit karyawan lewat Amount positif.
-  $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih (tombol Post).') if $postedamount < 0;
+  $form->error('Amount negatif tidak valid. Untuk membuat kasbon, centang Kasbon dan pilih Employee - Nama.') if $postedamount < 0;
   &allocate_amount($postedamount) if ($postedamount != $renderedamount);
   
   $amount = $form->parse_amount(\%myconfig, $form->{amount});
@@ -2785,7 +2793,7 @@ sub check_form {
     }
   }
 
-  $form->error('Amount negatif hanya untuk membuat kasbon dengan Employee - Nama terpilih (tombol Post).') if $amount < 0;
+  $form->error('Amount negatif tidak valid. Untuk membuat kasbon, centang Kasbon dan pilih Employee - Nama.') if $amount < 0;
 
   if ($form->round_amount($amount, $form->{precision}) != 0) {
     push(@{ $form->{paid} }, $form->format_amount(\%myconfig, $amount, $form->{precision}));

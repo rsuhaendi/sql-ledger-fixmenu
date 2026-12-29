@@ -125,6 +125,8 @@ sub overdue_days {
   my @a = split /-/, $from;
   my @b = split /-/, $to;
   return 0 unless @a == 3 && @b == 3;
+  return 0 unless ($a[1] >= 1 && $a[1] <= 12 && $a[2] >= 1 && $a[2] <= 31
+                && $b[1] >= 1 && $b[1] <= 12 && $b[2] >= 1 && $b[2] <= 31);
   my $t1 = Time::Local::timegm(0, 0, 12, $a[2], $a[1] - 1, $a[0]);
   my $t2 = Time::Local::timegm(0, 0, 12, $b[2], $b[1] - 1, $b[0]);
   return int(($t2 - $t1) / 86400);
@@ -670,7 +672,24 @@ sub view {
     $hr_dep_total += $d->{deposit};
     my $depdate = $d->{lastpaid} || '';
     $depdate =~ s/\D//g;
-    my $overdue = overdue_days(fmt_ymd($depdate), $today_iso);
+    # Urutan tanggal mengikuti Preferences (dateformat): YYYY-MM-DD
+    # selalu tahun dulu; selain itu komponen pertama adalah bulan
+    # bila format diawali mm, hari bila diawali dd. Jangan anggap
+    # digit selalu YYYYMMDD (format DB bisa MM-DD-YYYY).
+    my $dep_iso = '';
+    if ($d->{lastpaid} =~ /(\d{4})-(\d{1,2})-(\d{1,2})/) {
+      $dep_iso = sprintf('%04d-%02d-%02d', $1, $2, $3);
+    } elsif ($d->{lastpaid} =~ /(\d{1,2})-(\d{1,2})-(\d{4})/) {
+      my ($ca, $cb, $cy) = ($1, $2, $3);
+      if (($myconfig{dateformat} || 'mm-dd-yy') =~ /^dd/) {
+        $dep_iso = sprintf('%04d-%02d-%02d', $cy, $cb, $ca);
+      } else {
+        $dep_iso = sprintf('%04d-%02d-%02d', $cy, $ca, $cb);
+      }
+    } elsif ($depdate =~ /^(\d{4})(\d{2})(\d{2})$/) {
+      $dep_iso = sprintf('%04d-%02d-%02d', $1, $2, $3);
+    }
+    my $overdue = $dep_iso ? overdue_days($dep_iso, $today_iso) : '';
     $hr_deposit_rows_html .= qq|<tr><td align=left>|.
       ($depdate ? cf_date($depdate).' - ' : '').
       htmlescape($d->{name}).

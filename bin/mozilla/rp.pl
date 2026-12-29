@@ -4025,8 +4025,8 @@ sub list_payments {
       $column_data{paid} = "<td align=right>".$form->format_amount(\%myconfig, $payment->{paid}, $form->{precision}, "&nbsp;")."</td>";
       $column_data{curr} = "<td>$payment->{curr}</td>";
 
-      if ($payment->{module} eq 'gl') {
-	$module = $payment->{module};
+      if ($payment->{module} eq 'gl' || $payment->{module} eq 'kasbon') {
+	$module = ($payment->{module} eq 'kasbon') ? 'ar' : $payment->{module};
       } else {
 	if ($payment->{invoice}) {
 	  $module = ($payment->{till}) ? 'ps' : $isir;

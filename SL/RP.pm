@@ -2243,6 +2243,8 @@ sub payments {
     $gl = 0;
   }
 
+  my $has_kasbon_rp = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+
   # cycle through each id
   foreach my $accno (split(/ /, $form->{paymentaccounts})) {
 
@@ -2306,6 +2308,41 @@ sub payments {
 	        ac.trans_id, a.reference
 		|;
 
+    }
+
+    if ($form->{db} eq 'ap' && $has_kasbon_rp) {
+      # Kasbon (AR) yang dananya keluar dari kas/bank ikut tampil di Report
+      # Payments sebagai uang keluar: jurnal kasbon pada akun pembayaran
+      # (kredit kas/bank, amount positif) di tabel kasbon. Pelunasan kasbon
+      # (debit kas/bank, amount negatif) tidak ikut -- itu tampil di Receipts.
+      my $where_kasbon = $where;
+      $where_kasbon =~ s/c\.vendornumber/c.customernumber/g;
+      $where_kasbon =~ s/lower\(c\.name\)/lower(coalesce(k.employee_name, e.name))/g;
+      $query .= qq|
+  UNION ALL
+        SELECT a.description, coalesce(k.employee_name, e.name) AS name, ac.transdate,
+                sum(ac.amount) AS paid, ac.source, ac.memo, e.name AS employee,
+                a.till, a.curr, 'kasbon' AS module, ac.trans_id, 0 AS vcid,
+                a.invoice, c.customernumber AS vendornumber, a.invnumber AS reference
+          FROM acc_trans ac
+          JOIN ar a ON (ac.trans_id = a.id)
+          JOIN customer c ON (c.id = a.customer_id)
+          JOIN kasbon k ON (k.ar_id = a.id)
+          LEFT JOIN employee e ON (a.employee_id = e.id)
+          $dpt_join
+          WHERE $where_kasbon
+          AND ac.chart_id = $ref->{id}
+          AND ac.approved = '1'
+          AND ac.amount > 0
+          |;
+      if ($form->{till} ne "") {
+        $query .= " AND a.invoice = '1' AND NOT a.till IS NULL";
+      }
+      $query .= qq|
+        GROUP BY a.description, k.employee_name, e.name, ac.transdate, ac.source,
+                ac.memo, a.till, a.curr, ac.trans_id, a.invoice,
+                c.customernumber, a.invnumber
+          |;
     }
 
     my @sf = qw(name transdate employee);

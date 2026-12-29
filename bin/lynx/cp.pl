@@ -191,6 +191,9 @@ sub payment {
     for (@{ $form->{"all_$form->{vc}"} }) {
       $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n|;
     }
+    # Cash > Receipt tunggal: karyawan berkasbon terbuka ikut tampil
+    # di dropdown/Search seperti customer biasa (saat All dicentang).
+    $form->{"select$form->{vc}"} .= &loan_employee_list if $form->{all_vc};
   }
 
   if (@{ $form->{all_language} }) {
@@ -257,6 +260,43 @@ sub payment {
 }
 
 
+# Baris dropdown Customer untuk karyawan yang kasbonnya masih terbuka
+# (Cash > Receipt tunggal, saat All dicentang): format
+# Nama--customer_id_generic--employee_id supaya nama karyawan bisa
+# dicari/dipilih seperti customer biasa, tetapi pembayaran tetap
+# tercatat ke customer generik Employee Loan. Hanya karyawan dengan
+# kasbon terbuka (amount != paid) yang dimasukkan.
+sub loan_employee_list {
+  my $out = "";
+  return $out unless ($form->{vc} || '') eq 'customer';
+  my $dbh = eval { $form->dbconnect(\%myconfig) };
+  return $out unless $dbh;
+  my $has_kasbon = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+  if ($has_kasbon) {
+    my $rows = eval { $dbh->selectall_arrayref(qq|
+      SELECT DISTINCT coalesce(k.employee_id, a.employee_id) AS eid,
+             coalesce(k.employee_name, e.name) AS ename,
+             c.id AS custid
+        FROM ar a
+        JOIN customer c ON c.id = a.customer_id
+        LEFT JOIN kasbon k ON k.ar_id = a.id
+        LEFT JOIN employee e ON e.id = coalesce(k.employee_id, a.employee_id)
+       WHERE c.customernumber = 'KSB-EMP'
+         AND a.amount != a.paid AND a.approved = '1' AND a.onhold = '0'
+         AND coalesce(k.employee_id, a.employee_id, 0) > 0
+       ORDER BY ename|, { Slice => {} }) };
+    if ($rows) {
+      for my $r (@$rows) {
+        next unless ($r->{ename} || '') ne '' && ($r->{eid} || 0) > 0;
+        $out .= qq|$r->{ename}--$r->{custid}--$r->{eid}\n|;
+      }
+    }
+  }
+  $dbh->disconnect;
+  $out;
+}
+
+
 sub prepare_payments_header {
 
   if ($form->{type} eq 'receipt') {
@@ -280,6 +320,12 @@ sub prepare_payments_header {
       $form->{"$form->{vc}number"} = $form->{"$form->{vc}number_$i"};
       $form->{"old$form->{vc}number"} = $form->{"$form->{vc}number_$i"};
       $form->{"old$form->{vc}"} = qq|$form->{"name_$i"}--$form->{"$form->{vc}_id_$i"}|;
+      # Baris Employee Loan per karyawan: detail hanya kasbon karyawan ini.
+      if (($form->{"loanempid_$i"} || '') =~ /^\d+$/ && $form->{"loanempid_$i"} > 0) {
+        $form->{loan_employee_id} = $form->{"loanempid_$i"};
+      } else {
+        delete $form->{loan_employee_id};
+      }
       $form->{"select$form->{vc}"} = $form->escape($form->{$form->{vc}},1);
 
       for (qw(datepaid duedatefrom duedateto)) { $form->{"old$_"} = $form->{$_} }
@@ -768,6 +814,7 @@ sub invoices_due {
   my %vc_seen;
   for my $row (1 .. $form->{rowcount}) {
     my $vcid = $form->{"$form->{vc}_id_$row"} || $form->{"name_$row"};
+    $vcid .= ':' . ($form->{"loanempid_$row"} || 0) if $form->{"$form->{vc}_id_$row"};
     $vc_seen{$vcid} = 1 if defined $vcid && $vcid ne '';
   }
   my $vc_count = scalar keys %vc_seen;
@@ -856,7 +903,7 @@ sub invoices_due {
 
     for (qw(amount due paid)) { $form->{"${_}_$i"} = $form->format_amount(\%myconfig, $form->{"${_}_$i"}, $form->{precision}) }
     
-    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate lasttrans paydate startdate));
+    $form->hide_form(map { "${_}_$i" } qw(name id amount due address site salesperson lastinvdate lasttrans paydate startdate loanempid));
     
     for (qw(amount due)) { $column_data{$_} = qq|<td align=right>$form->{"${_}_$i"}</td>| }
     
@@ -1126,25 +1173,38 @@ sub update_payments {
     for $i (1 .. $form->{rowcount}) {
       my $vcid = $form->{"$form->{vc}_id_$i"};
       next unless defined $vcid && $vcid ne '';
-      $oldchecked{$vcid} = $form->{"checked_$i"};
-      $oldmemo{$vcid} = $form->{"memo_$i"};
-      $oldlanguage{$vcid} = $form->{"language_code_$i"};
+      my $gkey = $vcid . ':' . ($form->{"loanempid_$i"} || 0);
+      $oldchecked{$gkey} = $form->{"checked_$i"};
+      $oldmemo{$gkey} = $form->{"memo_$i"};
+      $oldlanguage{$gkey} = $form->{"language_code_$i"};
     }
 
     for $i (1 .. $form->{rowcount}) {
-      for (qw(id amount due paid totaldue discount checked memo language_code name address site salesperson lastinvdate lasttrans paydate startdate)) { $form->{"${_}_$i"} = "" }
+      for (qw(id amount due paid totaldue discount checked memo language_code name address site salesperson lastinvdate lasttrans paydate startdate loanempid)) { $form->{"${_}_$i"} = "" }
       for ("$form->{vc}_id", "$form->{vc}number") { $form->{"${_}_$i"} = "" }
     }
 
-    $sameid = 0;
     $i = 0;
+    my $groupcount = 0;
+    my %grouprow;
     foreach $ref (@{ $form->{PR} }) {
       my $vcid = $ref->{"$form->{vc}_id"};
-
-      if ($vcid != $sameid) {
-        chop $form->{"id_$i"};
-        $i++;
+      # Customer generik Employee Loan dipecah per karyawan: kasbon
+      # tiap karyawan menjadi baris sendiri (Amount/Due per karyawan),
+      # bukan satu baris grup. Kunci karyawan dari kasbon.employee_id;
+      # untuk deposit mandiri tanpa baris kasbon dipakai
+      # ar.employee_id. Tampilan deposit bawaan tidak diubah (Amount
+      # dari invoice deposit, Due bisa negatif).
+      my $empid = 0;
+      if ($form->{vc} eq 'customer' && ($ref->{customernumber} || '') eq 'KSB-EMP') {
+        $empid = ($ref->{kasbon_employee_id} || $ref->{ar_employee_id} || 0) * 1;
       }
+      my $gkey = "$vcid:$empid";
+      if (!exists $grouprow{$gkey}) {
+        $groupcount++;
+        $grouprow{$gkey} = $groupcount;
+      }
+      $i = $grouprow{$gkey};
 
       $amount = $form->round_amount($ref->{amount} / $ref->{exchangerate}, $form->{precision});
       $paid = $form->round_amount($ref->{paid} / $ref->{exchangerate}, $form->{precision});
@@ -1152,7 +1212,7 @@ sub update_payments {
       $form->{"amount_$i"} += $amount;
       $form->{"due_$i"} += $amount - $paid;
 
-      if ($oldchecked{$vcid}) {
+      if ($oldchecked{$gkey}) {
         $form->{"paid_$i"} += $amount - $paid;
         $form->{"totaldue_$i"} += $amount - $paid;
       }
@@ -1160,20 +1220,25 @@ sub update_payments {
       $form->{"id_$i"} .= "$ref->{id} ";
 
       $form->{"name_$i"} = $ref->{name};
+      # Baris kasbon per karyawan: kolom Customer menunjukkan nama
+      # karyawan (bukan nama grup generik) supaya terbaca per orang.
+      if ($empid) {
+        $form->{"name_$i"} = $ref->{kasbon_employee_name} || $ref->{salesperson} || $form->{"name_$i"};
+      }
       for (qw(address site)) { $form->{"${_}_$i"} = $ref->{$_} || '' }
-      # Salesperson digabung per customer: satu baris bisa berisi banyak
-      # transaksi, mis. customer generik Employee Loan berisi kasbon
-      # beberapa karyawan, jadi semua nama ditampilkan, bukan hanya
-      # nama dari transaksi terakhir.
+      # Salesperson digabung per baris: satu baris bisa berisi banyak
+      # transaksi untuk customer yang sama (kasbon Employee Loan sudah
+      # dipecah per karyawan di atas), jadi semua nama ditampilkan,
+      # bukan hanya nama dari transaksi terakhir.
       if ($ref->{salesperson}) {
         my @sp = grep { $_ ne '' } split /\s*,\s*/, ($form->{"salesperson_$i"} || '');
         push @sp, $ref->{salesperson} unless grep { $_ eq $ref->{salesperson} } @sp;
         $form->{"salesperson_$i"} = join ', ', @sp;
       }
       for (qw(_id number)) { $form->{"$form->{vc}${_}_$i"} = $ref->{"$form->{vc}$_"} };
-      $form->{"checked_$i"} = $oldchecked{$vcid};
-      $form->{"memo_$i"} = $oldmemo{$vcid};
-      $form->{"language_code_$i"} = $oldlanguage{$vcid} if $form->{selectlanguage};
+      $form->{"checked_$i"} = $oldchecked{$gkey};
+      $form->{"memo_$i"} = $oldmemo{$gkey};
+      $form->{"language_code_$i"} = $oldlanguage{$gkey} if $form->{selectlanguage};
       # Tanggal invoice terakhir (baris dengan amount > 0), tanggal transaksi
       # terakhir (fallback untuk customer yang hanya punya deposit),
       # dan pembayaran terakhir.
@@ -1188,11 +1253,11 @@ sub update_payments {
         $form->{"paydate_$i"} = $ref->{paydate};
       }
 
-      $sameid = $vcid;
+      $form->{"loanempid_$i"} = ($empid) ? $empid : "";
 
     }
-    $form->{rowcount} = $i;
-    chop $form->{"id_$i"};
+    $form->{rowcount} = $groupcount;
+    for my $grow (1 .. $groupcount) { chop $form->{"id_$grow"}; }
 
     # format paid
     for $i (1 .. $form->{rowcount}) {
@@ -1254,6 +1319,7 @@ sub update_payment {
   }
 
   if ($new_name_selected) {
+    delete $form->{loan_employee_id};
     for ("$form->{ARAP}", "$form->{ARAP}_paid", "department", "business", "paymentmethod") {
       $form->{$_} = $form->{"old$_"};
     }
@@ -1367,6 +1433,7 @@ sub update_payment {
       
       if (@{ $form->{"all_$form->{vc}"} }) {
         for (@{ $form->{"all_$form->{vc}"} }) { $form->{"select$form->{vc}"} .= qq|$_->{name}--$_->{id}\n| }
+        $form->{"select$form->{vc}"} .= &loan_employee_list if $form->{vc} eq 'customer';
         $form->{"select$form->{vc}"} = $form->escape($form->{"select$form->{vc}"},1);
       }
       
@@ -1768,6 +1835,7 @@ javascript:window.history.forward(1);
 
   $form->hide_form(qw(defaultcurrency closedto vc type ARAP arap title formname payment batch batchid batchnumber batchdescription transdate edit voucherid vouchernumber employee precision));
   $form->hide_form("$form->{vc}_id");
+  $form->hide_form(qw(loan_employee_id));
   $form->hide_form(map { "old$_" } qw(currency datepaid duedatefrom duedateto transdatefrom transdateto department business paymentmethod customername amount));
   $form->hide_form(map { "old$_" } ("$form->{ARAP}", "$form->{ARAP}_paid", "$form->{vc}", "$form->{vc}number"));
   $form->hide_form(map { "select$_" } qw(currency department business paymentmethod printer));
@@ -2517,8 +2585,13 @@ sub check_form {
 
 sub check_openvc {
 
-  ($new_name, $new_id) = split /--/, $form->{$form->{vc}};
+  ($new_name, $new_id, $new_emp) = split /--/, $form->{$form->{vc}};
   $new_id ||= $form->{"$form->{vc}_id"};
+  # Pilihan karyawan kasbon pada dropdown: Nama--custid--empid.
+  if (($new_emp || '') =~ /^\d+$/ && $new_emp > 0) {
+    $form->{loan_employee_id} = $new_emp * 1;
+  }
+  my $new_val = "$new_name--$new_id" . ((($new_emp || '') =~ /^\d+$/ && $new_emp > 0) ? "--$new_emp" : "");
 
   if ($form->{all_vc}) {
     if ($form->{"select$form->{vc}"}) {
@@ -2536,7 +2609,7 @@ sub check_openvc {
       if ($form->{"select$form->{vc}"}) {
         $form->{"$form->{vc}_id"} = $new_id;
         AA->get_name(\%myconfig, \%$form);
-        $form->{$form->{vc}} = $form->{"old$form->{vc}"} = "$new_name--$new_id";
+        $form->{$form->{vc}} = $form->{"old$form->{vc}"} = $new_val;
       } else {
         &check_name($form->{vc});
       }
@@ -2558,7 +2631,7 @@ sub check_openvc {
         AA->get_name(\%myconfig, \%$form);
 
         if ($form->{"$form->{vc}_id"}) {
-          $form->{$form->{vc}} = $form->{"old$form->{vc}"} = "$new_name--$new_id";
+          $form->{$form->{vc}} = $form->{"old$form->{vc}"} = $new_val;
         } else {
           $form->{$form->{vc}} = $form->{"old$form->{vc}"} = "";
         }

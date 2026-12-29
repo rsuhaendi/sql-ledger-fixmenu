@@ -513,6 +513,28 @@ sub get_openinvoices {
                  AND coalesce(vc.customernumber, '') <> 'KSB-EMP'|;
   }
 
+  # Tampilan detail satu karyawan dari daftar Cash Receipts: baris
+  # Employee Loan yang dipecah per karyawan membuka detail hanya untuk
+  # kasbon/deposit milik karyawan itu (kasbon.employee_id, cadangan
+  # ar.employee_id untuk deposit mandiri tanpa baris kasbon). Hanya
+  # untuk customer generik KSB-EMP pada mode payment (detail/satuan);
+  # daftar payments tidak difilter di sini (dipecah di cp.pl).
+  if (($form->{payment} || '') eq 'payment' && $form->{vc} eq 'customer'
+      && ($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0) {
+    my $loan_cnum = eval { $dbh->selectrow_array("SELECT customernumber FROM customer WHERE id = ?", undef, $form->{"$form->{vc}_id"}) };
+    if (($loan_cnum || '') eq 'KSB-EMP') {
+      my $leid = $form->{loan_employee_id} * 1;
+      my $kasbon_exists2 = eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) };
+      if ($kasbon_exists2) {
+        $where .= qq|
+                     AND (
+                       EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id AND k.employee_id = $leid)
+                       OR (NOT EXISTS (SELECT 1 FROM kasbon k WHERE k.ar_id = a.id) AND coalesce(a.employee_id, 0) = $leid)
+                     )|;
+      }
+    }
+  }
+
   # Filter nominal invoice (Amount). Gunakan field khusus filter; field
   # amount pada halaman pembayaran berisi total yang dibayar dan tidak
   # boleh ikut menyaring daftar invoice.
@@ -554,7 +576,7 @@ sub get_openinvoices {
     $address_field = "concat_ws(', ', NULLIF(addr.address1, ''), NULLIF(addr.address2, ''), NULLIF(addr.city, ''), NULLIF(addr.state, ''), NULLIF(addr.zipcode, ''), NULLIF(addr.country, '')) AS address,";
     $site_field = 'vc.site,';
     $sales_field = 'COALESCE(e.name, ce.name) AS salesperson,';
-    $start_field = 'vc.startdate, a.datepaid AS paydate,';
+    $start_field = 'vc.startdate, a.datepaid AS paydate, a.employee_id AS ar_employee_id,';
     $extra_join = qq|LEFT JOIN address addr ON (addr.trans_id = vc.id)
 		 LEFT JOIN employee e ON (e.id = a.employee_id)
 		 LEFT JOIN employee ce ON (ce.id = vc.employee_id)|;
@@ -612,10 +634,10 @@ sub get_openinvoices {
   # (mis. deskripsi kasbon diisi manual seperti "Kasbon listrik").
   my %kasbon_employee;
   if (eval { $dbh->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'kasbon'|) }) {
-    my $ksth = $dbh->prepare("SELECT ar_id, employee_name FROM kasbon WHERE ar_id IS NOT NULL AND employee_name IS NOT NULL");
+    my $ksth = $dbh->prepare("SELECT ar_id, employee_id, employee_name FROM kasbon WHERE ar_id IS NOT NULL AND employee_name IS NOT NULL");
     $ksth->execute;
-    while (my ($arid, $ename) = $ksth->fetchrow_array) {
-      $kasbon_employee{$arid} = $ename;
+    while (my ($arid, $eid, $ename) = $ksth->fetchrow_array) {
+      $kasbon_employee{$arid} = [$eid, $ename];
     }
     $ksth->finish;
   }
@@ -623,13 +645,21 @@ sub get_openinvoices {
   while ($ref = $sth->fetchrow_hashref(NAME_lc)) {
 
     if ($kasbon_employee{$ref->{id}}) {
-      my $ename = $kasbon_employee{$ref->{id}};
+      my ($kid, $ename) = @{ $kasbon_employee{$ref->{id}} };
+      $ref->{kasbon_employee_id} = $kid;
+      $ref->{kasbon_employee_name} = $ename;
+      # Salesperson dari ar.employee_id bisa kosong/0 pada kasbon lama;
+      # nama karyawan dari tabel kasbon dipakai supaya tetap tampil.
+      if ($form->{vc} eq 'customer' && ($ref->{salesperson} || '') eq '' && $ename) {
+        $ref->{salesperson} = $ename;
+      }
       if (($ref->{invdescription} || '') !~ /\Q$ename\E/) {
         $ref->{invdescription} = (($ref->{invdescription} || '') ne '')
           ? "$ref->{invdescription} - $ename"
           : "Kasbon - $ename";
       }
     }
+    $ref->{kasbon_employee_id} ||= 0;
 
     $ref->{calcdiscount} = 0 if ! $ref->{cashdiscount};
     if ($ref->{calcdiscount}) {

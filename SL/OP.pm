@@ -39,9 +39,15 @@ sub overpayment {
   $form->{vc} =~ s/;//g;
 
   # add AR/AP header transaction with a payment
+  # Deposit kasbon karyawan (Cash > Receipt): catat ke karyawan kasbon
+  # yang dipilih, bukan operator yang menginput.
+  my $dep_employee_id = (($form->{vc} || '') eq 'customer' && ($form->{loan_employee_id} || '') =~ /^\d+$/ && $form->{loan_employee_id} > 0)
+    ? ($form->{loan_employee_id} * 1) : undef;
+  my $emp_expr = $dep_employee_id
+    ? $dep_employee_id
+    : qq|(SELECT id FROM employee WHERE login = '$form->{login}')|;
   $query = qq|INSERT INTO $form->{arap} (invnumber, employee_id, approved)
-	      VALUES ('$uid', (SELECT id FROM employee
-			     WHERE login = '$form->{login}'), '$approved')|;
+	      VALUES ('$uid', $emp_expr, '$approved')|;
   $dbh->do($query) || $form->dberror($query);
 
   $query = qq|SELECT id FROM $form->{arap}

@@ -3035,6 +3035,40 @@ sub config {
   for (@all) { $form->{selectstylesheet} .= "$_\n" }
   $form->{selectstylesheet} .= "\n";
 
+  # Warna awal pratinjau tema: ekstrak dari file stylesheet terpilih agar
+  # pane preview langsung berwarna benar sebelum dropdown diubah (JS).
+  my ($pv_body, $pv_top_bg, $pv_top_fg, $pv_head_bg, $pv_head_fg, $pv_row0, $pv_row1, $pv_menu)
+    = ('#ffffff', 'black', 'white', '#336666', 'white', '#ffe6e3', '#e8e6fa', '#FBFFE7');
+  if ($myconfig{stylesheet} && open(my $pfh, '<', "css/$myconfig{stylesheet}")) {
+    local $/;
+    my $pv_css = <$pfh>;
+    close $pfh;
+    my $pv_bg = sub {
+      my ($sel) = @_;
+      return '' unless $pv_css =~ /$sel\s*\{([^}]*)\}/s;
+      my $block = $1;
+      return $block =~ /background(?:-color)?\s*:\s*([^;}]+)/i ? $1 : '';
+    };
+    my $pv_fg = sub {
+      my ($sel) = @_;
+      return '' unless $pv_css =~ /$sel\s*\{([^}]*)\}/s;
+      my $block = $1;
+      return $block =~ /(?:^|;)\s*color\s*:\s*([^;}]+)/i ? $1 : '';
+    };
+    $pv_body    = $pv_bg->('body\.login') || $pv_bg->('body') || $pv_body;
+    $pv_top_bg  = $pv_bg->('\.listtop') || $pv_top_bg;
+    $pv_top_fg  = $pv_fg->('\.listtop') || $pv_top_fg;
+    $pv_head_bg = $pv_bg->('\.listheading') || $pv_head_bg;
+    $pv_head_fg = $pv_fg->('\.listheading') || $pv_head_fg;
+    $pv_row0    = $pv_bg->('\.listrow0') || $pv_row0;
+    $pv_row1    = $pv_bg->('\.listrow1') || $pv_row1;
+    $pv_menu    = $pv_bg->('body\.menu') || $pv_menu;
+    for my $pv_v (\$pv_body, \$pv_top_bg, \$pv_top_fg, $pv_head_bg, $pv_head_fg, $pv_row0, $pv_row1, $pv_menu) {
+      $$pv_v =~ s/["<>]//g;
+      $$pv_v =~ s/^\s+|\s+$//g;
+    }
+  }
+
   if (@{ $form->{all_printer} }) {
     $form->{selectprinter} = "\n";
     for (@{ $form->{all_printer} }) { $form->{selectprinter} .= "$_->{printer}\n" }
@@ -3156,10 +3190,63 @@ pdf--PDF|;
 
   print qq|
 <body>
+<style>
+\@keyframes prefFadeUp { from {opacity:0; transform:translateY(16px)} to {opacity:1; transform:none} }
+.pref-anim-in { animation:prefFadeUp .55s ease both; }
+\@keyframes prefSoftPulse { 0%,100% {transform:scale(1)} 50% {transform:scale(1.035)} }
+#themePreview, #themePreview * { transition:background-color .45s ease, background .45s ease, color .45s ease, border-color .45s ease; }
+.theme-preview-card { border:1px solid #999; border-radius:6px; overflow:hidden; max-width:340px; box-shadow:0 4px 14px rgba(0,0,0,.18); transition:transform .35s ease, box-shadow .35s ease; }
+.theme-preview-card:hover { transform:translateY(-3px); box-shadow:0 10px 22px rgba(0,0,0,.22); }
+.theme-preview-btn { animation:prefSoftPulse 2.6s ease-in-out infinite; border-radius:3px; padding:2px 14px; }
+\@media (prefers-reduced-motion: reduce) { .pref-anim-in, .theme-preview-btn { animation:none; } }
+</style>
+<script>
+function themePreviewColor(css, sel) {
+  var m = css.match(new RegExp(sel + '\\\\s*\\\\{([^}]*)\\\\}'));
+  if (!m) return '';
+  var b = m[1].match(/background(?:-color)?\\s*:\\s*([^;}]+)/i);
+  return b ? b[1].trim() : '';
+}
+function themePreviewFg(css, sel) {
+  var m = css.match(new RegExp(sel + '\\\\s*\\\\{([^}]*)\\\\}'));
+  if (!m) return '';
+  var b = m[1].match(/(?:^\|;)\\s*color\\s*:\\s*([^;}]+)/i);
+  return b ? b[1].trim() : '';
+}
+function themePreviewApply(css) {
+  var jobs = [
+    ['pvBody', themePreviewColor(css, 'body\\\\.login') \|\| themePreviewColor(css, 'body'), 'background'],
+    ['pvTop', themePreviewColor(css, '\\\\.listtop'), 'background'],
+    ['pvTop', themePreviewFg(css, '\\\\.listtop'), 'color'],
+    ['pvHead', themePreviewColor(css, '\\\\.listheading'), 'background'],
+    ['pvHead', themePreviewFg(css, '\\\\.listheading'), 'color'],
+    ['pvRow0', themePreviewColor(css, '\\\\.listrow0'), 'background'],
+    ['pvRow1', themePreviewColor(css, '\\\\.listrow1'), 'background'],
+    ['pvMenu', themePreviewColor(css, 'body\\\\.menu'), 'background'],
+    ['pvBtn', themePreviewColor(css, '\\\\.listheading'), 'background'],
+    ['pvBtn', themePreviewFg(css, '\\\\.listheading'), 'color']
+  ];
+  for (var i = 0; i < jobs.length; i++) {
+    var el = document.getElementById(jobs[i][0]);
+    if (el && jobs[i][1]) { el.style[jobs[i][2]] = jobs[i][1]; }
+  }
+}
+function themePreviewLoad(file) {
+  if (!file) return;
+  var label = document.getElementById('themePreviewName');
+  if (label) label.textContent = file;
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'css/' + file, true);
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState === 4 && xhr.status === 200) themePreviewApply(xhr.responseText);
+  };
+  xhr.send(null);
+}
+</script>
 
 <form method=post action=$form->{script}>
 
-<table width=100%>
+<table width=100% class=pref-anim-in>
   <tr><th class=listtop>$form->{helpref}$form->{title}</a></th></tr>
   <tr>
     <td>
@@ -3224,9 +3311,23 @@ pdf--PDF|;
 	      </tr>
 	      <tr>
 		<th align=right>|.$locale->text('Stylesheet').qq|</th>
-		<td><select name=usestylesheet>|
+		<td><select name=usestylesheet id=themeSelect onChange="themePreviewLoad(this.value)">|
 		.$form->select_option($form->{selectstylesheet}, $myconfig{stylesheet})
-		.qq|</select></td>
+		.qq|</select>
+		<div id=themePreview style="margin-top:8px">
+		  <div id=pvBody style="padding:8px;background:$pv_body">
+		    <div class=theme-preview-card>
+		      <div id=pvTop style="padding:4px 8px; font-weight:bold;background:$pv_top_bg;color:$pv_top_fg">|.$locale->text('Edit Preferences').qq| &mdash; <span id=themePreviewName>$myconfig{stylesheet}</span></div>
+		      <div id=pvHead style="padding:3px 8px; font-weight:bold;background:$pv_head_bg;color:$pv_head_fg">Heading</div>
+		      <div id=pvRow0 style="padding:3px 8px;background:$pv_row0">Row 1</div>
+		      <div id=pvRow1 style="padding:3px 8px;background:$pv_row1">Row 2</div>
+		      <div id=pvMenu style="padding:3px 8px;background:$pv_menu">Menu</div>
+		      <div style="padding:6px 8px"><span id=pvBtn class=theme-preview-btn style="background:$pv_head_bg;color:$pv_head_fg">Button</span></div>
+		    </div>
+		  </div>
+		</div>
+		<script>themePreviewLoad(document.getElementById('themeSelect').value);</script>
+		</td>
 	      </tr>
 	      $outputformat
 	      $printer

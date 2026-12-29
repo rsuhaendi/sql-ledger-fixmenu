@@ -3097,6 +3097,9 @@ pdf--PDF|;
 
   my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
   $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  my $cf_show = (($myconfig{cf_clock_show} // 'Y') eq 'N') ? 'N' : 'Y';
+  my $cf_show_y_ck = ($cf_show eq 'Y') ? ' checked' : '';
+  my $cf_show_n_ck = ($cf_show eq 'N') ? ' checked' : '';
 
   my $cf_prev_dots = "";
   for my $i (0 .. 23) {
@@ -3184,6 +3187,10 @@ pdf--PDF|;
   <tr>
     <td nowrap valign=center><label><b>Animasi</b></label></td>
     <td colspan=2><select name=cf_clock_anim id=cfAnimSelect onChange="cfAnimPreview(this.value)">$cf_anim_options</select></td>
+  </tr>
+  <tr>
+    <td nowrap valign=center><label><b>Card Jam Live</b></label></td>
+    <td colspan=2><label><input type=radio name=cf_clock_show value=Y$cf_show_y_ck> Tampilkan</label> <label><input type=radio name=cf_clock_show value=N$cf_show_n_ck> Sembunyikan</label> <span style="color:#666">di halaman CashFlow</span></td>
   </tr>
   <tr><td colspan=3 style="color:#666" id=cfAnimDesc>$cf_anim_desc_cur</td></tr>
   <tr><td colspan=3>$cf_anim_previews</td></tr>
@@ -3366,6 +3373,7 @@ sub save_preferences {
 
   $form->{stylesheet} = $form->{usestylesheet};
   $form->{cf_clock_anim} = 'wave' unless $form->{cf_clock_anim} =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  $form->{cf_clock_show} = ($form->{cf_clock_show} eq 'N') ? 'N' : 'Y';
 
   if ($form->{new_password} eq $form->{oldpassword}) {
     $form->{encrypted} = 1;

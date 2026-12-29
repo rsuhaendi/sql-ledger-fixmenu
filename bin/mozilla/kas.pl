@@ -896,6 +896,8 @@ sub view {
   my $cf_clock_ss_init = sprintf("%02d", $cf_now[0]);
   my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
   $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  # Card jam bisa dimatikan dari Preferences (cf_clock_show Y|N, default Y).
+  my $cf_show = (($myconfig{cf_clock_show} // 'Y') ne 'N') ? 1 : 0;
   my $cf_bar_init = sprintf("%.2f", $cf_now[0] * 100 / 60);
   my $cf_ring_off_init = sprintf("%.2f", 94.25 * (1 - $cf_now[0] / 60));
   my $cf_mid = '';
@@ -1019,6 +1021,8 @@ if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').m
 </script>
 ~;
 
+  my $cf_clock_html = $cf_show ? $cf_clock : '';
+
   $form->{title} = 'CashFlow';
   $form->header;
   print qq|
@@ -1063,7 +1067,7 @@ if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').m
   </tr>
 </table>
 
-$cf_clock
+$cf_clock_html
 
 <form method=post name=main action=$form->{script} autocomplete="off">
 <input type=hidden name=action value=save>

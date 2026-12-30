@@ -1287,6 +1287,17 @@ sub search {
       $mf =~ s/\.0+$//;
       $where .= " AND c.monthly_fee = ".$dbh->quote($mf) if $mf ne '';
     }
+
+    # Filter tanggal hari tagih (billing_day 1-31): billing_day kosong
+    # mengikuti hari dari startdate, sama seperti kolom Tgl Tagihan.
+    my $billing_day_expr = q|COALESCE(c.billing_day, EXTRACT(DAY FROM c.startdate)::int)|;
+    for my $range (['billing_day_from', '>='], ['billing_day_to', '<=']) {
+      my ($field, $op) = @$range;
+      next unless defined $form->{$field} && $form->{$field} =~ /^\s*(\d{1,2})\s*$/;
+      my $bd = int($1);
+      next unless $bd >= 1 && $bd <= 31;
+      $where .= " AND $billing_day_expr $op $bd";
+    }
   }
   
   ($form->{transdatefrom}, $form->{transdateto}) = $form->from_to($form->{year}, $form->{month}, $form->{interval}) if $form->{year} && $form->{month};

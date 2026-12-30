@@ -745,6 +745,16 @@ sub search_name {
 |;
   }
 
+  my $billing_day_filter = '';
+  if ($form->{db} eq 'customer') {
+    $billing_day_filter = qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Tanggal Hari Tagih').qq|</th>
+		<td nowrap>|.$locale->text('From').qq| <input name=billing_day_from size=3 maxlength=2 title="1-31">|.$locale->text('To').qq| <input name=billing_day_to size=3 maxlength=2 title="1-31"></td>
+	      </tr>
+|;
+  }
+
   $focus = "name";
 
   $form->header;
@@ -826,6 +836,7 @@ sub search_name {
 		<td nowrap>|.$locale->text('From').qq| <input name=startdatefrom size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdatefrom").$locale->text('To').qq| <input name=startdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdateto").qq|</td>
 	      </tr>
 	      $registrationdate_filter
+	      $billing_day_filter
 	    </table>
 	  </td>
 	</tr>
@@ -1075,6 +1086,28 @@ sub list_names {
   }
   if ($regfromdate || $regtodate) {
     $option .= "\n<br>".$locale->text('Tanggal Registrasi')." $regfromdate - $regtodate";
+  }
+
+  $billingdayfrom = "";
+  $billingdayto = "";
+  if (defined $form->{billing_day_from} && $form->{billing_day_from} =~ /^\s*(\d{1,2})\s*$/) {
+    my $bd = int($1);
+    if ($bd >= 1 && $bd <= 31) {
+      $billingdayfrom = $bd;
+      $callback .= "&billing_day_from=$billingdayfrom";
+      $href .= "&billing_day_from=$billingdayfrom";
+    }
+  }
+  if (defined $form->{billing_day_to} && $form->{billing_day_to} =~ /^\s*(\d{1,2})\s*$/) {
+    my $bd = int($1);
+    if ($bd >= 1 && $bd <= 31) {
+      $billingdayto = $bd;
+      $callback .= "&billing_day_to=$billingdayto";
+      $href .= "&billing_day_to=$billingdayto";
+    }
+  }
+  if ($billingdayfrom ne "" || $billingdayto ne "") {
+    $option .= "\n<br>".$locale->text('Tanggal Hari Tagih')." $billingdayfrom - $billingdayto";
   }
   
   if ($form->{notes}) {

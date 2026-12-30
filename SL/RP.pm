@@ -2261,18 +2261,39 @@ sub payments {
     push @{ $form->{PR} }, $ref;
     $sth->finish;
 
+    # Transaksi kasbon (AR, di tabel ar dengan invoice='t') ditandai
+    # module 'kasbon' agar link di rp.pl membuka edit AR (ar.pl), bukan
+    # edit sales invoice (is.pl).
+    my $kasbon_join_rp = '';
+    my $kasbon_module_rp = qq|'$form->{db}' AS module|;
+    my $kasbon_group_rp = '';
+    if ($form->{db} eq 'ar' && $has_kasbon_rp) {
+      $kasbon_join_rp = q|LEFT JOIN kasbon k ON (k.ar_id = a.id)|;
+      $kasbon_module_rp = q|CASE WHEN k.id IS NOT NULL THEN 'kasbon' ELSE 'ar' END AS module|;
+      $kasbon_group_rp = q|, k.id|;
+    }
+
+    # Hanya uang yang benar-benar bergerak ke arah laporan ini yang
+    # ditampilkan: Receipts (ar) hanya penerimaan nyata, yaitu jurnal
+    # pada akun pembayaran dengan (amount * ml) > 0 (amount negatif);
+    # Payments (ap) hanya pengeluaran nyata (amount positif). Pencairan
+    # kasbon (amount positif pada akun kas/bank di tabel ar) dengan
+    # demikian tidak muncul di Receipts -- ia tampil di Payments lewat
+    # union kasbon di bawah. Filter arah yang sama sudah dipakai union GL.
     $query = qq|SELECT a.description, c.name, ac.transdate,
                 sum(ac.amount) * $ml AS paid,
                 ac.source, ac.memo, e.name AS employee, a.till, a.curr,
-		'$form->{db}' AS module, ac.trans_id, c.id AS vcid, a.invoice,
+		$kasbon_module_rp, ac.trans_id, c.id AS vcid, a.invoice,
 		c.$form->{vc}number, a.invnumber AS reference
 		FROM acc_trans ac
 	        JOIN $form->{db} a ON (ac.trans_id = a.id)
 	        JOIN $form->{vc} c ON (c.id = a.$form->{vc}_id)
 		LEFT JOIN employee e ON (a.employee_id = e.id)
+		$kasbon_join_rp
 	        $dpt_join
 		WHERE $where
 		AND ac.chart_id = $ref->{id}
+		AND (ac.amount * $ml) > 0
 		AND ac.approved = '1'|;
 
     if ($form->{till} ne "") {
@@ -2283,7 +2304,7 @@ sub payments {
     $query .= qq|
                 GROUP BY a.description, c.name, ac.transdate, ac.source,
 		ac.memo, e.name, a.till, a.curr, ac.trans_id, c.id, a.invoice,
-		c.$form->{vc}number, a.invnumber
+		c.$form->{vc}number, a.invnumber$kasbon_group_rp
 		|;
 
     if ($gl) {

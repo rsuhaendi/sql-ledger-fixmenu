@@ -1297,13 +1297,20 @@ sub search {
 
     # Filter tanggal hari tagih (billing_day 1-31): billing_day kosong
     # mengikuti hari dari startdate, sama seperti kolom Tgl Tagihan.
+    # Default satu kotak (billing_day_single): hari tagih persis sama.
+    # Mode rentang (billing_day_range=Y): billing_day_from s/d billing_day_to.
     my $billing_day_expr = q|COALESCE(c.billing_day, EXTRACT(DAY FROM c.startdate)::int)|;
-    for my $range (['billing_day_from', '>='], ['billing_day_to', '<=']) {
-      my ($field, $op) = @$range;
-      next unless defined $form->{$field} && $form->{$field} =~ /^\s*(\d{1,2})\s*$/;
+    if ($form->{billing_day_range}) {
+      for my $range (['billing_day_from', '>='], ['billing_day_to', '<=']) {
+        my ($field, $op) = @$range;
+        next unless defined $form->{$field} && $form->{$field} =~ /^\s*(\d{1,2})\s*$/;
+        my $bd = int($1);
+        next unless $bd >= 1 && $bd <= 31;
+        $where .= " AND $billing_day_expr $op $bd";
+      }
+    } elsif (defined $form->{billing_day_single} && $form->{billing_day_single} =~ /^\s*(\d{1,2})\s*$/) {
       my $bd = int($1);
-      next unless $bd >= 1 && $bd <= 31;
-      $where .= " AND $billing_day_expr $op $bd";
+      $where .= " AND $billing_day_expr = $bd" if $bd >= 1 && $bd <= 31;
     }
   }
   

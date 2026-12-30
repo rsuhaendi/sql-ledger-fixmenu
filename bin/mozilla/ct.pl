@@ -833,7 +833,23 @@ sub search_name {
     $billing_day_filter = qq|
 	      <tr>
 		<th align=right nowrap>|.$locale->text('Tanggal Hari Tagih').qq|</th>
-		<td nowrap>|.$locale->text('From').qq| <input name=billing_day_from size=3 maxlength=2 title="1-31">|.$locale->text('To').qq| <input name=billing_day_to size=3 maxlength=2 title="1-31"></td>
+		<td nowrap><input type=checkbox class=checkbox name=billing_day_range id=billing_day_range_toggle value=Y onchange="ToggleBillingDayMode()">|.$locale->text('From-To').qq| <span id=billing_day_single_wrap><input name=billing_day_single id=billing_day_single size=3 maxlength=2 title="1-31"></span><span id=billing_day_range_wrap style="display:none">|.$locale->text('From').qq| <input name=billing_day_from id=billing_day_from size=3 maxlength=2 title="1-31" disabled>|.$locale->text('To').qq| <input name=billing_day_to id=billing_day_to size=3 maxlength=2 title="1-31" disabled></span>
+		<script>
+		function ToggleBillingDayMode(){
+		  var t=document.getElementById('billing_day_range_toggle');
+		  var s=document.getElementById('billing_day_single_wrap');
+		  var r=document.getElementById('billing_day_range_wrap');
+		  var si=document.getElementById('billing_day_single');
+		  var fi=document.getElementById('billing_day_from');
+		  var ti=document.getElementById('billing_day_to');
+		  if(!t) return;
+		  if(!s) return;
+		  if(!r) return;
+		  if(t.checked){ s.style.display='none'; r.style.display=''; if(si) si.disabled=true; if(fi) fi.disabled=false; if(ti) ti.disabled=false; }
+		  else { s.style.display=''; r.style.display='none'; if(si) si.disabled=false; if(fi) fi.disabled=true; if(ti) ti.disabled=true; }
+		}
+		</script>
+		</td>
 	      </tr>
 |;
   }
@@ -1174,24 +1190,37 @@ sub list_names {
 
   $billingdayfrom = "";
   $billingdayto = "";
-  if (defined $form->{billing_day_from} && $form->{billing_day_from} =~ /^\s*(\d{1,2})\s*$/) {
+  $billingdaysingle = "";
+  if ($form->{billing_day_range}) {
+    $callback .= "&billing_day_range=Y";
+    $href .= "&billing_day_range=Y";
+    if (defined $form->{billing_day_from} && $form->{billing_day_from} =~ /^\s*(\d{1,2})\s*$/) {
+      my $bd = int($1);
+      if ($bd >= 1 && $bd <= 31) {
+        $billingdayfrom = $bd;
+        $callback .= "&billing_day_from=$billingdayfrom";
+        $href .= "&billing_day_from=$billingdayfrom";
+      }
+    }
+    if (defined $form->{billing_day_to} && $form->{billing_day_to} =~ /^\s*(\d{1,2})\s*$/) {
+      my $bd = int($1);
+      if ($bd >= 1 && $bd <= 31) {
+        $billingdayto = $bd;
+        $callback .= "&billing_day_to=$billingdayto";
+        $href .= "&billing_day_to=$billingdayto";
+      }
+    }
+    if ($billingdayfrom ne "" || $billingdayto ne "") {
+      $option .= "\n<br>".$locale->text('Tanggal Hari Tagih')." $billingdayfrom - $billingdayto";
+    }
+  } elsif (defined $form->{billing_day_single} && $form->{billing_day_single} =~ /^\s*(\d{1,2})\s*$/) {
     my $bd = int($1);
     if ($bd >= 1 && $bd <= 31) {
-      $billingdayfrom = $bd;
-      $callback .= "&billing_day_from=$billingdayfrom";
-      $href .= "&billing_day_from=$billingdayfrom";
+      $billingdaysingle = $bd;
+      $callback .= "&billing_day_single=$billingdaysingle";
+      $href .= "&billing_day_single=$billingdaysingle";
+      $option .= "\n<br>".$locale->text('Tanggal Hari Tagih')." : $billingdaysingle";
     }
-  }
-  if (defined $form->{billing_day_to} && $form->{billing_day_to} =~ /^\s*(\d{1,2})\s*$/) {
-    my $bd = int($1);
-    if ($bd >= 1 && $bd <= 31) {
-      $billingdayto = $bd;
-      $callback .= "&billing_day_to=$billingdayto";
-      $href .= "&billing_day_to=$billingdayto";
-    }
-  }
-  if ($billingdayfrom ne "" || $billingdayto ne "") {
-    $option .= "\n<br>".$locale->text('Tanggal Hari Tagih')." $billingdayfrom - $billingdayto";
   }
 
   if ($form->{search_site}) {

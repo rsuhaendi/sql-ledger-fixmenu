@@ -773,9 +773,9 @@ sub search_name {
   my $billing_day_filter = '';
   if ($form->{db} eq 'customer') {
     $billing_day_filter = qq|
-	      <tr>
-		<th align=right nowrap>|.$locale->text('Tanggal Hari Tagih').qq|</th>
-		<td nowrap><input type=checkbox class=checkbox name=billing_day_range id=billing_day_range_toggle value=Y onchange="ToggleBillingDayMode()">|.$locale->text('From-To').qq| <span id=billing_day_single_wrap><input name=billing_day_single id=billing_day_single size=3 maxlength=2 title="1-31"></span><span id=billing_day_range_wrap style="display:none">|.$locale->text('From').qq| <input name=billing_day_from id=billing_day_from size=3 maxlength=2 title="1-31" disabled>|.$locale->text('To').qq| <input name=billing_day_to id=billing_day_to size=3 maxlength=2 title="1-31" disabled></span>
+	      <tr valign=top>
+		<th align=right nowrap valign=top style="vertical-align:top;line-height:20px">|.$locale->text('Tanggal Hari Tagih').qq|</th>
+		<td nowrap valign=top style="line-height:20px"><label style="line-height:20px"><input type=checkbox class=checkbox style="vertical-align:middle" name=billing_day_range id=billing_day_range_toggle value=Y onchange="ToggleBillingDayMode()"> |.$locale->text('Enable Value Range').qq|</label><br><span id=billing_day_single_wrap><input name=billing_day_single id=billing_day_single size=3 maxlength=2 title="1-31"></span><span id=billing_day_range_wrap style="display:none">|.$locale->text('From').qq| <input name=billing_day_from id=billing_day_from size=3 maxlength=2 title="1-31" disabled>|.$locale->text('To').qq| <input name=billing_day_to id=billing_day_to size=3 maxlength=2 title="1-31" disabled></span>
 		<script>
 		function ToggleBillingDayMode(){
 		  var t=document.getElementById('billing_day_range_toggle');

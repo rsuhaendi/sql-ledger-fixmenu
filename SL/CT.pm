@@ -1288,6 +1288,13 @@ sub search {
       $where .= " AND c.monthly_fee = ".$dbh->quote($mf) if $mf ne '';
     }
 
+    # Filter site (dropdown Search Customer): nama site persis.
+    if (defined $form->{search_site} && $form->{search_site} ne '') {
+      my $site_value = $form->{search_site};
+      $site_value =~ s/^\s+|\s+$//g;
+      $where .= " AND btrim(c.site) = ".$dbh->quote($site_value) if $site_value ne '';
+    }
+
     # Filter tanggal hari tagih (billing_day 1-31): billing_day kosong
     # mengikuti hari dari startdate, sama seperti kolom Tgl Tagihan.
     my $billing_day_expr = q|COALESCE(c.billing_day, EXTRACT(DAY FROM c.startdate)::int)|;

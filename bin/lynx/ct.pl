@@ -735,6 +735,31 @@ sub search_name {
     $form->helpref("search_$form->{db}", $myconfig{countrycode});
   }
 
+  my $site_filter = '';
+  if ($form->{db} eq 'customer') {
+    my $dbh_site = $form->dbconnect(\%myconfig);
+    my $has_site_table = eval { $dbh_site->selectrow_array(qq|SELECT 1 FROM information_schema.tables WHERE table_name = 'site'|) };
+    if ($has_site_table) {
+      my $query_site = qq|SELECT site FROM site ORDER BY site|;
+      my $sth_site = $dbh_site->prepare($query_site);
+      $sth_site->execute || $form->dberror($query_site);
+      $form->{selectsite_search} = "\n";
+      while (my $ref_site = $sth_site->fetchrow_hashref(NAME_lc)) { $form->{selectsite_search} .= qq|$ref_site->{site}\n| }
+      $sth_site->finish;
+      if ($form->{selectsite_search} ne "\n") {
+        $site_filter = qq|
+	      <tr>
+		<th align=right nowrap>|.$locale->text('Site').qq|</th>
+		<td><select name=search_site>|
+                .$form->select_option($form->{selectsite_search}, undef, 1)
+                .qq|</select></td>
+	      </tr>
+|;
+      }
+    }
+    $dbh_site->disconnect;
+  }
+
   my $registrationdate_filter = '';
   if ($form->{db} eq 'customer') {
     $registrationdate_filter = qq|
@@ -831,6 +856,7 @@ sub search_name {
 		<td><input name=zipcode size=10></td>
 	      </tr>
               $selectcountry
+	      $site_filter
 	      <tr>
 		<th align=right nowrap>|.$locale->text(($form->{db} eq 'customer') ? 'Cron Startdate' : 'Startdate').qq|</th>
 		<td nowrap>|.$locale->text('From').qq| <input name=startdatefrom size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdatefrom").$locale->text('To').qq| <input name=startdateto size=11 class=date title="$myconfig{dateformat}">|.&js_calendar("main", "startdateto").qq|</td>
@@ -1108,6 +1134,12 @@ sub list_names {
   }
   if ($billingdayfrom ne "" || $billingdayto ne "") {
     $option .= "\n<br>".$locale->text('Tanggal Hari Tagih')." $billingdayfrom - $billingdayto";
+  }
+
+  if ($form->{search_site}) {
+    $callback .= "&search_site=".$form->escape($form->{search_site},1);
+    $href .= "&search_site=".$form->escape($form->{search_site});
+    $option .= "\n<br>".$locale->text('Site')." : $form->{search_site}";
   }
   
   if ($form->{notes}) {

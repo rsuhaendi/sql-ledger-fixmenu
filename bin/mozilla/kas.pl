@@ -972,7 +972,7 @@ sub view {
 
   # Jam hidup: baris memanjang penuh di bawah 5 card ringkasan, gradien
   # kuning transparan terpusat (tengah putih). Animasi tengah dipilih dari
-  # Preferences ($myconfig{cf_clock_anim}: wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off,
+  # Preferences ($myconfig{cf_clock_anim}: wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|salju|hujan|bintang|firefly|comet|gauge|off,
   # default wave). Titik live berkedip pelan tanpa halo, angka detik
   # berganti dengan tabular-nums anti-jitter.
   my @cf_hari  = qw(Minggu Senin Selasa Rabu Kamis Jumat Sabtu);
@@ -984,11 +984,13 @@ sub view {
   my $cf_clock_mm_init = sprintf("%02d", $cf_now[1]);
   my $cf_clock_ss_init = sprintf("%02d", $cf_now[0]);
   my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
-  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|salju|hujan|bintang|firefly|comet|gauge|off)$/;
   # Card jam bisa dimatikan dari Preferences (cf_clock_show Y|N, default Y).
   my $cf_show = (($myconfig{cf_clock_show} // 'Y') ne 'N') ? 1 : 0;
   my $cf_bar_init = sprintf("%.2f", $cf_now[0] * 100 / 60);
   my $cf_ring_off_init = sprintf("%.2f", 94.25 * (1 - $cf_now[0] / 60));
+  my $cf_gauge_off_init = sprintf("%.2f", 75.4 * (1 - $cf_now[0] / 60));
+  my $cf_gauge_needle_init = sprintf("%.2f", $cf_now[0] * 3 - 90);
   my $cf_mid = '';
   if ($cf_anim eq 'wave') {
     $cf_mid = q~<svg id=cf_wave class=cf-wave viewBox="0 0 600 26" preserveAspectRatio="none"><defs><linearGradient id=cf_wgrad x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#ffc078"></stop><stop offset=1 stop-color="#ff8f1f"></stop></linearGradient></defs><path fill=none stroke="#ffcc80" stroke-opacity=".55" stroke-width="1.8" stroke-linecap=round d="M-80 13 Q-60 19 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="-80 0" to="0 0" dur="5s" repeatCount="indefinite"></animateTransform></path><path fill=none stroke="url(#cf_wgrad)" stroke-width="2.2" stroke-linecap=round d="M-80 13 Q-60 3 -40 13 T0 13 T40 13 T80 13 T120 13 T160 13 T200 13 T240 13 T280 13 T320 13 T360 13 T400 13 T440 13 T480 13 T520 13 T560 13 T600 13 T640 13 T680 13"><animateTransform attributeName="transform" type="translate" from="0 0" to="-80 0" dur="3.2s" repeatCount="indefinite"></animateTransform></path></svg>~;
@@ -1020,6 +1022,59 @@ sub view {
     $cf_mid = '<div class=cf-mid-eq>' . $eqbars . '</div>';
   } elsif ($cf_anim eq 'ring') {
     $cf_mid = q~<div class=cf-mid-ring><svg class=cf-ring-svg viewBox="0 0 36 36"><circle class=cf-ring-bg cx=18 cy=18 r=15></circle><circle id=cf_ring class=cf-ring-fg cx=18 cy=18 r=15 stroke-dasharray=94.25 stroke-dashoffset=~ . $cf_ring_off_init . q~></circle></svg><span id=cf_ring_sec class=cf-ring-sec>~ . $cf_clock_ss_init . q~</span></div>~;
+  } elsif ($cf_anim eq 'salju') {
+    my $snow = '';
+    for my $i (0 .. 11) {
+      my $left  = sprintf('%.1f', ($i * 83) % 100);
+      my $size  = 2 + ($i % 3);
+      my $dur   = 3.0 + ($i % 5) * 0.8;
+      my $delay = sprintf('-%.1f', $i * 1.37);
+      my $col   = ($i % 3 == 0) ? '#ffffff' : (($i % 3 == 1) ? '#ffcc80' : '#ffd9a0');
+      $snow .= sprintf('<span class=cf-snowflake style="left:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+        $left, $size, $size, $col, $dur, $delay);
+    }
+    $cf_mid = '<div class=cf-mid-snow>' . $snow . '</div>';
+  } elsif ($cf_anim eq 'hujan') {
+    my $rain = '';
+    for my $i (0 .. 13) {
+      my $left  = sprintf('%.1f', ($i * 71) % 100);
+      my $h     = 7 + ($i % 4);
+      my $dur   = 0.9 + ($i % 4) * 0.22;
+      my $delay = sprintf('-%.2f', $i * 0.31);
+      $rain .= sprintf('<span class=cf-raindrop style="left:%s%%; height:%dpx; animation-duration:%.2fs; animation-delay:%ss"></span>',
+        $left, $h, $dur, $delay);
+    }
+    $cf_mid = '<div class=cf-mid-rain>' . $rain . '</div>';
+  } elsif ($cf_anim eq 'bintang') {
+    my $stars = '';
+    for my $i (0 .. 9) {
+      my $left  = sprintf('%.1f', ($i * 89 + 7) % 100);
+      my $top   = sprintf('%.1f', ($i * 53) % 70);
+      my $size  = 5 + ($i % 3) * 3;
+      my $dur   = 1.8 + ($i % 4) * 0.5;
+      my $delay = sprintf('-%.1f', $i * 0.61);
+      my $col   = ($i % 2 == 0) ? '#ffcc80' : '#ff9f2e';
+      $stars .= sprintf('<span class=cf-star style="left:%s%%; top:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+        $left, $top, $size, $size, $col, $dur, $delay);
+    }
+    $cf_mid = '<div class=cf-mid-stars>' . $stars . '</div>';
+  } elsif ($cf_anim eq 'firefly') {
+    my $flys = '';
+    for my $i (0 .. 13) {
+      my $left  = sprintf('%.1f', ($i * 67 + 11) % 100);
+      my $top   = sprintf('%.1f', ($i * 37 + 13) % 76);
+      my $size  = 3 + ($i % 3);
+      my $dur   = 4.5 + ($i % 5) * 0.9;
+      my $delay = sprintf('-%.2f', $i * 1.13);
+      my $col   = ($i % 2 == 0) ? '#ffd34d' : '#ffcc80';
+      $flys .= sprintf('<span class=cf-fly style="left:%s%%; top:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+        $left, $top, $size, $size, $col, $dur, $delay);
+    }
+    $cf_mid = '<div class=cf-mid-fly>' . $flys . '</div>';
+  } elsif ($cf_anim eq 'comet') {
+    $cf_mid = '<div class=cf-mid-comet><span class=cf-comet></span></div>';
+  } elsif ($cf_anim eq 'gauge') {
+    $cf_mid = q~<div class=cf-mid-gauge><svg class=cf-gauge-svg viewBox="0 0 60 34"><path class=cf-gauge-bg fill=none d="M6 30 A24 24 0 0 1 54 30"></path><path id=cf_gauge_arc class=cf-gauge-fg fill=none d="M6 30 A24 24 0 0 1 54 30" stroke-dasharray=75.4 stroke-dashoffset=~ . $cf_gauge_off_init . q~></path><line id=cf_gauge_needle class=cf-gauge-needle x1=30 y1=30 x2=30 y2=9 transform="rotate(~ . $cf_gauge_needle_init . q~ 30 30)"></line><circle class=cf-gauge-hub cx=30 cy=30 r=2.4></circle></svg></div>~;
   }
   my $cf_clock = q~<style>
 @keyframes cfBlinkSoft { 0%,100% {opacity:1; transform:scale(1)} 50% {opacity:.3; transform:scale(.8)} }
@@ -1027,6 +1082,11 @@ sub view {
 @keyframes cfShuttle { from {transform:translateX(0)} to {transform:translateX(355%)} }
 @keyframes cfAptTwinkle { 0%,100% {opacity:1} 50% {opacity:.45} }
 @keyframes cfEq { 0%,100% {transform:scaleY(.35)} 50% {transform:scaleY(1)} }
+@keyframes cfSnowFall { 0% {transform:translate(0,-24px); opacity:0} 10% {opacity:.95} 85% {opacity:.8} 100% {transform:translate(7px,26px); opacity:0} }
+@keyframes cfRainFall { 0% {transform:translate(0,-28px) rotate(13deg); opacity:0} 12% {opacity:.9} 100% {transform:translate(-16px,32px) rotate(13deg); opacity:0} }
+@keyframes cfStarTwinkle { 0%,100% {opacity:.2; transform:scale(.55)} 50% {opacity:1; transform:scale(1.1)} }
+@keyframes cfFly { 0%,100% {transform:translate(0,0); opacity:.15} 25% {opacity:.95} 50% {transform:translate(9px,-7px); opacity:.5} 75% {opacity:1} }
+@keyframes cfCometMove { from {left:-12%} to {left:104%} }
 .cf-clock-bar {position:relative; overflow:hidden; display:flex; align-items:center; flex-wrap:wrap; background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:8px; padding:6px 12px; color:#222}
 .cf-clock-left {display:flex; align-items:center; min-width:0}
 .cf-live-dot {flex:none; width:8px; height:8px; margin-right:8px; border-radius:50%; background:#ff9f2e; animation:cfBlinkSoft 1.5s ease-in-out infinite}
@@ -1056,10 +1116,27 @@ sub view {
 .cf-orbit-svg {display:block; width:100%; height:22px}
 .cf-mid-eq {display:flex; justify-content:space-between; align-items:flex-end; width:100%; height:22px}
 .cf-eq {flex:none; width:7px; height:22px; border-radius:3px; transform-origin:bottom; animation:cfEq 1.6s ease-in-out infinite}
+.cf-mid-snow {position:relative; width:100%; height:24px; overflow:hidden}
+.cf-snowflake {position:absolute; top:0; border-radius:50%; box-shadow:0 0 4px rgba(255,255,255,.75); animation:cfSnowFall 4s linear infinite}
+.cf-mid-rain {position:relative; width:100%; height:24px; overflow:hidden}
+.cf-raindrop {position:absolute; top:0; width:1.5px; border-radius:2px; background:linear-gradient(180deg, rgba(255,159,46,.05), #ffcc80); animation:cfRainFall 1.1s linear infinite}
+.cf-mid-stars {position:relative; width:100%; height:24px}
+.cf-star {position:absolute; clip-path:polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%); animation:cfStarTwinkle 2.6s ease-in-out infinite}
+.cf-mid-fly {position:relative; width:100%; height:24px}
+.cf-fly {position:absolute; border-radius:50%; box-shadow:0 0 5px rgba(255,211,77,.85); animation:cfFly 5s ease-in-out infinite}
+.cf-mid-comet {position:relative; width:100%; height:24px; overflow:hidden}
+.cf-comet {position:absolute; left:40%; top:50%; width:56px; height:3px; margin-top:-1.5px; border-radius:3px; background:linear-gradient(90deg, rgba(255,159,46,0) 0%, #ffcc80 70%, #fff3c4 100%); animation:cfCometMove 7s linear infinite}
+.cf-comet:after {content:""; position:absolute; right:-2px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; background:#fff3c4; box-shadow:0 0 6px 2px rgba(255,204,128,.9)}
+.cf-mid-gauge {width:60px; margin:0 auto}
+.cf-gauge-svg {display:block; width:60px; height:34px}
+.cf-gauge-bg {fill:none; stroke:#eed27a; stroke-width:3; stroke-linecap:round}
+.cf-gauge-fg {fill:none; stroke:#ff9f2e; stroke-width:3; stroke-linecap:round}
+.cf-gauge-needle {stroke:#5a4a2f; stroke-width:2; stroke-linecap:round}
+.cf-gauge-hub {fill:#5a4a2f}
 .cf-clock-time {margin-left:auto; font-size:18px; font-weight:700; letter-spacing:.5px; line-height:1.1; color:#5a4a2f; font-variant-numeric:tabular-nums; white-space:nowrap}
 .cf-clock-sec {font-size:12px; font-weight:600; color:rgba(90,74,47,.72)}
 @media (max-width:640px) { .cf-clock-date {margin-left:8px; font-size:11px} .cf-clock-mid {margin:0 12px} .cf-mdot:nth-child(n+13) {display:none} }
-@media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw, .cf-eq {animation:none} }
+@media (prefers-reduced-motion: reduce) { .cf-live-dot, .cf-mdot, .cf-mid-shuttle, .cf-apt-tw, .cf-eq, .cf-snowflake, .cf-raindrop, .cf-star, .cf-fly, .cf-comet {animation:none} }
 </style>
 <table width=100% border=0 cellpadding=0 cellspacing=0 style="margin-bottom:8px">
   <tr><td style="padding:0 8px">
@@ -1077,6 +1154,10 @@ function cfSetProgress(d) {
   if (bar) { bar.style.width = (pct * 100).toFixed(2) + '%'; }
   var ring = document.getElementById('cf_ring');
   if (ring) { ring.setAttribute('stroke-dashoffset', (94.25 * (1 - pct)).toFixed(2)); }
+  var gaugeArc = document.getElementById('cf_gauge_arc');
+  if (gaugeArc) { gaugeArc.setAttribute('stroke-dashoffset', (75.4 * (1 - pct)).toFixed(2)); }
+  var gaugeNeedle = document.getElementById('cf_gauge_needle');
+  if (gaugeNeedle) { gaugeNeedle.setAttribute('transform', 'rotate(' + (pct * 180 - 90).toFixed(2) + ' 30 30)'); }
 }
 function cfClockUpdate() {
   var hari = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];

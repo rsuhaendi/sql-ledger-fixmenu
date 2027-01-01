@@ -3096,7 +3096,7 @@ pdf--PDF|;
   $selectencoding = User->encoding($myconfig{dbdriver});
 
   my $cf_anim = $myconfig{cf_clock_anim} || 'wave';
-  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  $cf_anim = 'wave' unless $cf_anim =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|salju|hujan|bintang|firefly|comet|gauge|off)$/;
   my $cf_show = (($myconfig{cf_clock_show} // 'Y') eq 'N') ? 'N' : 'Y';
   my $cf_show_y_ck = ($cf_show eq 'Y') ? ' checked' : '';
   my $cf_show_n_ck = ($cf_show eq 'N') ? ' checked' : '';
@@ -3122,6 +3122,55 @@ pdf--PDF|;
       255, int(204 + (143 - 204) * $f), int(128 + (31 - 128) * $f), $i * 0.13);
   }
 
+  my $cf_prev_snow = "";
+  for my $i (0 .. 11) {
+    my $left  = sprintf('%.1f', ($i * 83) % 100);
+    my $size  = 2 + ($i % 3);
+    my $dur   = 3.0 + ($i % 5) * 0.8;
+    my $delay = sprintf('-%.1f', $i * 1.37);
+    my $col   = ($i % 3 == 0) ? '#ffffff' : (($i % 3 == 1) ? '#ffcc80' : '#ffd9a0');
+    $cf_prev_snow .= sprintf('<span class=cfprev-snowflake style="left:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+      $left, $size, $size, $col, $dur, $delay);
+  }
+
+  my $cf_prev_rain = "";
+  for my $i (0 .. 13) {
+    my $left  = sprintf('%.1f', ($i * 71) % 100);
+    my $h     = 7 + ($i % 4);
+    my $dur   = 0.9 + ($i % 4) * 0.22;
+    my $delay = sprintf('-%.2f', $i * 0.31);
+    $cf_prev_rain .= sprintf('<span class=cfprev-raindrop style="left:%s%%; height:%dpx; animation-duration:%.2fs; animation-delay:%ss"></span>',
+      $left, $h, $dur, $delay);
+  }
+
+  my $cf_prev_stars = "";
+  for my $i (0 .. 9) {
+    my $left  = sprintf('%.1f', ($i * 89 + 7) % 100);
+    my $top   = sprintf('%.1f', ($i * 53) % 70);
+    my $size  = 5 + ($i % 3) * 3;
+    my $dur   = 1.8 + ($i % 4) * 0.5;
+    my $delay = sprintf('-%.1f', $i * 0.61);
+    my $col   = ($i % 2 == 0) ? '#ffcc80' : '#ff9f2e';
+    $cf_prev_stars .= sprintf('<span class=cfprev-star style="left:%s%%; top:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+      $left, $top, $size, $size, $col, $dur, $delay);
+  }
+
+  my $cf_prev_firefly = "";
+  for my $i (0 .. 13) {
+    my $left  = sprintf('%.1f', ($i * 67 + 11) % 100);
+    my $top   = sprintf('%.1f', ($i * 37 + 13) % 76);
+    my $size  = 3 + ($i % 3);
+    my $dur   = 4.5 + ($i % 5) * 0.9;
+    my $delay = sprintf('-%.2f', $i * 1.13);
+    my $col   = ($i % 2 == 0) ? '#ffd34d' : '#ffcc80';
+    $cf_prev_firefly .= sprintf('<span class=cfprev-fly style="left:%s%%; top:%s%%; width:%dpx; height:%dpx; background:%s; animation-duration:%.1fs; animation-delay:%ss"></span>',
+      $left, $top, $size, $size, $col, $dur, $delay);
+  }
+
+  my $cf_prev_comet = '<span class=cfprev-comet></span>';
+
+  my $cf_prev_gauge = q~<svg class=cfprev-gauge viewBox="0 0 60 34"><path class=cfprev-gauge-bg fill=none d="M6 30 A24 24 0 0 1 54 30"></path><path class=cfprev-gauge-fg fill=none d="M6 30 A24 24 0 0 1 54 30" stroke-dasharray=75.4 stroke-dashoffset=75.4><animate attributeName="stroke-dashoffset" values="75.4;0" dur="12s" repeatCount="indefinite"></animate></path><line class=cfprev-gauge-needle x1=30 y1=30 x2=30 y2=9 transform="rotate(-90 30 30)"><animateTransform attributeName="transform" type="rotate" values="-90 30 30;90 30 30" dur="12s" repeatCount="indefinite"></animateTransform></line><circle class=cfprev-gauge-hub cx=30 cy=30 r=2.4></circle></svg>~;
+
   my $cf_prev_apt = q~<svg class=cfprev-apt-nsvg viewBox="0 0 600 40" preserveAspectRatio="xMidYMax meet"><rect class=cfprev-apt-sil x=0 y=39 width=600 height=1 opacity=.6></rect><path class=cfprev-apt-wire d="M22 11 Q102 23 182 9"></path><path class=cfprev-apt-wire d="M22 17 Q102 28 182 15"></path><path class=cfprev-apt-wire d="M182 9 Q269 21 356 10"></path><path class=cfprev-apt-wire d="M182 15 Q269 26 356 16"></path><path class=cfprev-apt-wire d="M356 10 Q434 22 512 11"></path><path class=cfprev-apt-wire d="M356 16 Q434 27 512 17"></path><rect class=cfprev-apt-sil x=30 y=25 width=34 height=15></rect><polygon class=cfprev-apt-sil points="26,25 47,15 68,25"></polygon><rect class=cfprev-apt-sil x=77 y=27 width=3 height=13></rect><circle class=cfprev-apt-sil cx=79 cy=20 r=8></circle><circle class=cfprev-apt-sil cx=71 cy=24 r=6></circle><circle class=cfprev-apt-sil cx=87 cy=24 r=6></circle><rect class=cfprev-apt-sil x=94 y=9 width=44 height=31></rect><rect class=cfprev-apt-sil x=110 y=5 width=12 height=4></rect><rect class=cfprev-apt-sil x=144 y=17 width=28 height=23></rect><rect class=cfprev-apt-sil x=152 y=13 width=14 height=4></rect><rect class=cfprev-apt-sil x=216 y=23 width=38 height=17></rect><polygon class=cfprev-apt-sil points="212,23 235,13 258,23"></polygon><rect class=cfprev-apt-sil x=266 y=27 width=3 height=13></rect><circle class=cfprev-apt-sil cx=268 cy=20 r=8></circle><circle class=cfprev-apt-sil cx=260 cy=24 r=6></circle><circle class=cfprev-apt-sil cx=276 cy=24 r=6></circle><path class=cfprev-apt-sil d="M282 39 L282 32 Q282 28 288 28 L296 28 L304 20 L320 20 L328 28 L336 29 Q342 30 342 34 L342 39 Z"></path><circle class=cfprev-apt-sil cx=296 cy=35.5 r=4.5></circle><circle class=cfprev-apt-sil cx=328 cy=35.5 r=4.5></circle><rect class=cfprev-apt-sil x=366 y=8 width=46 height=32></rect><rect class=cfprev-apt-sil x=382 y=4 width=12 height=4></rect><circle class=cfprev-apt-sil cx=430 cy=37 r=3></circle><circle class=cfprev-apt-sil cx=446 cy=37 r=3></circle><rect class=cfprev-apt-sil x=524 y=18 width=34 height=22></rect><rect class=cfprev-apt-sil x=566 y=26 width=28 height=14></rect><polygon class=cfprev-apt-sil points="562,26 580,17 598,26"></polygon><rect class=cfprev-apt-sil x=478 y=28 width=3 height=12></rect><circle class=cfprev-apt-sil cx=479 cy=21 r=8></circle><circle class=cfprev-apt-sil cx=471 cy=25 r=6></circle><circle class=cfprev-apt-sil cx=487 cy=25 r=6></circle><rect class=cfprev-apt-sil x=17.5 y=7 width=3 height=33></rect><rect class=cfprev-apt-sil x=6 y=10 width=26 height=2.5></rect><rect class=cfprev-apt-sil x=10 y=16 width=18 height=2></rect><rect class=cfprev-apt-sil x=180.5 y=5 width=3 height=35></rect><rect class=cfprev-apt-sil x=169 y=8 width=26 height=2.5></rect><rect class=cfprev-apt-sil x=173 y=14 width=18 height=2></rect><rect class=cfprev-apt-sil x=354.5 y=6 width=3 height=34></rect><rect class=cfprev-apt-sil x=343 y=9 width=26 height=2.5></rect><rect class=cfprev-apt-sil x=347 y=15 width=18 height=2></rect><rect class=cfprev-apt-sil x=510.5 y=7 width=3 height=33></rect><rect class=cfprev-apt-sil x=499 y=10 width=26 height=2.5></rect><rect class=cfprev-apt-sil x=503 y=16 width=18 height=2></rect><circle class=cfprev-apt-sil cx=205 cy=25 r=3></circle><rect class=cfprev-apt-sil x=203 y=28 width=4 height=7></rect><path fill=none stroke="#1d1a13" stroke-width=2 stroke-linecap=round d="M204 35 L201 40 M205 35 L208 40 M205 30 L209 34"></path><circle class=cfprev-apt-sil cx=466 cy=27 r=2.6></circle><rect class=cfprev-apt-sil x=464.5 y=30 width=3 height=6></rect><path fill=none stroke="#1d1a13" stroke-width=1.8 stroke-linecap=round d="M466 36 L464 40 M466 36 L468 40"></path><path fill=none stroke="#1d1a13" stroke-width=1.6 stroke-linecap=round stroke-linejoin=round d="M430 37 L437 31 L444 31 L446 37 M437 31 L434 37 M445 31 L447 26 L450 26"></path><circle class=cfprev-apt-sil cx=438 cy=24 r=2.2></circle><path fill=none stroke="#1d1a13" stroke-width=2.2 stroke-linecap=round d="M438 26 L436 31"></path><path fill=none stroke="#1d1a13" stroke-width=1.6 stroke-linecap=round d="M437 28 L443 29 M436 31 L441 33"></path><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.6s;animation-delay:-.7s" x=36 y=29 width=5 height=4></rect><rect class=cfprev-apt-win x=48 y=29 width=5 height=4></rect><rect class=cfprev-apt-lit x=55 y=34 width=4 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.4s;animation-delay:-.3s" x=99 y=13 width=6 height=4></rect><rect class=cfprev-apt-win x=109 y=13 width=6 height=4></rect><rect class=cfprev-apt-lit x=119 y=13 width=6 height=4></rect><rect class=cfprev-apt-win x=129 y=13 width=6 height=4></rect><rect class=cfprev-apt-win x=99 y=20 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3.1s;animation-delay:-1.4s" x=109 y=20 width=6 height=4></rect><rect class=cfprev-apt-win x=119 y=20 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.2s;animation-delay:-2s" x=129 y=20 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3.4s;animation-delay:-.9s" x=99 y=27 width=6 height=4></rect><rect class=cfprev-apt-win x=109 y=27 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.7s;animation-delay:-2.3s" x=119 y=27 width=6 height=4></rect><rect class=cfprev-apt-win x=129 y=27 width=6 height=4></rect><rect class=cfprev-apt-win x=99 y=34 width=6 height=4></rect><rect class=cfprev-apt-lit x=109 y=34 width=6 height=4></rect><rect class=cfprev-apt-win x=119 y=34 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.9s;animation-delay:-1.7s" x=129 y=34 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.5s;animation-delay:-1s" x=149 y=21 width=6 height=4></rect><rect class=cfprev-apt-win x=158 y=21 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3.2s;animation-delay:-2.1s" x=167 y=21 width=5 height=4></rect><rect class=cfprev-apt-win x=149 y=28 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.3s;animation-delay:-.6s" x=158 y=28 width=6 height=4></rect><rect class=cfprev-apt-win x=167 y=28 width=5 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3s;animation-delay:-1.8s" x=149 y=34 width=6 height=4></rect><rect class=cfprev-apt-lit x=158 y=34 width=6 height=4></rect><rect class=cfprev-apt-win x=167 y=34 width=5 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.8s;animation-delay:-1.2s" x=223 y=27 width=5 height=4></rect><rect class=cfprev-apt-win x=235 y=27 width=5 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.4s;animation-delay:-2s" x=247 y=27 width=5 height=4></rect><rect class=cfprev-apt-win x=229 y=34 width=4 height=4></rect><rect class=cfprev-apt-lit x=241 y=34 width=4 height=4></rect><rect fill="#fff3c4" x=306 y=23 width=7 height=4 rx=1></rect><rect fill="#fff3c4" x=315 y=23 width=7 height=4 rx=1></rect><circle fill="#fff3c4" cx=296 cy=35.5 r=1.6></circle><circle fill="#fff3c4" cx=328 cy=35.5 r=1.6></circle><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.6s;animation-delay:-1.3s" x=371 y=12 width=6 height=4></rect><rect class=cfprev-apt-win x=382 y=12 width=6 height=4></rect><rect class=cfprev-apt-lit x=393 y=12 width=6 height=4></rect><rect class=cfprev-apt-win x=404 y=12 width=6 height=4></rect><rect class=cfprev-apt-win x=371 y=19 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3.3s;animation-delay:-2.2s" x=382 y=19 width=6 height=4></rect><rect class=cfprev-apt-win x=393 y=19 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.4s;animation-delay:-.8s" x=404 y=19 width=6 height=4></rect><rect class=cfprev-apt-lit x=371 y=26 width=6 height=4></rect><rect class=cfprev-apt-win x=382 y=26 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.8s;animation-delay:-1.6s" x=393 y=26 width=6 height=4></rect><rect class=cfprev-apt-win x=404 y=26 width=6 height=4></rect><rect class=cfprev-apt-win x=371 y=33 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3s;animation-delay:-2.6s" x=382 y=33 width=6 height=4></rect><rect class=cfprev-apt-win x=393 y=33 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.5s;animation-delay:-1.1s" x=404 y=33 width=6 height=4></rect><circle fill="#fff3c4" cx=430 cy=37 r=1.1></circle><circle fill="#fff3c4" cx=446 cy=37 r=1.1></circle><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.9s;animation-delay:-1s" x=530 y=22 width=6 height=4></rect><rect class=cfprev-apt-win x=541 y=22 width=6 height=4></rect><rect class=cfprev-apt-win x=550 y=22 width=5 height=4></rect><rect class=cfprev-apt-win x=530 y=29 width=6 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.3s;animation-delay:-2s" x=541 y=29 width=6 height=4></rect><rect class=cfprev-apt-lit x=550 y=29 width=5 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:3.2s;animation-delay:-1.6s" x=530 y=35 width=6 height=4></rect><rect class=cfprev-apt-win x=541 y=35 width=6 height=4></rect><rect class=cfprev-apt-win x=550 y=35 width=5 height=4></rect><rect class="cfprev-apt-lit cfprev-apt-tw" style="animation-duration:2.7s;animation-delay:-.9s" x=572 y=30 width=5 height=4></rect><rect class=cfprev-apt-win x=584 y=30 width=5 height=4></rect><rect class=cfprev-apt-lit x=579 y=35 width=4 height=4></rect></svg>~;
   my $cf_prev_style = q~<style>
 @keyframes cfPrevDot { 0%,100% {opacity:.25; transform:scale(.75)} 35% {opacity:1; transform:scale(1.3)} 60% {opacity:.45; transform:scale(.9)} }
@@ -3129,6 +3178,11 @@ pdf--PDF|;
 @keyframes cfPrevBar { from {width:0} to {width:100%} }
 @keyframes cfPrevApt { 0%,100% {opacity:1} 50% {opacity:.45} }
 @keyframes cfPrevEq { 0%,100% {transform:scaleY(.35)} 50% {transform:scaleY(1)} }
+@keyframes cfPrevSnow { 0% {transform:translate(0,-24px); opacity:0} 10% {opacity:.95} 85% {opacity:.8} 100% {transform:translate(7px,26px); opacity:0} }
+@keyframes cfPrevRain { 0% {transform:translate(0,-28px) rotate(13deg); opacity:0} 12% {opacity:.9} 100% {transform:translate(-16px,32px) rotate(13deg); opacity:0} }
+@keyframes cfPrevStar { 0%,100% {opacity:.2; transform:scale(.55)} 50% {opacity:1; transform:scale(1.1)} }
+@keyframes cfPrevFly { 0%,100% {transform:translate(0,0); opacity:.15} 25% {opacity:.95} 50% {transform:translate(9px,-7px); opacity:.5} 75% {opacity:1} }
+@keyframes cfPrevComet { from {left:-12%} to {left:104%} }
 @keyframes cfPrevShow { from {opacity:0; transform:translateY(8px) scale(.98)} to {opacity:1; transform:none} }
 .cfprev-show { animation:cfPrevShow .45s ease both; }
 .cfprev-card {background:radial-gradient(ellipse 75% 170% at center, rgba(255,255,255,.96) 0%, rgba(255,255,255,.85) 30%, rgba(251,255,231,.97) 68%, rgba(251,255,231,1) 100%); border:1px solid #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%}
@@ -3152,12 +3206,29 @@ pdf--PDF|;
 .cfprev-orbit {display:block; width:100%; height:22px}
 .cfprev-eqbars {display:flex; justify-content:space-between; align-items:flex-end; height:22px; margin:5px 0}
 .cfprev-eq {flex:none; width:7px; height:22px; border-radius:3px; transform-origin:bottom; animation:cfPrevEq 1.6s ease-in-out infinite}
+.cfprev-snow {position:relative; height:24px; overflow:hidden}
+.cfprev-snowflake {position:absolute; top:0; border-radius:50%; box-shadow:0 0 4px rgba(255,255,255,.75); animation:cfPrevSnow 4s linear infinite}
+.cfprev-rain {position:relative; height:24px; overflow:hidden}
+.cfprev-raindrop {position:absolute; top:0; width:1.5px; border-radius:2px; background:linear-gradient(180deg, rgba(255,159,46,.05), #ffcc80); animation:cfPrevRain 1.1s linear infinite}
+.cfprev-stars {position:relative; height:24px}
+.cfprev-star {position:absolute; clip-path:polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%); animation:cfPrevStar 2.6s ease-in-out infinite}
+.cfprev-flywrap {position:relative; height:24px}
+.cfprev-fly {position:absolute; border-radius:50%; box-shadow:0 0 5px rgba(255,211,77,.85); animation:cfPrevFly 5s ease-in-out infinite}
+.cfprev-cometwrap {position:relative; height:24px; overflow:hidden}
+.cfprev-comet {position:absolute; left:40%; top:50%; width:56px; height:3px; margin-top:-1.5px; border-radius:3px; background:linear-gradient(90deg, rgba(255,159,46,0) 0%, #ffcc80 70%, #fff3c4 100%); animation:cfPrevComet 7s linear infinite}
+.cfprev-comet:after {content:""; position:absolute; right:-2px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; background:#fff3c4; box-shadow:0 0 6px 2px rgba(255,204,128,.9)}
+.cfprev-gaugewrap {display:flex; justify-content:center; padding:2px 0}
+.cfprev-gauge {display:block; width:60px; height:34px}
+.cfprev-gauge-bg {fill:none; stroke:#eed27a; stroke-width:3; stroke-linecap:round}
+.cfprev-gauge-fg {fill:none; stroke:#ff9f2e; stroke-width:3; stroke-linecap:round}
+.cfprev-gauge-needle {stroke:#5a4a2f; stroke-width:2; stroke-linecap:round}
+.cfprev-gauge-hub {fill:#5a4a2f}
 .cfprev-off {border:1px dashed #d9ceb2; border-radius:6px; padding:7px 10px; width:360px; max-width:100%; color:#7a6a4a; font-size:11px; text-align:center}
-@media (prefers-reduced-motion: reduce) { .cfprev-shuttle, .cfprev-bar, .cfprev-mdot, .cfprev-apt-tw, .cfprev-show, .cfprev-eq {animation:none} }
+@media (prefers-reduced-motion: reduce) { .cfprev-shuttle, .cfprev-bar, .cfprev-mdot, .cfprev-apt-tw, .cfprev-show, .cfprev-eq, .cfprev-snowflake, .cfprev-raindrop, .cfprev-star, .cfprev-fly, .cfprev-comet {animation:none} }
 </style>~;
 
-  my %cf_anim_label = (wave => 'Gelombang', dots => 'Titik mengalir', shuttle => 'Bolak-balik', bar => 'Garis progres', ring => 'Cincin progres', apt => 'Lampu apartemen', pulse => 'Detak halus', orbit => 'Orbit titik', bars => 'Batang equalizer', off => 'Tanpa animasi');
-  my %cf_anim_desc = (wave => 'Dua garis gelombang halus mengalir santai.', dots => 'Gelombang titik hijau menuju jam.', shuttle => 'Segmen loading bergerak maju mundur.', bar => 'Mengisi pelan sesuai detik dalam satu menit.', ring => 'Lengkung cincin menutup mengikuti menit.', apt => 'Jendela gedung berkelip seperti lampu apartemen.', pulse => 'Lingkaran detak meluas pelan dari titik tengah.', orbit => 'Titik kecil mengorbit mengelilingi titik tengah.', bars => 'Batang-batang menari naik turun mengikuti irama.', off => 'Paling tenang, hanya jam dan tanggal.');
+  my %cf_anim_label = (wave => 'Gelombang', dots => 'Titik mengalir', shuttle => 'Bolak-balik', bar => 'Garis progres', ring => 'Cincin progres', apt => 'Lampu apartemen', pulse => 'Detak halus', orbit => 'Orbit titik', bars => 'Batang equalizer', salju => 'Salju turun', hujan => 'Hujan rintik', bintang => 'Bintang berkelip', firefly => 'Kunang-kunang berkelip', comet => 'Komet melintas', gauge => 'Meter waktu', off => 'Tanpa animasi');
+  my %cf_anim_desc = (wave => 'Dua garis gelombang halus mengalir santai.', dots => 'Gelombang titik hijau menuju jam.', shuttle => 'Segmen loading bergerak maju mundur.', bar => 'Mengisi pelan sesuai detik dalam satu menit.', ring => 'Lengkung cincin menutup mengikuti menit.', apt => 'Jendela gedung berkelip seperti lampu apartemen.', pulse => 'Lingkaran detak meluas pelan dari titik tengah.', orbit => 'Titik kecil mengorbit mengelilingi titik tengah.', bars => 'Batang-batang menari naik turun mengikuti irama.', salju => 'Bintik salju lembut berjatuhan pelan.', hujan => 'Garis-garis hujan tipis jatuh miring pelan.', bintang => 'Bintang kecil berkilau bergantian.', firefly => 'Bintik kunang-kunang keemasan berkelap-kelip pelan.', comet => 'Jejak komet bercahaya melintas perlahan.', gauge => 'Busur dan jarum meter bergerak mengikuti waktu.', off => 'Paling tenang, hanya jam dan tanggal.');
   my %cf_prev_html = (
     wave    => qq|<div class=cfprev-card>$cf_prev_wave</div>|,
     dots    => qq|<div class=cfprev-card><div class=cfprev-dots>$cf_prev_dots</div></div>|,
@@ -3168,11 +3239,17 @@ pdf--PDF|;
     pulse   => qq|<div class=cfprev-card>$cf_prev_pulse</div>|,
     orbit   => qq|<div class=cfprev-card>$cf_prev_orbit</div>|,
     bars    => qq|<div class=cfprev-card><div class=cfprev-eqbars>$cf_prev_bars</div></div>|,
+    salju   => qq|<div class=cfprev-card><div class=cfprev-snow>$cf_prev_snow</div></div>|,
+    hujan   => qq|<div class=cfprev-card><div class=cfprev-rain>$cf_prev_rain</div></div>|,
+    bintang => qq|<div class=cfprev-card><div class=cfprev-stars>$cf_prev_stars</div></div>|,
+    firefly => qq|<div class=cfprev-card><div class=cfprev-flywrap>$cf_prev_firefly</div></div>|,
+    comet   => qq|<div class=cfprev-card><div class=cfprev-cometwrap>$cf_prev_comet</div></div>|,
+    gauge   => qq|<div class=cfprev-card><div class=cfprev-gaugewrap>$cf_prev_gauge</div></div>|,
     off     => qq|<div class=cfprev-off>(ruang tengah kosong)</div>|,
   );
   my $cf_anim_options = '';
   my $cf_anim_previews = '';
-  for my $v (qw(wave dots shuttle bar ring apt pulse orbit bars off)) {
+  for my $v (qw(wave dots shuttle bar ring apt pulse orbit bars salju hujan bintang firefly comet gauge off)) {
     my $sel = ($cf_anim eq $v) ? ' selected' : '';
     $cf_anim_options .= qq|<option value=$v$sel>$cf_anim_label{$v}</option>|;
     my $disp = ($cf_anim eq $v) ? 'block' : 'none';
@@ -3197,8 +3274,8 @@ pdf--PDF|;
 </table>
 <script>
 function cfAnimPreview(v) {
-  var ids = ['wave', 'dots', 'shuttle', 'bar', 'ring', 'apt', 'pulse', 'orbit', 'bars', 'off'];
-  var descs = {wave: 'Dua garis gelombang halus mengalir santai.', dots: 'Gelombang titik hijau menuju jam.', shuttle: 'Segmen loading bergerak maju mundur.', bar: 'Mengisi pelan sesuai detik dalam satu menit.', ring: 'Lengkung cincin menutup mengikuti menit.', apt: 'Jendela gedung berkelip seperti lampu apartemen.', pulse: 'Lingkaran detak meluas pelan dari titik tengah.', orbit: 'Titik kecil mengorbit mengelilingi titik tengah.', bars: 'Batang-batang menari naik turun mengikuti irama.', off: 'Paling tenang, hanya jam dan tanggal.'};
+  var ids = ['wave', 'dots', 'shuttle', 'bar', 'ring', 'apt', 'pulse', 'orbit', 'bars', 'salju', 'hujan', 'bintang', 'firefly', 'comet', 'gauge', 'off'];
+  var descs = {wave: 'Dua garis gelombang halus mengalir santai.', dots: 'Gelombang titik hijau menuju jam.', shuttle: 'Segmen loading bergerak maju mundur.', bar: 'Mengisi pelan sesuai detik dalam satu menit.', ring: 'Lengkung cincin menutup mengikuti menit.', apt: 'Jendela gedung berkelip seperti lampu apartemen.', pulse: 'Lingkaran detak meluas pelan dari titik tengah.', orbit: 'Titik kecil mengorbit mengelilingi titik tengah.', bars: 'Batang-batang menari naik turun mengikuti irama.', salju: 'Bintik salju lembut berjatuhan pelan.', hujan: 'Garis-garis hujan tipis jatuh miring pelan.', bintang: 'Bintang kecil berkilau bergantian.', firefly: 'Bintik kunang-kunang keemasan berkelap-kelip pelan.', comet: 'Jejak komet bercahaya melintas perlahan.', gauge: 'Busur dan jarum meter bergerak mengikuti waktu.', off: 'Paling tenang, hanya jam dan tanggal.'};
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById('cfPrev-' + ids[i]);
     if (el) el.style.display = (ids[i] === v) ? 'block' : 'none';
@@ -3372,7 +3449,7 @@ sub save_taxes {
 sub save_preferences {
 
   $form->{stylesheet} = $form->{usestylesheet};
-  $form->{cf_clock_anim} = 'wave' unless $form->{cf_clock_anim} =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|off)$/;
+  $form->{cf_clock_anim} = 'wave' unless $form->{cf_clock_anim} =~ /^(wave|dots|shuttle|bar|ring|apt|pulse|orbit|bars|salju|hujan|bintang|firefly|comet|gauge|off)$/;
   $form->{cf_clock_show} = ($form->{cf_clock_show} eq 'N') ? 'N' : 'Y';
 
   if ($form->{new_password} eq $form->{oldpassword}) {

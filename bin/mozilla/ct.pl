@@ -2619,7 +2619,7 @@ sub form_header {
 	</tr>
 	      $typeofcontact
         <tr valign=top>
-	  <td width=44%>
+	  <td width=38%>
 	    <table>
 
               $number
@@ -2662,7 +2662,7 @@ sub form_header {
 	    </table>
 	  </td>
 
-	  <td width=56%>
+	  <td width=62%>
 	    <table>
 	      $contact
 	      <tr>

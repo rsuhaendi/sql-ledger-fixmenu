@@ -37,7 +37,14 @@ sub new {
   # if multipart form take apart on boundary
   my ($content, $boundary) = split /; /, $ENV{CONTENT_TYPE};
 
-  if ($boundary) {
+  # Internal redirects (Form::redirect) exec a fresh process with the
+  # callback query string in $ARGV[0], while CONTENT_TYPE (multipart,
+  # from the parent POST) and CONTENT_LENGTH are inherited through the
+  # environment. Parsing that argv query as multipart would lose every
+  # field (login included) and show a spurious "logged out" page after
+  # any successful multipart save, so argv requests are always treated
+  # as plain query strings here.
+  if ($boundary && ! $ARGV[0]) {
     (undef, $boundary) = split /=/, $boundary;
 
     $esc = 0;
@@ -57,6 +64,15 @@ sub new {
         my @c = split /=/, $b[1];
         $c[1] =~ s/"//g;
         $var = $c[1];
+
+        # A new part occurrence of a field replaces any earlier one,
+        # mirroring the urlencoded branch below (last value wins).
+        # Without this, a hidden field plus a clicked submit button
+        # sharing a name (ct.pl: hidden action=update at form top
+        # and the Save/Update button at the bottom) would be glued
+        # together as "update\r\nSave" and dispatch would fail with
+        # "Undefined subroutine &main::update save".
+        delete $self->{$var};
 
         if ($b[2]) {
           @c = split /=/, $b[2];

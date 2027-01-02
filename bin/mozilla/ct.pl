@@ -2564,6 +2564,39 @@ sub form_header {
 
   $reference_documents = &references;
 
+  # Foto KTP yang sudah ter-upload tersimpan sebagai Reference
+  # Document berketerangan "KTP ...". Tampilkan di tepat di bawah
+  # dropdown Site (di atas isian No. KTP), bukan hanya di daftar
+  # Reference Documents di bawah. Baris terakhir yang cocok dipakai,
+  # jadi upload KTP baru menggantikan tampilan yang lama.
+  my $ktp_display = "";
+  for my $i (1 .. $form->{reference_rows}) {
+    my $desc = $form->{"referencedescription_$i"} || "";
+    next unless $desc =~ /^KTP(?:\s|$)/;
+    my $arch = $form->{"referencearchive_id_$i"} || "";
+    my $fname = $form->{"referencefilename_$i"} || "";
+    $fname =~ s/[<>"]//g;
+    if ($form->{"referencetmpfile_$i"}) {
+      # picked but not archived yet (Add form, or after Update on a
+      # new customer): preview the picked file itself, enlarged
+      my $tmp = $form->{"referencetmpfile_$i"};
+      $tmp =~ s/^.*[\\\/]//;
+      my $src = qq|ct.pl?action=display_ktp_tmp&login=$form->{login}&path=$form->{path}&tmpfile=$tmp|;
+      if ($fname =~ /\.(jpe?g|png|gif|webp|bmp)$/i) {
+        $ktp_display = qq|<tr><th align=right nowrap>KTP</th><td><a href="$src" target=popup><img src="$src" style="width:480px;max-width:100%;height:auto;max-height:400px;object-fit:contain;border:1px solid #ccc" alt="KTP"></a><br><b>|.$form->quote($fname).qq|</b> <small>(baru dipilih, belum disimpan — klik Save)</small></td></tr>\n|;
+      } else {
+        $ktp_display = qq|<tr><th align=right nowrap>KTP</th><td><a href="$src" target=popup>|.$form->quote($fname).qq|</a> <small>(baru dipilih, belum disimpan — klik Save)</small></td></tr>\n|;
+      }
+    } elsif ($arch =~ /^\d+$/ && $arch > 0) {
+      my $href = qq|rd.pl?action=display_documents&login=$form->{login}&path=$form->{path}&id=$arch|;
+      if ($fname =~ /\.(jpe?g|png|gif|webp|bmp)$/i) {
+        $ktp_display = qq|<tr><th align=right nowrap>KTP</th><td><a href="$href" target=popup><img src="$href" style="width:480px;max-width:100%;height:auto;max-height:400px;object-fit:contain;border:1px solid #ccc" alt="KTP"></a><br><a href="$href" target=popup>|.$form->quote($fname).qq|</a></td></tr>\n|;
+      } else {
+        $ktp_display = qq|<tr><th align=right nowrap>KTP</th><td><a href="$href" target=popup>|.$form->quote($fname).qq|</a></td></tr>\n|;
+      }
+    }
+  }
+
   $form->{title} .= " / $form->{company}";
 
   $form->header;
@@ -2572,7 +2605,7 @@ sub form_header {
 
   print qq|
 
-<form method="post" name="main" action="$form->{script}">
+<form method="post" name="main" enctype="multipart/form-data" action="$form->{script}">
 
 <table width=100%>
   <tr>
@@ -2669,6 +2702,11 @@ sub form_header {
 		<td><select name=site>|
 		.$form->select_option($form->{selectsite}, $form->{site})
 		.qq|</select></td>
+	      </tr>
+	      $ktp_display
+	      <tr>
+		<th align=right nowrap>Foto KTP</th>
+		<td><input name=ktpimage type=file size=40> <small>upload foto/scan KTP, lalu Save</small></td>
 	      </tr>
 	      <tr>
 		<th align=right nowrap>|.$locale->text('No. KTP').qq|</th>
@@ -3618,7 +3656,22 @@ sub update {
   if ($form->{update_contact}) {
 
     $form->{title} = ($form->{id}) ? 'Edit' : 'Add';
-  
+
+    # a KTP file picked above must survive this redraw (e.g.
+    # clicking the Company/Person radio). For an existing
+    # customer/vendor, archive it right away so pressing Update
+    # shows the saved KTP image immediately; for a new one there
+    # is no id to link to yet, so it stays a preview until Save.
+    my $ktp_row = &assign_ktp_upload;
+    if ($ktp_row && $form->{id} > 0) {
+      $form->{userspath} = $userspath;
+      my $dbh = $form->dbconnect_noauto(\%myconfig);
+      $form->save_reference($dbh, $form->{db});
+      $dbh->commit;
+      $dbh->disconnect;
+      $form->{"referencetmpfile_$ktp_row"} = "";
+    }
+
     &display_form;
   
     return;
@@ -4029,6 +4082,102 @@ sub save_as_new {
 }
 
 
+sub assign_ktp_upload {
+
+  # Turn the file picked in the "Foto KTP" field (right below the
+  # Site dropdown, above the No. KTP row) into this customer's KTP
+  # Reference Document. Form.pm's multipart parser has already
+  # written the upload to users/<tmpfile> and set
+  # $form->{filename}; with no file picked this is a no-op. The
+  # row's tmpfile is consumed by Form::save_reference() during
+  # CT->save(), archived, and linked to the customer id. An existing
+  # KTP row is replaced by the new file; other reference rows are
+  # left untouched.
+  my $fn = $form->{filename} || "";
+  my $tmp = $form->{tmpfile} || "";
+  return unless $fn ne "" && $tmp ne "";
+
+  $fn =~ s/^.*[\\\/]//;
+  return unless $fn ne "";
+
+  my $upath = $form->{userspath} || $userspath || "users";
+  return unless -s "$upath/$tmp";
+
+  $form->{reference_rows} ||= 1;
+
+  my $ktp_no = $form->{ktp} || "";
+  $ktp_no =~ s/^\s+|\s+$//g;
+
+  my $target;
+  for my $i (1 .. $form->{reference_rows}) {
+    if (($form->{"referencedescription_$i"} || "") =~ /^KTP(?:\s|$)/) {
+      $target = $i;
+      last;
+    }
+  }
+  if (! $target) {
+    for my $i (1 .. $form->{reference_rows}) {
+      my $arch = $form->{"referencearchive_id_$i"} || "";
+      if (! $form->{"referencedescription_$i"} && ! $form->{"referencetmpfile_$i"} && $arch !~ /^\d+$/) {
+        $target = $i;
+        last;
+      }
+    }
+  }
+  if (! $target) {
+    $target = $form->{reference_rows} + 1;
+    $form->{reference_rows} = $target;
+  }
+
+  $form->{"referencedescription_$target"} = "KTP" . (($ktp_no ne "") ? " $ktp_no" : "");
+  $form->{"referencetmpfile_$target"} = $tmp;
+  $form->{"referencefilename_$target"} = $fn;
+  $form->{"referencearchive_id_$target"} = "-";
+  $form->{"referencefolder_$target"} ||= "";
+  $form->{"referencecode_$target"} ||= "";
+
+  # consumed: do not attach the same picked file again later in
+  # this request (e.g. update -> redraw -> save)
+  delete $form->{filename};
+  delete $form->{tmpfile};
+  delete $form->{ktpimage};
+
+  return $target;
+
+}
+
+
+sub display_ktp_tmp {
+
+  # Serve a just-picked KTP file (users/<tmpfile>, written by the
+  # multipart parser) so the redrawn form can preview it before the
+  # customer is saved. Only parser-style names are accepted.
+  my $tmp = $form->{tmpfile} || "";
+  $tmp =~ s/^.*[\\\/]//;
+  $form->error("Invalid file!") unless $tmp =~ /^\d+\.(jpe?g|png|gif|webp|bmp|pdf)$/i;
+
+  my $path = "$userspath/$tmp";
+  $form->error("No data!") unless -s $path;
+
+  my %contenttype = (jpg => "image/jpeg", jpeg => "image/jpeg",
+		     png => "image/png", gif => "image/gif",
+		     webp => "image/webp", bmp => "image/bmp",
+		     pdf => "application/pdf");
+  my ($ext) = $tmp =~ /\.(\w+)$/;
+  my $type = $contenttype{lc $ext} || "application/octet-stream";
+
+  print qq|Content-Type: $type\nContent-Disposition: inline; filename=$tmp;\n\n|;
+
+  open(my $fh, "<", $path) or exit;
+  binmode($fh);
+  binmode(STDOUT);
+  while (sysread($fh, my $chunk, 8192)) { print $chunk }
+  close($fh);
+  exit;
+
+}
+
+
 sub save {
 
 # $locale->text('Customer saved!')
@@ -4040,6 +4189,8 @@ sub save {
   if ("$form->{name}$form->{lastname}$form->{firstname}" eq "") {
     $form->error($locale->text("Name missing!"));
   }
+
+  &assign_ktp_upload;
 
   &references;
   
@@ -4094,7 +4245,9 @@ sub delete {
 sub new_number {
 
   $form->{"$form->{db}number"} = $form->update_defaults(\%myconfig, "$form->{db}number");
-  
+
+  &assign_ktp_upload;
+
   &display_form;
 
 }

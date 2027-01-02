@@ -2597,6 +2597,203 @@ sub form_header {
     }
   }
 
+
+  # Crop foto KTP sebelum file dikirim: setelah file dipilih, kotak
+  # crop rasio kartu KTP muncul tepat di bawah baris Foto KTP. Kotak
+  # bisa digeser dan sudutnya ditarik (rasio bisa dilepas). Terapkan
+  # Crop mengganti isi input file dengan hasil crop (JPEG), jadi
+  # Save/Update mengirim gambar yang sudah pas. Tanpa crop (atau
+  # crop dibatalkan) foto asli yang dikirim seperti sebelumnya.
+  $ktp_crop_js = <<'KTPJS';
+<script type="text/javascript">
+var ktpCrop = { orig: null, url: null, box: null, drag: null, inited: false };
+function ktpCropStatus(t) { var el = document.getElementById('ktpCropStatus'); if (el) el.textContent = t; }
+function ktpCropRender() {
+  var boxEl = document.getElementById('ktpCropBox');
+  if (!boxEl || !ktpCrop.box) return;
+  boxEl.style.left = ktpCrop.box.x + 'px';
+  boxEl.style.top = ktpCrop.box.y + 'px';
+  boxEl.style.width = ktpCrop.box.w + 'px';
+  boxEl.style.height = ktpCrop.box.h + 'px';
+}
+function ktpCropClamp(b) {
+  var img = document.getElementById('ktpCropImg');
+  var W = img.clientWidth, H = img.clientHeight;
+  var lockEl = document.getElementById('ktpCropLock');
+  var ratio = 1.586;
+  if (b.w < 40) b.w = 40;
+  if (b.h < 30) b.h = 30;
+  if (b.x < 0) b.x = 0;
+  if (b.y < 0) b.y = 0;
+  if (b.x + b.w > W) b.w = W - b.x;
+  if (b.y + b.h > H) b.h = H - b.y;
+  if (lockEl && lockEl.checked) {
+    b.h = Math.round(b.w / ratio);
+    if (b.y + b.h > H) { b.h = H - b.y; b.w = Math.round(b.h * ratio); }
+    if (b.x + b.w > W) { b.w = W - b.x; b.h = Math.round(b.w / ratio); }
+    if (b.h < 30) { b.h = 30; b.w = Math.round(b.h * ratio); }
+    if (b.x + b.w > W) b.w = W - b.x;
+    if (b.y + b.h > H) b.h = H - b.y;
+  }
+  if (b.w < 40) b.w = 40;
+  if (b.h < 30) b.h = 30;
+  return b;
+}
+function ktpCropDefault() {
+  var img = document.getElementById('ktpCropImg');
+  var boxEl = document.getElementById('ktpCropBox');
+  var W = img.clientWidth, H = img.clientHeight;
+  if (!W || !H) return;
+  var ratio = 1.586;
+  var w = Math.round(W * 0.86), h = Math.round(w / ratio);
+  if (h > H * 0.92) { h = Math.round(H * 0.92); w = Math.round(h * ratio); }
+  ktpCrop.box = { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w: w, h: h };
+  boxEl.style.display = '';
+  ktpCropRender();
+}
+function ktpCropDragStart(e, mode, dir) {
+  if (!ktpCrop.box) return;
+  e.preventDefault();
+  ktpCrop.drag = { mode: mode, dir: dir, x0: e.clientX, y0: e.clientY,
+    start: { x: ktpCrop.box.x, y: ktpCrop.box.y, w: ktpCrop.box.w, h: ktpCrop.box.h } };
+}
+function ktpCropDragMove(e) {
+  if (!ktpCrop.drag) return;
+  var d = ktpCrop.drag;
+  var dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  var b = { x: d.start.x, y: d.start.y, w: d.start.w, h: d.start.h };
+  var lockEl = document.getElementById('ktpCropLock');
+  var locked = !!(lockEl && lockEl.checked);
+  var ratio = 1.586;
+  var right = d.start.x + d.start.w, bottom = d.start.y + d.start.h;
+  if (d.mode == 'move') {
+    b.x = d.start.x + dx;
+    b.y = d.start.y + dy;
+  } else {
+    if (d.dir.indexOf('e') >= 0) { b.w = d.start.w + dx; }
+    if (d.dir.indexOf('w') >= 0) { b.w = d.start.w - dx; b.x = right - b.w; }
+    if (d.dir.indexOf('s') >= 0) { b.h = d.start.h + dy; }
+    if (d.dir.indexOf('n') >= 0) { b.h = d.start.h - dy; b.y = bottom - b.h; }
+    if (locked) {
+      b.h = Math.round(b.w / ratio);
+      if (d.dir.indexOf('n') >= 0) b.y = bottom - b.h;
+    }
+  }
+  ktpCrop.box = ktpCropClamp(b);
+  ktpCropRender();
+}
+function ktpCropDragEnd() { ktpCrop.drag = null; }
+function ktpCropInitDrag() {
+  if (ktpCrop.inited) return;
+  ktpCrop.inited = true;
+  var boxEl = document.getElementById('ktpCropBox');
+  boxEl.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    if (t && t.className && t.className.indexOf('ktpCropHandle') >= 0) return;
+    ktpCropDragStart(e, 'move', '');
+  });
+  var handles = document.querySelectorAll('.ktpCropHandle');
+  for (var i = 0; i < handles.length; i++) {
+    (function (el) {
+      el.addEventListener('pointerdown', function (e) {
+        e.stopPropagation();
+        ktpCropDragStart(e, 'resize', el.getAttribute('data-dir') || 'se');
+      });
+    })(handles[i]);
+  }
+  document.addEventListener('pointermove', ktpCropDragMove);
+  document.addEventListener('pointerup', ktpCropDragEnd);
+}
+function ktpCropSelect(input) {
+  var row = document.getElementById('ktp_crop_row');
+  var img = document.getElementById('ktpCropImg');
+  var file = input.files && input.files[0];
+  if (!file || file.type.indexOf('image/') !== 0) {
+    row.style.display = 'none';
+    ktpCrop.orig = null;
+    return;
+  }
+  ktpCrop.orig = file;
+  ktpCropInitDrag();
+  if (ktpCrop.url) URL.revokeObjectURL(ktpCrop.url);
+  ktpCrop.url = URL.createObjectURL(file);
+  img.onload = function () {
+    ktpCropDefault();
+    ktpCropStatus('Geser kotak / tarik sudutnya agar pas menutupi KTP, lalu klik Terapkan Crop.');
+  };
+  img.src = ktpCrop.url;
+  row.style.display = '';
+}
+function ktpCropSetFile(f) {
+  var input = document.getElementById('ktpimage');
+  try {
+    var dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    return true;
+  } catch (e) {
+    alert('Browser ini tidak mendukung crop otomatis. Foto asli yang akan dikirim.');
+    return false;
+  }
+}
+function ktpCropApply() {
+  var img = document.getElementById('ktpCropImg');
+  var boxEl = document.getElementById('ktpCropBox');
+  if (!ktpCrop.orig || !ktpCrop.box || !img.naturalWidth) return;
+  var sx = ktpCrop.box.x * img.naturalWidth / img.clientWidth;
+  var sy = ktpCrop.box.y * img.naturalHeight / img.clientHeight;
+  var sw = ktpCrop.box.w * img.naturalWidth / img.clientWidth;
+  var sh = ktpCrop.box.h * img.naturalHeight / img.clientHeight;
+  var canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(sw));
+  canvas.height = Math.max(1, Math.round(sh));
+  var ctx = canvas.getContext('2d');
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  if (!canvas.toBlob) { alert('Browser ini tidak mendukung crop. Foto asli yang akan dikirim.'); return; }
+  canvas.toBlob(function (blob) {
+    if (!blob) { ktpCropStatus('Crop gagal dibuat. Foto asli tetap dipakai bila disimpan.'); return; }
+    var base = ktpCrop.orig.name.replace(/\.[^.]+$/, '') || 'ktp';
+    var f = new File([blob], base + '.jpg', { type: 'image/jpeg' });
+    if (!ktpCropSetFile(f)) return;
+    boxEl.style.display = 'none';
+    ktpCropStatus('Sudah di-crop: ' + base + '.jpg — klik Save/Update');
+  }, 'image/jpeg', 0.92);
+}
+function ktpCropReset() {
+  var boxEl = document.getElementById('ktpCropBox');
+  if (!ktpCrop.orig) return;
+  if (!ktpCropSetFile(ktpCrop.orig)) return;
+  boxEl.style.display = '';
+  if (ktpCrop.box) ktpCropRender();
+  ktpCropStatus('Crop dibatalkan — foto asli dipakai. Atur kotak lagi lalu Terapkan Crop bila perlu.');
+}
+</script>
+KTPJS
+
+  $ktp_crop_row = qq|
+	      <tr id="ktp_crop_row" style="display:none">
+		<th align=right nowrap>Crop KTP</th>
+		<td>
+		  <div id="ktpCropWrap" style="position:relative;display:inline-block;line-height:0;max-width:480px">
+		    <img id="ktpCropImg" style="width:480px;max-width:100%;height:auto;display:block;border:1px solid #ccc" draggable="false" alt="KTP">
+		    <div id="ktpCropBox" style="position:absolute;border:2px solid red;box-shadow:0 0 0 9999px rgba(0,0,0,0.45);cursor:move;touch-action:none;display:none">
+		      <div class="ktpCropHandle" data-dir="nw" style="position:absolute;width:16px;height:16px;background:red;border:2px solid white;left:-9px;top:-9px;cursor:nwse-resize;touch-action:none"></div>
+		      <div class="ktpCropHandle" data-dir="ne" style="position:absolute;width:16px;height:16px;background:red;border:2px solid white;right:-9px;top:-9px;cursor:nesw-resize;touch-action:none"></div>
+		      <div class="ktpCropHandle" data-dir="sw" style="position:absolute;width:16px;height:16px;background:red;border:2px solid white;left:-9px;bottom:-9px;cursor:nesw-resize;touch-action:none"></div>
+		      <div class="ktpCropHandle" data-dir="se" style="position:absolute;width:16px;height:16px;background:red;border:2px solid white;right:-9px;bottom:-9px;cursor:nwse-resize;touch-action:none"></div>
+		    </div>
+		  </div>
+		  <div style="line-height:normal;margin-top:4px">
+		    <input type="button" value="Terapkan Crop" onclick="ktpCropApply()">
+		    <input type="button" value="Pakai Foto Asli" onclick="ktpCropReset()">
+		    <label><input type="checkbox" id="ktpCropLock" class="checkbox" checked> Kunci rasio KTP</label><br>
+		    <small id="ktpCropStatus">Geser kotak / tarik sudutnya agar pas menutupi KTP, lalu Terapkan Crop.</small>
+		  </div>
+		  $ktp_crop_js
+		</td>
+	      </tr>
+|;
+
   $form->{title} .= " / $form->{company}";
 
   $form->header;
@@ -2706,8 +2903,9 @@ sub form_header {
 	      $ktp_display
 	      <tr>
 		<th align=right nowrap>Foto KTP</th>
-		<td><input name=ktpimage type=file size=40> <small>upload foto/scan KTP, lalu Save</small></td>
+		<td><input name=ktpimage id=ktpimage type=file size=40 onchange="ktpCropSelect(this)"> <small>upload foto/scan KTP, lalu Save</small></td>
 	      </tr>
+	      $ktp_crop_row
 	      <tr>
 		<th align=right nowrap>|.$locale->text('No. KTP').qq|</th>
 		<td><input name=ktp size=35 maxlength=64 value="|.$form->quote($form->{ktp}).qq|"></td>
